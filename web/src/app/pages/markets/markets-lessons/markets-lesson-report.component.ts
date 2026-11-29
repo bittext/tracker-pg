@@ -12,6 +12,14 @@ import {
   DEEP_DIVE_LOSSES,
   DEEP_DIVE_START_VALUE,
 } from './individual-deep-dive.data';
+import {
+  YTD_BRIDGE,
+  YTD_GAP,
+  YTD_PNL,
+  YTD_REALIZED,
+  YTD_RULED_OUT,
+  YTD_TRADE_SPLIT,
+} from './ytd-vs-realized.data';
 
 const CHART_W = 900;
 const CHART_H = 240;
@@ -20,7 +28,7 @@ const PAD_R = 14;
 const PAD_T = 12;
 const PAD_B = 26;
 
-/** Full review page for a lesson. Today there is one: the Individual account deep dive. */
+/** Full review page for a lesson: the Individual account deep dive, or YTD versus YTD realized. */
 @Component({
   selector: 'app-markets-lesson-report',
   standalone: true,
@@ -32,7 +40,16 @@ export class MarketsLessonReportComponent {
   private readonly route = inject(ActivatedRoute);
 
   readonly key = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
+  readonly isYtd = computed(() => this.key().get('key') === 'ytd-vs-realized');
   readonly known = computed(() => this.key().get('key') === 'individual-deep-dive');
+
+  readonly ytdRealized = YTD_REALIZED;
+  readonly ytdPnl = YTD_PNL;
+  readonly ytdGap = YTD_GAP;
+  readonly ytdBridge = YTD_BRIDGE;
+  readonly ytdTradeSplit = YTD_TRADE_SPLIT;
+  readonly ytdRuledOut = YTD_RULED_OUT;
+  readonly ytdBridgeTotal = YTD_BRIDGE.reduce((s, r) => s + r.amount, 0);
 
   readonly days = DEEP_DIVE_DAYS;
   readonly start = DEEP_DIVE_START_VALUE;

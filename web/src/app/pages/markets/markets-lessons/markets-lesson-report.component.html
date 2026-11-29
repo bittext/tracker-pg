@@ -1,4 +1,112 @@
-@if (!known()) {
+@if (isYtd()) {
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+  <app-page-header
+    eyebrow="Lessons"
+    title="Individual (3370): why YTD realized is bigger than YTD"
+    subtitle="Read from the account on Nov 29 2026: weekly realized buckets, the per-trade realized history, filled stock and option orders, open option positions and the portfolio breakdown."
+  />
+
+  <div class="rep__stats rep__stats--three">
+    <div class="rep__stat rep__stat--pos">
+      <strong>{{ ytdRealized | currency: 'USD' : 'symbol' : '1.2-2' }}</strong><span>YTD realized (screenshot)</span>
+    </div>
+    <div class="rep__stat">
+      <strong>{{ ytdPnl | currency: 'USD' : 'symbol' : '1.2-2' }}</strong><span>YTD (screenshot)</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>{{ ytdGap | currency: 'USD' : 'symbol' : '1.2-2' }}</strong><span>Gap to explain</span>
+    </div>
+  </div>
+
+  <section class="rep__section rep__split">
+    <figure class="rep__shot">
+      <img
+        src="/lessons/ytd-vs-realized-robinhood.jpg"
+        alt="Robinhood Individual investing screen: account value $20,480.03, YTD profit and loss $140,177.38, YTD realized $191,814.01"
+        loading="lazy"
+      />
+      <figcaption class="muted rep__cap">The Robinhood screen this lesson starts from.</figcaption>
+    </figure>
+    <div>
+      <h2>What the realized number is</h2>
+      <p class="rep__summary">
+        YTD realized is the sum of the gains and losses on trades that were closed. The per-trade history for stocks, options and crypto has 266
+        trades and adds to exactly {{ ytdRealized | currency: 'USD' : 'symbol' : '1.2-2' }}. A large realized total says nothing about what is
+        still open, what lost money outside those trades, or what the account cost to run.
+      </p>
+      <div class="rep__table-wrap">
+        <table class="rep__table">
+          <thead>
+            <tr><th>Closed trades</th><th>Count</th><th>Realized</th><th>Note</th></tr>
+          </thead>
+          <tbody>
+            @for (r of ytdTradeSplit; track r.label) {
+              <tr>
+                <td>{{ r.label }}</td>
+                <td>{{ r.trades }}</td>
+                <td [ngClass]="tone(r.amount)">{{ r.amount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="rep__left">{{ r.note }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>From YTD realized down to YTD</h2>
+    <p class="muted rep__cap">
+      The first three rows come straight from account data. The last row is what is left after them, not a measured amount. It is not known
+      whether the app's YTD figure includes Predict trades, so the first row shows what they cost rather than proof of how the app counts them.
+    </p>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Item</th><th>Amount</th><th>Source</th><th>Basis</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>YTD realized</td>
+            <td class="pos">{{ ytdRealized | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+            <td class="rep__left">Per-trade realized history</td>
+            <td class="rep__left">Verified</td>
+          </tr>
+          @for (r of ytdBridge; track r.label) {
+            <tr [class.rep__row--bad]="!r.verified">
+              <td>{{ r.label }}</td>
+              <td [ngClass]="tone(r.amount)">{{ r.amount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+              <td class="rep__left rep__wrap">{{ r.note }}</td>
+              <td class="rep__left">{{ r.verified ? 'Verified' : 'Remainder' }}</td>
+            </tr>
+          }
+          <tr>
+            <td><strong>YTD</strong></td>
+            <td><strong>{{ ytdRealized + ytdBridgeTotal | currency: 'USD' : 'symbol' : '1.2-2' }}</strong></td>
+            <td class="rep__left">Matches the screenshot</td>
+            <td class="rep__left"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>What was ruled out</h2>
+    <ul class="rep__list">
+      @for (t of ytdRuledOut; track $index) {
+        <li>{{ t }}</li>
+      }
+    </ul>
+  </section>
+
+  <section class="rep__note">
+    <strong>What is still unknown.</strong>
+    About $31,163 of the gap cannot be assigned from the data available. To close it, take the Jan 1 account value, net deposits and withdrawals,
+    and the fees, interest and margin interest from the statements. Value now minus value on Jan 1 minus net cash added is the profit that
+    matches the YTD figure.
+  </section>
+} @else if (!known()) {
   <app-page-header eyebrow="Lessons" title="Review not found" subtitle="This lesson has no detail page." />
   <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
 } @else {
