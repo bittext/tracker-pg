@@ -172,6 +172,15 @@ export const MARKETS_PRIMARY_NAV: NavEntry[] = [
     ariaLabel: 'Statements — quarterly income, P&L and cash flow for the investment accounts',
   },
   {
+    id: 'earnings',
+    label: 'Company earnings',
+    path: '/markets/earnings',
+    icon: 'request_quote',
+    shell: 'markets-primary',
+    exact: false,
+    ariaLabel: 'Company earnings — income statement, cash flow and what stands out for AVGO, HOOD, MRVL and MRNA',
+  },
+  {
     id: 'lessons',
     label: 'Lessons',
     path: '/markets/lessons',

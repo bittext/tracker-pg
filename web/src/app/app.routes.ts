@@ -21,6 +21,8 @@ import { MarketsOverviewComponent } from './pages/markets/markets-overview/marke
 import { MarketsLessonsComponent } from './pages/markets/markets-lessons/markets-lessons.component';
 import { MarketsLessonReportComponent } from './pages/markets/markets-lessons/markets-lesson-report.component';
 import { MarketsStatementsComponent } from './pages/markets/markets-statements/markets-statements.component';
+import { MarketsEarningsComponent } from './pages/markets/markets-earnings/markets-earnings.component';
+import { MarketsCompanyEarningsComponent } from './pages/markets/markets-earnings/markets-company-earnings.component';
 import { MarketsAccountsComponent } from './pages/markets/markets-accounts/markets-accounts.component';
 import { MarketsJourneyComponent } from './pages/markets/markets-journey/markets-journey.component';
 import { MarketsPredictComponent } from './pages/markets/markets-predict/markets-predict.component';
@@ -112,6 +114,8 @@ export const routes: Routes = [
       { path: 'tracker', component: TrackerNotesComponent },
       { path: 'accounts', component: MarketsAccountsComponent },
       { path: 'statements', component: MarketsStatementsComponent },
+      { path: 'earnings', component: MarketsEarningsComponent },
+      { path: 'earnings/:symbol', component: MarketsCompanyEarningsComponent },
       { path: 'lessons', component: MarketsLessonsComponent },
       { path: 'lessons/report/:key', component: MarketsLessonReportComponent },
       { path: 'roadmap', component: MarketsJourneyComponent },

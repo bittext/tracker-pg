@@ -1,0 +1,210 @@
+@if (!company()) {
+  <app-page-header eyebrow="Company earnings" title="Company not found" subtitle="There is no earnings review for this symbol." />
+  <a routerLink="/markets/earnings" class="ce__back"><mat-icon>arrow_back</mat-icon> Back to company earnings</a>
+} @else {
+  @let c = company()!;
+  <a routerLink="/markets/earnings" class="ce__back"><mat-icon>arrow_back</mat-icon> Back to company earnings</a>
+  <app-page-header eyebrow="Company earnings" [title]="c.name + ' (' + c.symbol + ')'" [subtitle]="c.fiscalNote" />
+
+  <nav class="ce__switch" aria-label="Choose a company">
+    @for (o of all; track o.slug) {
+      <a [routerLink]="['/markets/earnings', o.slug]" class="ce__chip" [class.ce__chip--on]="o.slug === c.slug">{{ o.symbol }}</a>
+    }
+  </nav>
+
+  <div class="ce__stats">
+    @for (s of stats(); track s.label) {
+      <div class="ce__stat">
+        <strong [ngClass]="s.tone">{{ s.value }}</strong>
+        <span>{{ s.label }}</span>
+        @if (s.sub) {
+          <em>{{ s.sub }}</em>
+        }
+      </div>
+    }
+  </div>
+
+  <p class="ce__headline">{{ c.headline }}</p>
+
+  <section class="ce__section">
+    <h2>Revenue and net income by quarter</h2>
+    @if (chart(); as ch) {
+      <svg class="ce__chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" role="img"
+        [attr.aria-label]="'Revenue and net income in US$ millions for each of the last ' + c.quarters.length + ' quarters of ' + c.name">
+        @for (t of ch.ticks; track t.label) {
+          <line [attr.x1]="66" [attr.x2]="chartW - 14" [attr.y1]="t.y" [attr.y2]="t.y" class="ce__grid" />
+          <text [attr.x]="60" [attr.y]="t.y + 4" text-anchor="end" class="ce__axis">{{ t.label }}</text>
+        }
+        <line [attr.x1]="66" [attr.x2]="chartW - 14" [attr.y1]="ch.zero" [attr.y2]="ch.zero" class="ce__zero" />
+        @for (b of ch.bars; track b.label) {
+          <rect [attr.x]="b.revX" [attr.y]="b.revTop" [attr.width]="b.barW" [attr.height]="b.revH" class="ce__bar-rev"><title>{{ b.title }}</title></rect>
+          <rect [attr.x]="b.niX" [attr.y]="b.niTop" [attr.width]="b.barW" [attr.height]="b.niH" [class.ce__bar-ni]="!b.niNeg" [class.ce__bar-loss]="b.niNeg"><title>{{ b.title }}</title></rect>
+          <text [attr.x]="b.cx" [attr.y]="chartH - 10" text-anchor="middle" class="ce__axis">{{ b.label }}</text>
+        }
+      </svg>
+      <p class="ce__legend">
+        <span><i class="ce__sw ce__sw--rev"></i>Revenue</span>
+        <span><i class="ce__sw ce__sw--ni"></i>Net income</span>
+        <span><i class="ce__sw ce__sw--loss"></i>Net loss</span>
+        <span class="muted">US$ millions. Horizontal axis: quarter.</span>
+      </p>
+    }
+  </section>
+
+  <section class="ce__section">
+    <h2>What stands out</h2>
+    <div class="ce__cards">
+      @for (s of c.standouts; track s.title) {
+        <article class="ce__card">
+          <h3>{{ s.title }}</h3>
+          <p>{{ s.text }}</p>
+        </article>
+      }
+    </div>
+  </section>
+
+  @for (t of c.compare; track t.title) {
+    <section class="ce__section">
+      <h2>{{ t.title }}</h2>
+      @if (t.caption) {
+        <p class="muted ce__cap">{{ t.caption }}</p>
+      }
+      <div class="ce__table-wrap">
+        <table class="ce__table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>{{ t.labels[0] }}</th>
+              <th>{{ t.labels[1] }}</th>
+              <th>Change</th>
+              <th>{{ t.labels[2] }}</th>
+              <th>{{ t.labels[3] }}</th>
+              <th>Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of t.rows; track $index) {
+              <tr [class.ce__row--bold]="r.bold">
+                <td [class.ce__indent]="r.indent">{{ r.label }}</td>
+                <td [ngClass]="tone(r.a)">{{ fmt(r.kind, r.a) }}</td>
+                <td [ngClass]="tone(r.b)">{{ fmt(r.kind, r.b) }}</td>
+                <td class="ce__chg">{{ change(r, r.a, r.b) }}</td>
+                <td [ngClass]="tone(r.c)">{{ fmt(r.kind, r.c) }}</td>
+                <td [ngClass]="tone(r.d)">{{ fmt(r.kind, r.d) }}</td>
+                <td class="ce__chg">{{ change(r, r.c, r.d) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <section class="ce__section">
+    <h2>{{ c.cashFlow.title }}</h2>
+    @if (c.cashFlow.caption) {
+      <p class="muted ce__cap">{{ c.cashFlow.caption }}</p>
+    }
+    <div class="ce__table-wrap">
+      <table class="ce__table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            @for (col of c.cashFlow.columns; track col) {
+              <th>{{ col }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of c.cashFlow.rows; track r.label) {
+            <tr [class.ce__row--bold]="r.bold">
+              <td>{{ r.label }}</td>
+              @for (v of r.cells; track $index) {
+                <td [ngClass]="tone(v)">{{ fmt(r.kind, v) }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ce__section">
+    <h2>Quarter by quarter</h2>
+    <p class="muted ce__cap">
+      US$ millions. Change is against the previous quarter and against the same quarter a year earlier.
+      @if (c.symbol === 'MRNA') {
+        Moderna's revenue is seasonal, so the year-over-year column is the useful one.
+      }
+    </p>
+    <div class="ce__table-wrap">
+      <table class="ce__table">
+        <thead>
+          <tr>
+            <th>Quarter</th>
+            <th>Ended</th>
+            <th>Revenue</th>
+            <th>vs prior quarter</th>
+            <th>vs year earlier</th>
+            <th>Gross margin</th>
+            <th>Net income</th>
+            <th>Net margin</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (q of quarterRows(); track q.label) {
+            <tr>
+              <td>{{ q.label }}</td>
+              <td>{{ q.periodEnd | date: 'MMM d, y' }}</td>
+              <td>{{ fmt('money', q.revenue) }}</td>
+              <td class="ce__chg">{{ q.qoq || '-' }}</td>
+              <td class="ce__chg">{{ q.yoy || '-' }}</td>
+              <td [ngClass]="tone(q.gross)">{{ fmt('pct', q.gross) }}</td>
+              <td [ngClass]="tone(q.netIncome)">{{ fmt('money', q.netIncome) }}</td>
+              <td [ngClass]="tone(q.margin)">{{ fmt('pct', q.margin) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ce__section">
+    <h2>Year by year</h2>
+    <p class="muted ce__cap">US$ millions, full fiscal years.</p>
+    <div class="ce__table-wrap">
+      <table class="ce__table">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Revenue</th>
+            <th>Growth</th>
+            <th>Net income</th>
+            <th>Net margin</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (y of annualRows(); track y.label) {
+            <tr>
+              <td>{{ y.label }}</td>
+              <td>{{ fmt('money', y.revenue) }}</td>
+              <td class="ce__chg">{{ y.growth || '-' }}</td>
+              <td [ngClass]="tone(y.netIncome)">{{ fmt('money', y.netIncome) }}</td>
+              <td [ngClass]="tone(y.margin)">{{ fmt('pct', y.margin) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ce__note">
+    <strong>Limits.</strong>
+    <ul>
+      @for (l of c.limits; track $index) {
+        <li>{{ l }}</li>
+      }
+    </ul>
+    <p class="muted">Source: {{ c.sources }} Pulled {{ pulledOn }}. This is a saved snapshot, not a live feed. Informational only, not a recommendation and not a tax document.</p>
+  </section>
+}

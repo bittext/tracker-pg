@@ -1,0 +1,64 @@
+<app-page-header
+  eyebrow="Markets"
+  title="Company earnings"
+  subtitle="Income statement, cash flow and what stands out for the companies you follow. Each company has its own page."
+/>
+
+<div class="ce__grid-cards">
+  @for (c of companies; track c.slug) {
+    <a class="ce__co" [routerLink]="['/markets/earnings', c.slug]">
+      <header class="ce__co-head">
+        <div>
+          <h2>{{ c.name }}</h2>
+          <p class="muted">{{ c.symbol }} · latest {{ c.quarter }}</p>
+        </div>
+        <mat-icon>arrow_forward</mat-icon>
+      </header>
+      <div class="ce__co-nums">
+        <div><strong>{{ c.revenue }}</strong><span>Revenue</span><em>{{ c.revenueChange }}</em></div>
+        <div><strong [ngClass]="c.netIncomeTone">{{ c.netIncome }}</strong><span>Net income</span><em>{{ c.netIncomeChange }}</em></div>
+      </div>
+      <p class="ce__co-text">{{ c.headline }}</p>
+    </a>
+  }
+</div>
+
+<section class="ce__side">
+  <h2>Side by side, latest quarter</h2>
+  <p class="muted ce__cap">
+    US$ millions. Each company reports on its own calendar, so the quarters differ. Operating cash flow is for the year to date shown.
+  </p>
+  <div class="ce__table-wrap">
+    <table class="ce__table">
+      <thead>
+        <tr>
+          <th>Company</th>
+          <th>Quarter</th>
+          <th>Revenue</th>
+          <th>Revenue change</th>
+          <th>Net income</th>
+          <th>Net income change</th>
+          <th>Net margin</th>
+          <th>Operating cash flow</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of companies; track c.slug) {
+          <tr>
+            <td><a [routerLink]="['/markets/earnings', c.slug]">{{ c.symbol }}</a></td>
+            <td>{{ c.quarter }}</td>
+            <td>{{ c.revenue }}</td>
+            <td class="ce__chg">{{ c.revenueChange }}</td>
+            <td [ngClass]="c.netIncomeTone">{{ c.netIncome }}</td>
+            <td class="ce__chg">{{ c.netIncomeChange }}</td>
+            <td [ngClass]="c.marginTone">{{ c.margin }}</td>
+            <td [ngClass]="c.cashFlowTone">{{ c.cashFlow }} <span class="muted">({{ c.cashFlowLabel }})</span></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="muted ce__cap">
+    Pulled {{ pulledOn }} from Robinhood market data (SEC filings). This is a saved snapshot, not a live feed. Informational only, not a recommendation.
+  </p>
+</section>
