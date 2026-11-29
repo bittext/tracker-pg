@@ -172,6 +172,15 @@ export const MARKETS_PRIMARY_NAV: NavEntry[] = [
     ariaLabel: 'Statements — quarterly income, P&L and cash flow for the investment accounts',
   },
   {
+    id: 'lessons',
+    label: 'Lessons',
+    path: '/markets/lessons',
+    icon: 'school',
+    shell: 'markets-primary',
+    exact: false,
+    ariaLabel: 'Lessons — what happened, the question behind it, and what to do differently',
+  },
+  {
     id: 'roadmap',
     label: 'Roadmap',
     path: '/markets/roadmap',

@@ -1,0 +1,110 @@
+.les__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0.2rem 0 1rem;
+}
+
+.les__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: 52rem;
+  margin-bottom: 1.4rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+  border-radius: 12px;
+  background: var(--app-surface, #fff);
+}
+
+.les__form-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.les__wide {
+  width: 100%;
+}
+
+.les__date {
+  width: 12rem;
+}
+
+.les__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.les__loading,
+.les__empty {
+  padding: 1.5rem 0;
+}
+
+.les__error {
+  color: #b91c1c;
+}
+
+.les__card {
+  max-width: 62rem;
+  margin-bottom: 1.1rem;
+  padding: 1rem 1.15rem 0.8rem;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+  border-radius: 14px;
+  background: var(--app-surface, #fff);
+}
+
+.les__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.les__topic {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.les__date-line {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+}
+
+.les__card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.les__label {
+  margin: 0.85rem 0 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--app-text-muted, #64748b);
+}
+
+.les__question {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.les__body {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.les__takeaways {
+  margin: 0 0 0.4rem;
+  padding-left: 1.2rem;
+  line-height: 1.55;
+
+  li {
+    margin-bottom: 0.3rem;
+  }
+}

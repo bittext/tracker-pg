@@ -1,0 +1,132 @@
+@if (!known()) {
+  <app-page-header eyebrow="Lessons" title="Review not found" subtitle="This lesson has no detail page." />
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+} @else {
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+  <app-page-header
+    eyebrow="Lessons"
+    title="Individual (3370): where the money went, Oct 25 to Nov 27"
+    subtitle="Built from the nightly 9 PM CT snapshots, Robinhood order history (stock and option fills), the Cash I/O ledger and recorded Predict closes. Nov 27 is the latest close."
+  />
+
+  <div class="rep__stats">
+    <div class="rep__stat">
+      <strong>{{ start | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Account value, Oct 25 close</span>
+    </div>
+    <div class="rep__stat">
+      <strong>{{ end | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Account value, Nov 27 close</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>{{ change | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Change in account value</span>
+    </div>
+    <div class="rep__stat rep__stat--pos">
+      <strong>{{ cashAdded | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Cash you added (net)</span>
+    </div>
+  </div>
+
+  <p class="rep__summary">
+    On Oct 25 you held 1,400 MRVL shares worth about $319k on roughly $175k of equity, so the account was borrowing about $144k. MRVL then
+    fell from $246 (Oct 27) to $136 (Nov 19), a drop of 45%. At 1,400 to 1,455 shares that is about $150k of loss. Even though you added
+    $21,750 of new cash, the account lost about {{ totalLoss | currency: 'USD' : 'symbol' : '1.0-0' }} in total. On Nov 20 you sold the last
+    MRVL shares at a loss, and what remained moved into MRVL and MRNA call options and a few small trades.
+  </p>
+
+  <section class="rep__section">
+    <h2>Account value at each close</h2>
+    <svg class="rep__chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" role="img" aria-label="Account value in dollars at each 9 PM close from Oct 25 to Nov 27">
+      @for (t of chart.ticks; track t.label) {
+        <line [attr.x1]="62" [attr.x2]="chartW - 14" [attr.y1]="t.y" [attr.y2]="t.y" class="rep__grid" />
+        <text [attr.x]="56" [attr.y]="t.y + 4" text-anchor="end" class="rep__axis">{{ t.label }}</text>
+      }
+      @for (t of chart.xTicks; track t.label) {
+        <text [attr.x]="t.x" [attr.y]="chartH - 6" text-anchor="middle" class="rep__axis">{{ t.label }}</text>
+      }
+      <polyline [attr.points]="chart.points" class="rep__line" />
+    </svg>
+    <p class="muted rep__cap">Horizontal axis: date (month-day, 2026). Vertical axis: account value in dollars at the 9 PM CT close.</p>
+  </section>
+
+  <section class="rep__section">
+    <h2>Where the {{ totalLoss | currency: 'USD' : 'symbol' : '1.0-0' }} of losses came from</h2>
+    <p class="muted rep__cap">
+      Change in value, minus the cash you added, split by cause (Oct 26 to Nov 27). Each stock figure is the change in market value minus
+      what you paid net in trades.
+    </p>
+    <ul class="rep__bars">
+      @for (l of losses; track l.label) {
+        <li>
+          <span class="rep__bar-label">{{ l.label }}</span>
+          <span class="rep__bar-track"><span class="rep__bar-fill" [style.width.%]="barWidth(l.amount)"></span></span>
+          <span class="rep__bar-value">{{ l.amount | currency: 'USD' : 'symbol' : '1.0-0' }}</span>
+          @if (l.note) {
+            <span class="muted rep__bar-note">{{ l.note }}</span>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="rep__section">
+    <h2>Daily run</h2>
+    <p class="muted rep__cap">
+      Every close after Oct 25. "MRVL shares" is the change in the position's value minus the net dollars traded that day. "Options and other
+      stocks" covers MRNA, NVDA and the MRVL and MRNA call options. The columns add up to the day change.
+    </p>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Close value</th>
+            <th>Day change</th>
+            <th>Cash in/out</th>
+            <th>MRVL shares</th>
+            <th>Options, other stocks</th>
+            <th>Predict</th>
+            <th>Everything else</th>
+            <th>MRVL held</th>
+            <th>MRVL price</th>
+            <th>Cash</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (d of days; track d.date) {
+            <tr [class.rep__row--bad]="d.dayChange <= -10000" [class.rep__row--good]="d.dayChange >= 9000">
+              <td>{{ d.date | date: 'MMM d' }}</td>
+              <td>{{ d.closeValue | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(d.dayChange)">{{ d.dayChange | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(d.cashInOut)">{{ d.cashInOut ? (d.cashInOut | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(d.mrvlShares)">{{ d.mrvlShares ? (d.mrvlShares | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(d.optionsAndOther)">{{ d.optionsAndOther ? (d.optionsAndOther | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(d.predict)">{{ d.predict ? (d.predict | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(d.everythingElse)">{{ d.everythingElse | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td>{{ d.mrvlHeld ? (d.mrvlHeld | number) : '-' }}</td>
+              <td>{{ d.mrvlPrice ? (d.mrvlPrice | currency) : '-' }}</td>
+              <td>{{ d.cash | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">Red rows lost $10,000 or more in a day. Green rows gained $9,000 or more (several of those are cash deposits).</p>
+  </section>
+
+  <section class="rep__section">
+    <h2>The big days</h2>
+    <div class="rep__days">
+      @for (b of bigDays; track b.title) {
+        <article class="rep__day">
+          <h3>{{ b.title }}</h3>
+          <p>{{ b.text }}</p>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__note">
+    <strong>About the $13,089 labelled Everything else.</strong>
+    It is what is left after trades, cash moves from the ledger and recorded Predict closes. It includes margin interest, open Predict
+    positions and fees that are not recorded, and cash transfers that landed a day after their ledger date (for example the $5,000 on Nov 14
+    shows up in the Nov 15 close). It is about 7% of the loss.
+  </section>
+}

@@ -1,0 +1,95 @@
+<app-page-header
+  eyebrow="Markets"
+  title="Lessons"
+  subtitle="What happened, the question behind it, and what to do differently."
+/>
+
+<div class="les__toolbar">
+  <button mat-flat-button color="primary" type="button" (click)="openNew()">
+    <mat-icon>add</mat-icon> New lesson
+  </button>
+  <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()">
+    <mat-icon>refresh</mat-icon> Refresh
+  </button>
+</div>
+
+@if (formOpen()) {
+  <form class="les__form" (ngSubmit)="save()">
+    <h2 class="les__form-title">{{ editingId == null ? 'New lesson' : 'Edit lesson' }}</h2>
+    <mat-form-field appearance="outline" class="les__wide">
+      <mat-label>Topic (short summary)</mat-label>
+      <input matInput name="topic" [(ngModel)]="topic" maxlength="200" required />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="les__wide">
+      <mat-label>The question</mat-label>
+      <textarea matInput name="question" rows="2" [(ngModel)]="question"></textarea>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="les__wide">
+      <mat-label>Summary of the answer</mat-label>
+      <textarea matInput name="summary" rows="4" [(ngModel)]="summary"></textarea>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="les__wide">
+      <mat-label>Takeaways (one per line)</mat-label>
+      <textarea matInput name="takeaways" rows="5" [(ngModel)]="takeawaysText"></textarea>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="les__date">
+      <mat-label>Date</mat-label>
+      <input matInput type="date" name="lessonDate" [(ngModel)]="lessonDate" />
+    </mat-form-field>
+    <div class="les__actions">
+      <button mat-flat-button color="primary" type="submit" [disabled]="saving()">Save</button>
+      <button mat-stroked-button type="button" (click)="cancel()">Cancel</button>
+    </div>
+  </form>
+}
+
+@if (error()) {
+  <p class="les__error" role="alert">{{ error() }}</p>
+}
+
+@if (loading() && !lessons().length) {
+  <div class="les__loading"><mat-spinner diameter="30" /></div>
+} @else if (!lessons().length && !formOpen()) {
+  <p class="muted les__empty">No lessons yet. Add the first one with New lesson.</p>
+}
+
+@for (l of lessons(); track l.id) {
+  <article class="les__card">
+    <header class="les__head">
+      <div>
+        <h2 class="les__topic">{{ l.topic }}</h2>
+        <p class="muted les__date-line">{{ l.lessonDate | date: 'MMM d, y' }}</p>
+      </div>
+      <div class="les__card-actions">
+        @if (l.reportKey) {
+          <a mat-flat-button color="primary" [routerLink]="['/markets/lessons/report', l.reportKey]">
+            <mat-icon>article</mat-icon> Review details
+          </a>
+        }
+        <button mat-icon-button type="button" (click)="openEdit(l)" aria-label="Edit lesson">
+          <mat-icon>edit</mat-icon>
+        </button>
+        <button mat-icon-button type="button" (click)="remove(l)" aria-label="Delete lesson">
+          <mat-icon>delete</mat-icon>
+        </button>
+      </div>
+    </header>
+
+    @if (l.question) {
+      <p class="les__label">Question</p>
+      <p class="les__question">{{ l.question }}</p>
+    }
+    @if (l.summary) {
+      <p class="les__label">Summary</p>
+      <p class="les__body">{{ l.summary }}</p>
+    }
+    @if (l.takeaways.length) {
+      <p class="les__label">Takeaways</p>
+      <ul class="les__takeaways">
+        @for (t of l.takeaways; track $index) {
+          <li>{{ t }}</li>
+        }
+      </ul>
+    }
+  </article>
+}
