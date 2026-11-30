@@ -121,6 +121,27 @@ public class RobinhoodAgenticSidecarClient {
                 body);
     }
 
+    /** Per-closing-trade realized P&L straight from Robinhood's P&L hub (stocks, options, crypto). */
+    public JsonNode fetchPnlTrades(String accessToken, int year, List<String> suffixes) {
+        requireConfigured();
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("access_token", accessToken);
+        body.put("year", year);
+        var arr = body.putArray("suffixes");
+        if (suffixes != null) {
+            for (String suffix : suffixes) {
+                if (suffix != null && !suffix.isBlank()) {
+                    arr.add(suffix.trim());
+                }
+            }
+        }
+        return postToBase(
+                stripTrailingSlash(props.serviceBaseUrl()),
+                Math.min(300_000, Math.max(props.serviceTimeoutMs(), 240_000)),
+                "/v1/pnl-trades",
+                body);
+    }
+
     public JsonNode fetchPredictMarkets(String accessToken) {
         requireConfigured();
         ObjectNode body = objectMapper.createObjectNode();

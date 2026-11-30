@@ -192,10 +192,13 @@ export class FinanceApiService {
     });
   }
 
-  robinhoodExecutedTrades(year: number) {
-    return this.http.get<RobinhoodExecutedTradesDto>(`${this.root}/executed-trades`, {
-      params: { year: String(year) },
-    });
+  /** `refresh` re-pulls Robinhood's realized P&L instead of using the server's 15-minute cache. */
+  robinhoodExecutedTrades(year: number, refresh = false) {
+    const params: Record<string, string> = { year: String(year) };
+    if (refresh) {
+      params['refresh'] = 'true';
+    }
+    return this.http.get<RobinhoodExecutedTradesDto>(`${this.root}/executed-trades`, { params });
   }
 
   robinhoodDailyTrackerRefreshHint() {

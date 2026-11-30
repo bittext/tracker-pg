@@ -210,10 +210,12 @@ public class FinanceController {
 
     /** Filled Robinhood buys and sells for the year, newest first (synced Agentic orders). */
     @GetMapping("/executed-trades")
-    public RobinhoodExecutedTradesDto executedTrades(@RequestParam(name = "year") int year) {
+    public RobinhoodExecutedTradesDto executedTrades(
+            @RequestParam(name = "year") int year,
+            @RequestParam(name = "refresh", required = false, defaultValue = "false") boolean refresh) {
         validateYear(year);
-        log.info("GET /api/finance/robinhood/executed-trades year={}", year);
-        return rhExecutedTradesService.build(year);
+        log.info("GET /api/finance/robinhood/executed-trades year={} refresh={}", year, refresh);
+        return rhExecutedTradesService.attachBroker(rhExecutedTradesService.build(year), refresh);
     }
 
     /** Poll for new snapshots (scheduled cron or manual capture) without loading the full report. */

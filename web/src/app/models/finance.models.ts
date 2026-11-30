@@ -174,9 +174,35 @@ export interface RobinhoodExecutedTradeDto {
   executedAt: string | null;
   accountSuffix: string | null;
   accountLabel: string | null;
-  /** FIFO vs prior synced buys on the same account and symbol; sells only. */
+  /** FIFO vs prior synced buys on the same account and symbol; sells only. Estimate, not Robinhood's figure. */
   realizedPnl: number | null;
   realizedPnlPercent: number | null;
+  /** Robinhood's own realized P&L for the closing trade(s) matched to this fill. */
+  brokerRealizedPnl?: number | null;
+}
+
+/** One closing trade from Robinhood's realized P&L hub (stocks and options; no event contracts). */
+export interface RobinhoodBrokerCloseDto {
+  executedAt: string | null;
+  accountSuffix: string | null;
+  accountLabel: string | null;
+  symbol: string;
+  side: string | null;
+  quantity: number | null;
+  realizedPnl: number;
+  /** False for closings with no listed fill (for example an option that expired). */
+  matched: boolean;
+}
+
+export interface RobinhoodBrokerPnlDto {
+  available: boolean;
+  pulledAt: string | null;
+  total: number;
+  closings: number;
+  /** Closing trades add up to Robinhood's own window total for every account. */
+  reconciled: boolean;
+  warnings: string[];
+  closes: RobinhoodBrokerCloseDto[];
 }
 
 export interface RobinhoodExecutedTradesDto {
@@ -186,6 +212,7 @@ export interface RobinhoodExecutedTradesDto {
   /** Underlyings in this year's Individual / Agentic / Ammu trades. */
   tradedSymbols: string[];
   trades: RobinhoodExecutedTradeDto[];
+  broker?: RobinhoodBrokerPnlDto | null;
 }
 
 export interface RobinhoodRhDailyBenchmarkPointDto {

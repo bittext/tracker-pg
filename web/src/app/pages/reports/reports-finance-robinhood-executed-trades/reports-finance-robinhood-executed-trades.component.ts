@@ -1,4 +1,4 @@
-import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe } from '@angular/common';
 import { Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -51,7 +51,6 @@ interface TradeDayGroup {
     MatSnackBarModule,
     MatTabsModule,
     CurrencyPipe,
-    DecimalPipe,
     ReportsFinanceRobinhoodTaxDeskComponent,
   ],
   templateUrl: './reports-finance-robinhood-executed-trades.component.html',
@@ -71,6 +70,8 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   symbolFilter = '';
   loading = false;
   data: RobinhoodExecutedTradesDto | null = null;
+  /** Listed fills plus Robinhood closings that have no fill here (for example expired options). */
+  rows: RobinhoodExecutedTradeDto[] = [];
 
   readonly monthChoices: { value: number; label: string }[] = [
     { value: 1, label: 'January' },
@@ -110,11 +111,12 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
+  load(refresh = false): void {
     this.loading = true;
-    this.financeApi.robinhoodExecutedTrades(this.reportYear).subscribe({
+    this.financeApi.robinhoodExecutedTrades(this.reportYear, refresh).subscribe({
       next: (res) => {
         this.data = res;
+        this.rows = this.withUnmatchedClosings(res);
         if (this.accountFilter && !res.accounts.some((a) => a.accountSuffix === this.accountFilter)) {
           this.accountFilter = '';
         }
@@ -171,8 +173,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   }
 
   private tradesMatching(opts: { ignoreDay?: boolean; ignoreSymbol?: boolean }): RobinhoodExecutedTradeDto[] {
-    const trades = this.data?.trades ?? [];
-    return trades.filter((t) => {
+    return this.rows.filter((t) => {
       if (this.sideFilter === 'buy' && !this.isBuy(t.side)) {
         return false;
       }
@@ -346,6 +347,37 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
     return `${formatted} ${unit}`;
   }
 
+  /** True when Robinhood's realized P&L was pulled; gains, losses and net are hidden otherwise. */
+  brokerAvailable(): boolean {
+    return this.data?.broker?.available === true;
+  }
+
+  /** Robinhood's realized P&L for this row (never the FIFO estimate). */
+  rowPnl(trade: RobinhoodExecutedTradeDto): number | null {
+    return trade.brokerRealizedPnl ?? null;
+  }
+
+  /** Robinhood closings with no fill in the list become rows so day and year totals stay complete. */
+  private withUnmatchedClosings(res: RobinhoodExecutedTradesDto): RobinhoodExecutedTradeDto[] {
+    const closings = res.broker?.available ? res.broker.closes.filter((c) => !c.matched) : [];
+    const extra: RobinhoodExecutedTradeDto[] = closings.map((c) => ({
+      symbol: c.symbol,
+      side: c.side?.trim() ? c.side : 'closed',
+      orderType: 'Robinhood closing',
+      quantity: c.quantity,
+      averagePrice: null,
+      notional: null,
+      state: 'closed',
+      executedAt: c.executedAt,
+      accountSuffix: c.accountSuffix,
+      accountLabel: c.accountLabel,
+      realizedPnl: null,
+      realizedPnlPercent: null,
+      brokerRealizedPnl: c.realizedPnl,
+    }));
+    return [...res.trades, ...extra];
+  }
+
   yearPnl(): DayPnlSummary {
     return this.pnlSummary(this.visibleTrades());
   }
@@ -367,15 +399,16 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
           spent += trade.notional;
         }
       }
-      if (trade.realizedPnl == null) {
+      const pnl = this.rowPnl(trade);
+      if (pnl == null) {
         continue;
       }
       closed += 1;
-      net += trade.realizedPnl;
-      if (trade.realizedPnl > 0) {
-        gains += trade.realizedPnl;
-      } else if (trade.realizedPnl < 0) {
-        losses += Math.abs(trade.realizedPnl);
+      net += pnl;
+      if (pnl > 0) {
+        gains += pnl;
+      } else if (pnl < 0) {
+        losses += Math.abs(pnl);
       }
     }
     return { optionFills, spent, received, gains, losses, net, closed };

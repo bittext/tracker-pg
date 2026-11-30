@@ -13,6 +13,7 @@ Endpoints
 - POST /v1/quotes         → {access_token, symbols?, option_instrument_ids?}
 - POST /v1/financials     → {access_token, symbol, limit?}
 - POST /v1/realized-pnl   → {access_token, start_date, end_date, suffixes?}
+- POST /v1/pnl-trades     → {access_token, year, suffixes?} per-closing-trade realized P&L (ledger)
 - POST /v1/ytd-check      → {access_token, year, as_of?} Individual ••••3370 broker YTD
 - POST /v1/predict-markets → {access_token} Robinhood Predict event-contract closes
 - POST /v1/banking/sync   → {access_token, transaction_limit?}
@@ -50,6 +51,11 @@ except ImportError:
     _run_realized_pnl = None
 
 try:
+    from pnl_trades_service import run_pnl_trades as _run_pnl_trades
+except ImportError:
+    _run_pnl_trades = None
+
+try:
     from ytd_check_service import run_ytd_check as _run_ytd_check
 except ImportError:
     _run_ytd_check = None
@@ -61,6 +67,7 @@ except ImportError:
 
 run_financials: Callable[..., dict[str, Any]] | None = _run_financials
 run_realized_pnl: Callable[..., dict[str, Any]] | None = _run_realized_pnl
+run_pnl_trades: Callable[..., dict[str, Any]] | None = _run_pnl_trades
 run_ytd_check: Callable[..., dict[str, Any]] | None = _run_ytd_check
 run_predict_markets: Callable[..., dict[str, Any]] | None = _run_predict_markets
 
@@ -70,6 +77,8 @@ if run_financials is None:
     LOGGER.error("financials_service missing; /v1/financials disabled, other endpoints stay up")
 if run_realized_pnl is None:
     LOGGER.error("realized_pnl_service missing; /v1/realized-pnl disabled, other endpoints stay up")
+if run_pnl_trades is None:
+    LOGGER.error("pnl_trades_service missing; /v1/pnl-trades disabled, other endpoints stay up")
 if run_ytd_check is None:
     LOGGER.error("ytd_check_service missing; /v1/ytd-check disabled, other endpoints stay up")
 if run_predict_markets is None:
@@ -120,6 +129,12 @@ class RealizedPnlRequest(BaseModel):
     access_token: str = Field(min_length=10)
     start_date: str = Field(min_length=10, max_length=10)
     end_date: str = Field(min_length=10, max_length=10)
+    suffixes: list[str] | None = None
+
+
+class PnlTradesRequest(BaseModel):
+    access_token: str = Field(min_length=10)
+    year: int = Field(ge=2000, le=2100)
     suffixes: list[str] | None = None
 
 
@@ -289,6 +304,21 @@ def realized_pnl(body: RealizedPnlRequest) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         LOGGER.exception("realized-pnl failed")
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/v1/pnl-trades")
+def pnl_trades(body: PnlTradesRequest) -> dict[str, Any]:
+    if run_pnl_trades is None:
+        raise HTTPException(status_code=503, detail="pnl_trades_service is not installed in this image")
+    try:
+        return run_pnl_trades(body.access_token, body.year, body.suffixes)
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("pnl-trades failed")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 

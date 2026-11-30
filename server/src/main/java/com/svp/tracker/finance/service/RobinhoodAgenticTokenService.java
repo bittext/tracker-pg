@@ -100,6 +100,12 @@ public class RobinhoodAgenticTokenService {
         return withFreshToken(conn, token -> sidecarClient.fetchRealizedPnl(token, startDate, endDate, suffixes));
     }
 
+    /** Sidecar get_pnl_trade_history HTTP only — same isolation as {@link #syncAllAccounts}. */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public JsonNode fetchPnlTrades(RobinhoodAgenticConnection conn, int year, List<String> suffixes) {
+        return withFreshToken(conn, token -> sidecarClient.fetchPnlTrades(token, year, suffixes));
+    }
+
     /** Sidecar Robinhood Predict (event contracts) — same isolation as {@link #syncAllAccounts}. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public JsonNode fetchPredictMarkets(RobinhoodAgenticConnection conn) {

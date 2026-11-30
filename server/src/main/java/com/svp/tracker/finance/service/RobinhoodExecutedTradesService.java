@@ -4,6 +4,8 @@ import com.svp.tracker.auth.security.CurrentUserService;
 import com.svp.tracker.finance.domain.RobinhoodAgenticSyncedOrder;
 import com.svp.tracker.finance.domain.RobinhoodRhDailyCaptureKind;
 import com.svp.tracker.finance.domain.RobinhoodRhDailySnapshot;
+import com.svp.tracker.finance.dto.RobinhoodBrokerCloseDto;
+import com.svp.tracker.finance.dto.RobinhoodBrokerPnlDto;
 import com.svp.tracker.finance.dto.RobinhoodExecutedTradeDto;
 import com.svp.tracker.finance.dto.RobinhoodExecutedTradesDto;
 import com.svp.tracker.finance.dto.RobinhoodRhDailyTradeDto;
@@ -12,6 +14,7 @@ import com.svp.tracker.finance.repository.RobinhoodAgenticSyncedOrderRepository;
 import com.svp.tracker.finance.repository.RobinhoodRhDailySnapshotRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -27,6 +30,7 @@ import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Year-long executed buy/sell list from synced Robinhood orders (filled only). */
@@ -44,6 +48,7 @@ public class RobinhoodExecutedTradesService {
     private final RobinhoodAgenticSyncedOrderRepository syncedOrderRepository;
     private final RobinhoodRhDailySnapshotRepository snapshotRepository;
     private final RobinhoodAccountTrackerConfigService accountTrackerConfigService;
+    private final RobinhoodBrokerPnlTradesService brokerPnlService;
 
     @Transactional(readOnly = true)
     public RobinhoodExecutedTradesDto build(int year) {
@@ -179,7 +184,8 @@ public class RobinhoodExecutedTradesService {
                     row.suffix(),
                     row.label(),
                     realized == null ? null : realized.pnl(),
-                    realized == null ? null : realized.percent()));
+                    realized == null ? null : realized.percent(),
+                    null));
         }
         trades.sort(Comparator.comparing(
                 RobinhoodExecutedTradeDto::executedAt, Comparator.nullsLast(Comparator.naturalOrder())));
@@ -196,7 +202,158 @@ public class RobinhoodExecutedTradesService {
                         + "Times are America/Chicago. Individual, Agentic, and Ammu's accounts. "
                         + "Same-day hops stay listed even after the position is gone. "
                         + "Sell gain/loss is FIFO against earlier buys on the same account and symbol.";
-        return new RobinhoodExecutedTradesDto(year, note, accounts, symbolChoices, trades);
+        return new RobinhoodExecutedTradesDto(year, note, accounts, symbolChoices, trades, null);
+    }
+
+    /**
+     * Ledger view: the same fills, with gain/loss taken from Robinhood's realized P&L instead of the
+     * FIFO estimate. Runs outside a transaction because the Robinhood pull can take a while.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public RobinhoodExecutedTradesDto attachBroker(RobinhoodExecutedTradesDto base, boolean refresh) {
+        RobinhoodBrokerPnlDto broker = brokerPnlService.fetch(currentUser.requireUserId(), base.year(), refresh);
+        return withBroker(base, broker);
+    }
+
+    static RobinhoodExecutedTradesDto withBroker(RobinhoodExecutedTradesDto base, RobinhoodBrokerPnlDto broker) {
+        if (!broker.available()) {
+            return new RobinhoodExecutedTradesDto(
+                    base.year(),
+                    unavailableNote(base, broker),
+                    base.accounts(),
+                    base.tradedSymbols(),
+                    base.trades(),
+                    broker);
+        }
+        List<RobinhoodExecutedTradeDto> fills = base.trades();
+        List<LedgerFill> ledger = new ArrayList<>();
+        for (int i = 0; i < fills.size(); i++) {
+            RobinhoodExecutedTradeDto t = fills.get(i);
+            ledger.add(new LedgerFill(
+                    i, t.accountSuffix(), underlyingSymbol(t.symbol()), t.side(), t.executedAt(), t.quantity()));
+        }
+        BrokerMatch match = matchCloses(ledger, broker.closes());
+        List<RobinhoodExecutedTradeDto> rows = new ArrayList<>(fills.size());
+        for (int i = 0; i < fills.size(); i++) {
+            RobinhoodExecutedTradeDto t = fills.get(i);
+            BigDecimal pnl = match.pnlByFill().get(i);
+            rows.add(new RobinhoodExecutedTradeDto(
+                    t.symbol(),
+                    t.side(),
+                    t.orderType(),
+                    t.quantity(),
+                    t.averagePrice(),
+                    t.notional(),
+                    t.state(),
+                    t.executedAt(),
+                    t.accountSuffix(),
+                    t.accountLabel(),
+                    // FIFO estimate stays for the other panels that read this endpoint; the ledger
+                    // uses brokerRealizedPnl.
+                    t.realizedPnl(),
+                    t.realizedPnlPercent(),
+                    pnl == null ? null : pnl.setScale(2, RoundingMode.HALF_UP)));
+        }
+        Set<String> symbols = new LinkedHashSet<>(base.tradedSymbols());
+        for (RobinhoodBrokerCloseDto c : match.closes()) {
+            String ticker = underlyingSymbol(c.symbol());
+            if (ticker != null) {
+                symbols.add(ticker);
+            }
+        }
+        RobinhoodBrokerPnlDto marked = new RobinhoodBrokerPnlDto(
+                true,
+                broker.pulledAt(),
+                broker.total(),
+                broker.closings(),
+                broker.reconciled(),
+                broker.warnings(),
+                match.closes());
+        String note = "Filled buys and sells, newest first — live synced orders plus fills frozen on each Daily "
+                + "Tracker close. Times are America/Chicago. Individual, Agentic, and Ammu's accounts. "
+                + "Gains, losses and net are Robinhood's own realized P&L for stocks and options "
+                + (broker.reconciled() ? "(reconciled to Robinhood's window totals). " : "(see warnings). ")
+                + "Event contracts are not included, same as Robinhood's realized figure. "
+                + "Closings with no fill in this list (for example options that expired) are added as their own rows.";
+        return new RobinhoodExecutedTradesDto(
+                base.year(),
+                base.trades().isEmpty() && match.closes().isEmpty() ? base.note() : note,
+                base.accounts(),
+                symbols.stream().sorted().toList(),
+                rows,
+                marked);
+    }
+
+    private static String unavailableNote(RobinhoodExecutedTradesDto base, RobinhoodBrokerPnlDto broker) {
+        String reason = broker.warnings().isEmpty() ? "" : " (" + broker.warnings().get(0) + ")";
+        return "Filled buys and sells, newest first. Robinhood's realized P&L could not be loaded" + reason
+                + ", so gains, losses and net are not shown. Refresh to try again.";
+    }
+
+    /** How close in time a Robinhood closing trade must be to a listed fill to be matched with it. */
+    static final Duration MATCH_WINDOW = Duration.ofMinutes(10);
+
+    record LedgerFill(int index, String suffix, String underlying, String side, Instant at, BigDecimal quantity) {}
+
+    record BrokerMatch(Map<Integer, BigDecimal> pnlByFill, List<RobinhoodBrokerCloseDto> closes) {}
+
+    /**
+     * Folds each Robinhood closing trade into the listed sell it belongs to: same account, same
+     * underlying, within {@link #MATCH_WINDOW}. A matching quantity wins, then the nearest time.
+     * Sells are preferred; a fill with no side (stored option legs) is only used when no sell fits
+     * and the quantity is equal. Closings left over come back with {@code matched=false}.
+     */
+    static BrokerMatch matchCloses(List<LedgerFill> fills, List<RobinhoodBrokerCloseDto> closes) {
+        Map<Integer, BigDecimal> pnlByFill = new HashMap<>();
+        List<RobinhoodBrokerCloseDto> out = new ArrayList<>(closes.size());
+        for (RobinhoodBrokerCloseDto close : closes) {
+            LedgerFill best = null;
+            int bestRank = Integer.MAX_VALUE;
+            long bestGap = Long.MAX_VALUE;
+            for (LedgerFill fill : fills) {
+                if (fill.at() == null
+                        || close.executedAt() == null
+                        || !java.util.Objects.equals(fill.suffix(), close.accountSuffix())
+                        || fill.underlying() == null
+                        || !fill.underlying().equals(underlyingSymbol(close.symbol()))) {
+                    continue;
+                }
+                String side = fill.side() == null ? "" : fill.side().trim().toLowerCase(Locale.ROOT);
+                if (side.startsWith("buy")) {
+                    continue;
+                }
+                boolean sell = side.startsWith("sell");
+                boolean sameQty = fill.quantity() != null
+                        && close.quantity() != null
+                        && fill.quantity().compareTo(close.quantity()) == 0;
+                if (!sell && !sameQty) {
+                    continue;
+                }
+                long gap = Math.abs(Duration.between(fill.at(), close.executedAt()).toMillis());
+                if (gap > MATCH_WINDOW.toMillis()) {
+                    continue;
+                }
+                int rank = (sell ? 0 : 2) + (sameQty ? 0 : 1);
+                if (rank < bestRank || (rank == bestRank && gap < bestGap)) {
+                    best = fill;
+                    bestRank = rank;
+                    bestGap = gap;
+                }
+            }
+            if (best != null) {
+                pnlByFill.merge(best.index(), close.realizedPnl(), BigDecimal::add);
+            }
+            out.add(new RobinhoodBrokerCloseDto(
+                    close.executedAt(),
+                    close.accountSuffix(),
+                    close.accountLabel(),
+                    close.symbol(),
+                    close.side(),
+                    close.quantity(),
+                    close.realizedPnl(),
+                    best != null));
+        }
+        return new BrokerMatch(pnlByFill, out);
     }
 
     static boolean isExecutedTrade(String state) {

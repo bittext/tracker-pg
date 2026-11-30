@@ -10,8 +10,9 @@
   <h2 id="rh-ex-heading" class="rh-ex__title">Executed trades</h2>
   <p class="muted rh-ex__lead">
     Filled buys and sells from Individual, Agentic, and Ammu's accounts — live sync plus fills frozen on each Daily
-    Tracker close, so same-day hops stay listed. Days newest first; fills first to last. Sell gain/loss is FIFO against
-    earlier buys on the same account and symbol. The stock filter lists names in the trades below.
+    Tracker close, so same-day hops stay listed. Days newest first; fills first to last. Gains and losses are
+    Robinhood's own realized P&L for each closing trade, not an estimate. The stock filter lists names in the trades
+    below.
   </p>
 
   <div class="rh-ex__toolbar">
@@ -69,7 +70,7 @@
       <mat-button-toggle value="buy">Buys</mat-button-toggle>
       <mat-button-toggle value="sell">Sells</mat-button-toggle>
     </mat-button-toggle-group>
-    <button mat-stroked-button type="button" (click)="load()" [disabled]="loading">
+    <button mat-stroked-button type="button" (click)="load(true)" [disabled]="loading">
       @if (loading) {
         <mat-spinner diameter="18" />
       } @else {
@@ -87,6 +88,20 @@
     @if (d.note) {
       <p class="muted rh-ex__note">{{ d.note }}</p>
     }
+    @if (d.broker; as b) {
+      @if (b.available) {
+        <p class="muted rh-ex__note">
+          Robinhood realized P&amp;L for {{ d.year }}: {{ b.total | currency }} across {{ b.closings }} closing trades,
+          pulled {{ b.pulledAt | date: 'MMM d, h:mm a' }}.
+          @if (b.reconciled) {
+            Matches Robinhood's window total for each account.
+          }
+        </p>
+      }
+      @for (w of b.warnings; track w) {
+        <p class="rh-ex__pnl--neg rh-ex__note">{{ w }}</p>
+      }
+    }
 
     <div class="rh-ex__summary" role="group" aria-label="Trade counts and realized P&amp;L">
       <div class="rh-ex__stat">
@@ -101,7 +116,7 @@
         <span class="muted">Sells</span>
         <strong class="rh-ex__sell">{{ sellCount() }}</strong>
       </div>
-      @if (yearPnl(); as yp) {
+      @if (brokerAvailable() && yearPnl(); as yp) {
         <div class="rh-ex__stat">
           <span class="muted">Gains</span>
           <strong class="rh-ex__pnl--pos">{{ yp.gains | currency }}</strong>
@@ -133,14 +148,16 @@
                 <span>Received {{ group.summary.received | currency }}</span>
               }
             }
-            <span class="rh-ex__pnl--pos">Gains {{ group.summary.gains | currency }}</span>
-            <span class="rh-ex__pnl--neg">Losses {{ group.summary.losses | currency }}</span>
-            <span
-              [class.rh-ex__pnl--pos]="group.summary.net > 0"
-              [class.rh-ex__pnl--neg]="group.summary.net < 0"
-            >
-              Net {{ group.summary.net | currency }}
-            </span>
+            @if (brokerAvailable()) {
+              <span class="rh-ex__pnl--pos">Gains {{ group.summary.gains | currency }}</span>
+              <span class="rh-ex__pnl--neg">Losses {{ group.summary.losses | currency }}</span>
+              <span
+                [class.rh-ex__pnl--pos]="group.summary.net > 0"
+                [class.rh-ex__pnl--neg]="group.summary.net < 0"
+              >
+                Net {{ group.summary.net | currency }}
+              </span>
+            }
           </div>
           <ul class="rh-ex__list">
             @for (tr of group.trades; track tr.executedAt + tr.symbol + tr.side + (tr.accountSuffix ?? '')) {
@@ -182,16 +199,14 @@
                   } @else {
                     —
                   }
-                  @if (isSell(tr.side) && tr.realizedPnl != null) {
+                  @let pnl = rowPnl(tr);
+                  @if (pnl !== null) {
                     <small
                       class="rh-ex__pnl"
-                      [class.rh-ex__pnl--pos]="tr.realizedPnl > 0"
-                      [class.rh-ex__pnl--neg]="tr.realizedPnl < 0"
+                      [class.rh-ex__pnl--pos]="pnl > 0"
+                      [class.rh-ex__pnl--neg]="pnl < 0"
                     >
-                      {{ tr.realizedPnl | currency }}
-                      @if (tr.realizedPnlPercent != null) {
-                        ({{ tr.realizedPnlPercent | number: '1.1-1' }}%)
-                      }
+                      {{ pnl | currency }}
                     </small>
                   }
                 </div>

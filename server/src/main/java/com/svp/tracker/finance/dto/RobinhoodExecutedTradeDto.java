@@ -16,4 +16,6 @@ public record RobinhoodExecutedTradeDto(
         String accountSuffix,
         String accountLabel,
         BigDecimal realizedPnl,
-        BigDecimal realizedPnlPercent) {}
+        BigDecimal realizedPnlPercent,
+        /** Robinhood's realized P&L for the closing trade(s) matched to this fill; null if none. */
+        BigDecimal brokerRealizedPnl) {}

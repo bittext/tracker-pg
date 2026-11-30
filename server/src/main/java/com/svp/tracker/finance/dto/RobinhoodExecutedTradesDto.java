@@ -8,4 +8,6 @@ public record RobinhoodExecutedTradesDto(
         String note,
         List<RobinhoodRhPeriodAccountColumnDto> accounts,
         List<String> tradedSymbols,
-        List<RobinhoodExecutedTradeDto> trades) {}
+        List<RobinhoodExecutedTradeDto> trades,
+        /** Robinhood's own realized P&L; null when this response did not ask for it. */
+        RobinhoodBrokerPnlDto broker) {}
