@@ -249,7 +249,48 @@ public class ManagementDueService {
                         occurrenceRepository.save(occ);
                     });
         }
+        if (req.settled() != null) {
+            YearMonth settleOn = item.isRecurring() || item.getOneOffDate() == null
+                    ? focus
+                    : YearMonth.from(item.getOneOffDate());
+            applySettled(item, settleOn, req.settled(), owner);
+        }
         return month(focus.getYear(), focus.getMonthValue());
+    }
+
+    /**
+     * Sets paid/received for one month from the edit form. Already-settled stays as is (keeps its
+     * date and amount); clearing only touches an existing settled row.
+     */
+    private void applySettled(ManagementDueItem item, YearMonth ym, boolean settled, long owner) {
+        ManagementDueOccurrence existing = occurrenceRepository
+                .findByItem_IdAndYearAndMonth(item.getId(), ym.getYear(), ym.getMonthValue())
+                .orElse(null);
+        if (!settled) {
+            if (existing != null && existing.isSettled()) {
+                existing.setSettled(false);
+                existing.setSettledAmount(null);
+                existing.setSettledAt(null);
+                occurrenceRepository.save(existing);
+            }
+            return;
+        }
+        if (existing != null && existing.isSettled()) {
+            return;
+        }
+        if (existing == null) {
+            markSettled(item, ym, owner);
+            return;
+        }
+        BigDecimal amount = displayAmount(item, loadHistory(owner));
+        if (amount == null) {
+            amount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        existing.setSkipped(false);
+        existing.setSettled(true);
+        existing.setSettledAmount(scale(amount));
+        existing.setSettledAt(Instant.now());
+        occurrenceRepository.save(existing);
     }
 
     @Transactional

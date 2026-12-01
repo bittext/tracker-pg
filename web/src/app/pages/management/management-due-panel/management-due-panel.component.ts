@@ -265,7 +265,7 @@ export class ManagementDuePanelComponent implements OnInit {
       oneOffDate: row.oneOffDate ?? row.occurrenceDate,
       amount: row.amountOverride == null ? '' : String(row.amountOverride),
       notes: row.notes || '',
-      settled: false,
+      settled: row.settled,
     };
   }
 
@@ -293,7 +293,7 @@ export class ManagementDuePanelComponent implements OnInit {
       startYear: this.year,
       startMonth: this.month,
       categoryId: this.draft.categoryId,
-      settled: wasUpdate ? null : this.draft.settled,
+      settled: this.draft.settled,
     };
     this.saving = true;
     const req = wasUpdate
