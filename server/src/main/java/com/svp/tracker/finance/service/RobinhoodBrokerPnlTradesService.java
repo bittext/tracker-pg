@@ -81,7 +81,8 @@ public class RobinhoodBrokerPnlTradesService {
             }
             return parsed;
         } catch (Exception e) {
-            log.warn("Robinhood closing-trade pull failed for user {} year {}: {}", owner, year, e.toString());
+            String reason = describeFailure(e);
+            log.warn("Robinhood closing-trade pull failed for user {} year {}: {}", owner, year, reason, e);
             if (hit != null) {
                 return new RobinhoodBrokerPnlDto(
                         true,
@@ -89,11 +90,21 @@ public class RobinhoodBrokerPnlTradesService {
                         hit.value().total(),
                         hit.value().closings(),
                         hit.value().reconciled(),
-                        List.of("Showing the Robinhood pull from " + hit.at() + "; refresh failed."),
+                        List.of("Showing the Robinhood pull from " + hit.at() + "; refresh failed: " + reason),
                         hit.value().closes());
             }
-            return unavailable(now, "Could not reach Robinhood for realized P&L.");
+            return unavailable(now, "Could not load realized P&L from Robinhood: " + reason);
         }
+    }
+
+    /** The actual cause (HTTP status and sidecar detail, timeout, refused connection), kept short. */
+    static String describeFailure(Throwable e) {
+        String message = e.getMessage();
+        if (message == null || message.isBlank()) {
+            message = e.getClass().getSimpleName();
+        }
+        message = message.replaceAll("\\s+", " ").trim();
+        return message.length() > 300 ? message.substring(0, 300) + "…" : message;
     }
 
     static RobinhoodBrokerPnlDto parse(JsonNode root, Instant pulledAt) {

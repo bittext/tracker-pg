@@ -158,4 +158,19 @@ class RobinhoodBrokerPnlLedgerTest {
         assertEquals(0, new BigDecimal("-15379.64").compareTo(out.trades().get(0).brokerRealizedPnl()));
         assertTrue(out.broker().closes().get(0).matched());
     }
+
+    @Test
+    void failureReasonNamesTheRealCauseInsteadOfAGenericMessage() {
+        String reason = RobinhoodBrokerPnlTradesService.describeFailure(new IllegalStateException(
+                "Robinhood Agentic sidecar failed (HTTP 503): {\"detail\":\"pnl_trades_service is not installed in this image\"}"));
+        assertTrue(reason.contains("HTTP 503"));
+        assertTrue(reason.contains("not installed in this image"));
+    }
+
+    @Test
+    void failureReasonIsTrimmedAndNeverEmpty() {
+        assertEquals("NullPointerException", RobinhoodBrokerPnlTradesService.describeFailure(new NullPointerException()));
+        String longReason = RobinhoodBrokerPnlTradesService.describeFailure(new RuntimeException("x".repeat(1000)));
+        assertTrue(longReason.length() <= 301);
+    }
 }
