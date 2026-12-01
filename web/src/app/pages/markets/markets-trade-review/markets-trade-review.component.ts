@@ -8,7 +8,18 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../../../components/page-header/page-header.component';
+import {
+  TR_ACCOUNT,
+  TR_CLOSINGS,
+  TR_NET,
+  TR_OPTION_NET,
+  TR_REVIEW_DATE,
+  TR_RULES,
+  TR_STOCK_NET,
+  TR_WHY,
+} from '../markets-lessons/trading-review.data';
 import { RobinhoodExecutedTradesDto } from '../../../models/finance.models';
 import { FinanceApiService } from '../../../services/finance-api.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
@@ -53,6 +64,7 @@ const CHART_PAD = 14;
     MatProgressSpinnerModule,
     MatSelectModule,
     PageHeaderComponent,
+    RouterLink,
     CurrencyPipe,
     DecimalPipe,
   ],
@@ -120,6 +132,36 @@ export class MarketsTradeReviewComponent implements OnInit {
   readonly trades = computed(() => withRunningNet(this.scoped()));
 
   readonly summary = computed(() => summarize(this.trades()));
+
+  /**
+   * The saved review of the Individual account (written on a fixed date) next to the same account today, so you can
+   * see what has changed since. The live side is empty until the closings have loaded.
+   */
+  readonly review = computed(() => {
+    const savedOn = new Date(`${TR_REVIEW_DATE}T12:00:00`);
+    const days = Math.max(0, Math.floor((Date.now() - savedOn.getTime()) / 86_400_000));
+    const mine = this.allTrades().filter((t) => t.accountSuffix === TR_ACCOUNT);
+    const live = this.year() === savedOn.getFullYear() && mine.length > 0 ? summarize(mine) : null;
+    const liveStocks = live ? summarize(mine.filter((t) => t.kind === 'stock')).net : null;
+    const liveOptions = live ? summarize(mine.filter((t) => t.kind === 'option')).net : null;
+    return {
+      savedOn,
+      days,
+      saved: { net: TR_NET, closings: TR_CLOSINGS, stocks: TR_STOCK_NET, options: TR_OPTION_NET },
+      live: live
+        ? {
+            net: live.net,
+            closings: live.count,
+            stocks: liveStocks,
+            options: liveOptions,
+            netChange: live.net - TR_NET,
+            newClosings: live.count - TR_CLOSINGS,
+          }
+        : null,
+      rules: TR_RULES.map((r) => r.title),
+      findings: TR_WHY.slice(0, 3).map((w) => w.title),
+    };
+  });
   readonly groups = computed<TradeGroup[]>(() => breakdown(this.trades(), this.by()));
   readonly maxGroupMagnitude = computed(() =>
     Math.max(1, ...this.groups().map((g) => Math.max(Math.abs(g.summary.net), g.summary.gains, -g.summary.lossesTotal))),

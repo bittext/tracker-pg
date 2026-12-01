@@ -13,6 +13,20 @@ import {
   DEEP_DIVE_START_VALUE,
 } from './individual-deep-dive.data';
 import {
+  TR_CAVEATS,
+  TR_CLOSINGS,
+  TR_GAINS,
+  TR_LOSSES,
+  TR_MONTHS,
+  TR_NET,
+  TR_PEAK,
+  TR_RULES,
+  TR_SPLIT,
+  TR_STRENGTHS,
+  TR_WEAKNESSES,
+  TR_WHY,
+} from './trading-review.data';
+import {
   YTD_BRIDGE,
   YTD_GAP,
   YTD_PNL,
@@ -28,7 +42,7 @@ const PAD_R = 14;
 const PAD_T = 12;
 const PAD_B = 26;
 
-/** Full review page for a lesson: the Individual account deep dive, or YTD versus YTD realized. */
+/** Full review page for a lesson: the Individual account deep dive, YTD versus YTD realized, or the trading review. */
 @Component({
   selector: 'app-markets-lesson-report',
   standalone: true,
@@ -41,6 +55,7 @@ export class MarketsLessonReportComponent {
 
   readonly key = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   readonly isYtd = computed(() => this.key().get('key') === 'ytd-vs-realized');
+  readonly isTrading = computed(() => this.key().get('key') === 'trading-review');
   readonly known = computed(() => this.key().get('key') === 'individual-deep-dive');
 
   readonly ytdRealized = YTD_REALIZED;
@@ -50,6 +65,24 @@ export class MarketsLessonReportComponent {
   readonly ytdTradeSplit = YTD_TRADE_SPLIT;
   readonly ytdRuledOut = YTD_RULED_OUT;
   readonly ytdBridgeTotal = YTD_BRIDGE.reduce((s, r) => s + r.amount, 0);
+
+  readonly trNet = TR_NET;
+  readonly trClosings = TR_CLOSINGS;
+  readonly trGains = TR_GAINS;
+  readonly trLosses = TR_LOSSES;
+  readonly trPeak = TR_PEAK;
+  readonly trSplit = TR_SPLIT;
+  readonly trMonths = TR_MONTHS;
+  readonly trMaxMonth = Math.max(...TR_MONTHS.map((m) => Math.abs(m.net)));
+  readonly trStrengths = TR_STRENGTHS;
+  readonly trWhy = TR_WHY;
+  readonly trWeaknesses = TR_WEAKNESSES;
+  readonly trRules = TR_RULES;
+  readonly trCaveats = TR_CAVEATS;
+
+  trBar(net: number): number {
+    return (Math.abs(net) / this.trMaxMonth) * 100;
+  }
 
   readonly days = DEEP_DIVE_DAYS;
   readonly start = DEEP_DIVE_START_VALUE;

@@ -4,7 +4,7 @@
  * companies' SEC filings (10-K and 10-Q). Amounts are US$ millions. This is a snapshot, not a live feed.
  * Informational only, not a recommendation and not a tax document.
  */
-export type EarningsKind = 'money' | 'pct' | 'ratio';
+export type EarningsKind = 'money' | 'pct' | 'ratio' | 'eps';
 
 export interface EarningsQuarter {
   label: string;
@@ -61,6 +61,42 @@ export interface EarningsStandout {
   text: string;
 }
 
+/** One reported quarter of EPS against the consensus estimate. */
+export interface EarningsEpsPoint {
+  label: string;
+  date: string;
+  estimate: number | null;
+  actual: number;
+}
+
+/** Forward-looking and market context: next report, consensus, analyst targets and valuation. */
+export interface EarningsOutlook {
+  asOf: string;
+  price: number;
+  /** Market value in US$ billions. */
+  marketCapB: number;
+  pe: number | null;
+  high52: number;
+  low52: number;
+  buy: number;
+  hold: number;
+  sell: number;
+  targetLow: number;
+  targetMean: number;
+  targetHigh: number;
+  targetsUpdated: string | null;
+  next: {
+    label: string;
+    date: string;
+    timing: string;
+    confirmed: boolean;
+    estimate: number | null;
+    yearAgo: number | null;
+  } | null;
+  history: EarningsEpsPoint[];
+  reading: EarningsStandout[];
+}
+
 export interface CompanyEarnings {
   symbol: string;
   name: string;
@@ -76,6 +112,10 @@ export interface CompanyEarnings {
   cashFlow: EarningsGridTable;
   standouts: EarningsStandout[];
   limits: string[];
+  /** Optional outlook section (next report, consensus, targets). */
+  outlook?: EarningsOutlook;
+  /** Overrides the page-wide pulled date when this company was pulled on a different day. */
+  pulledOn?: string;
 }
 
 export const EARNINGS_PULLED_ON = 'Nov 29, 2026';

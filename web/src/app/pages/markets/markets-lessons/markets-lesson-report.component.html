@@ -106,6 +106,118 @@
     and the fees, interest and margin interest from the statements. Value now minus value on Jan 1 minus net cash added is the profit that
     matches the YTD figure.
   </section>
+} @else if (isTrading()) {
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+  <app-page-header
+    eyebrow="Lessons"
+    title="Individual (3370): trading review, Jan 1 to Nov 30 2026"
+    subtitle="Built from Robinhood realized closings (259 sells, adding to Robinhood's YTD realized to the cent). Predict event contracts and open positions are not included."
+  />
+
+  <div class="rep__stats">
+    <div class="rep__stat rep__stat--pos">
+      <strong>{{ trNet | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Net realized, {{ trClosings }} closings</span>
+    </div>
+    <div class="rep__stat rep__stat--pos">
+      <strong>{{ trGains | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Gains (57% of closings won)</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>{{ trLosses | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Losses</span>
+    </div>
+    <div class="rep__stat">
+      <strong>1.29</strong><span>Gains divided by losses</span>
+    </div>
+  </div>
+
+  <p class="rep__summary">
+    Options earned all of the profit and stocks lost money. You are right about as often as you are wrong, but the losers are bigger than the winners
+    on the stock side, and the biggest few losses cancel the biggest few wins. The net peaked near
+    {{ trPeak | currency: 'USD' : 'symbol' : '1.0-0' }} on Oct 22 and has since fallen to {{ trNet | currency: 'USD' : 'symbol' : '1.0-0' }}.
+    Open the <a routerLink="/markets/trade-review">Trade review</a> page to see every closing with its cost, sell price, return and hold time.
+  </p>
+
+  <section class="rep__section">
+    <h2>Stocks versus options</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Group</th><th>Closings</th><th>Net</th><th>Win rate</th><th>Avg win</th><th>Avg loss</th><th>Gains / losses</th></tr>
+        </thead>
+        <tbody>
+          @for (r of trSplit; track r.label) {
+            <tr>
+              <td>{{ r.label }}</td>
+              <td>{{ r.closings }}</td>
+              <td [ngClass]="tone(r.net)">{{ r.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td>{{ r.winRate }}%</td>
+              <td class="pos">{{ r.avgWin | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="neg">{{ r.avgLoss | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [class.neg]="r.ratio < 1">{{ r.ratio | number: '1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Net by month</h2>
+    <p class="muted rep__cap">Realized net per month, April to November. January to March are not shown.</p>
+    <ul class="rep__bars">
+      @for (m of trMonths; track m.month) {
+        <li>
+          <span class="rep__bar-label">{{ m.month }}</span>
+          <span class="rep__bar-track"><span class="rep__bar-fill" [style.width.%]="trBar(m.net)" [style.background]="m.net >= 0 ? '#15803d' : '#b91c1c'"></span></span>
+          <span class="rep__bar-value" [ngClass]="tone(m.net)">{{ m.net | currency: 'USD' : 'symbol' : '1.0-0' }}</span>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="rep__section">
+    <h2>Plus points</h2>
+    <div class="rep__days">
+      @for (b of trStrengths; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Why so many losses alongside high profits</h2>
+    <div class="rep__days">
+      @for (b of trWhy; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Weaknesses</h2>
+    <div class="rep__days">
+      @for (b of trWeaknesses; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Ways to cut the losses</h2>
+    <div class="rep__days">
+      @for (b of trRules; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__note">
+    <strong>Limits.</strong>
+    <ul class="rep__list">
+      @for (t of trCaveats; track $index) {
+        <li>{{ t }}</li>
+      }
+    </ul>
+  </section>
 } @else if (!known()) {
   <app-page-header eyebrow="Lessons" title="Review not found" subtitle="This lesson has no detail page." />
   <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>

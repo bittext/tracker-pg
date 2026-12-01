@@ -11,6 +11,9 @@ export function formatEarnings(kind: EarningsKind, v: number | null | undefined)
   if (kind === 'ratio') {
     return `${v.toFixed(2)}x`;
   }
+  if (kind === 'eps') {
+    return `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
+  }
   const abs = Math.abs(Math.round(v)).toLocaleString('en-US');
   return `${v < 0 ? '-' : ''}$${abs}`;
 }

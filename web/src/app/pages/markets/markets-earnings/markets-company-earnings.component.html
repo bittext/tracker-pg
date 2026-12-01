@@ -12,7 +12,7 @@
     }
   </nav>
 
-  <div class="ce__stats">
+  <div class="ce__stats" [hidden]="stats().length === 0">
     @for (s of stats(); track s.label) {
       <div class="ce__stat">
         <strong [ngClass]="s.tone">{{ s.value }}</strong>
@@ -26,9 +26,9 @@
 
   <p class="ce__headline">{{ c.headline }}</p>
 
-  <section class="ce__section">
-    <h2>Revenue and net income by quarter</h2>
-    @if (chart(); as ch) {
+  @if (chart(); as ch) {
+    <section class="ce__section">
+      <h2>Revenue and net income by quarter</h2>
       <svg class="ce__chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" role="img"
         [attr.aria-label]="'Revenue and net income in US$ millions for each of the last ' + c.quarters.length + ' quarters of ' + c.name">
         @for (t of ch.ticks; track t.label) {
@@ -48,8 +48,8 @@
         <span><i class="ce__sw ce__sw--loss"></i>Net loss</span>
         <span class="muted">US$ millions. Horizontal axis: quarter.</span>
       </p>
-    }
-  </section>
+    </section>
+  }
 
   <section class="ce__section">
     <h2>What stands out</h2>
@@ -62,6 +62,111 @@
       }
     </div>
   </section>
+
+
+  @if (outlook(); as ol) {
+    <section class="ce__section">
+      <h2>Outlook and projections</h2>
+      <p class="muted ce__cap">
+        Market data as of {{ ol.o.asOf }}. Projections are the consensus EPS estimate and analyst price targets; company guidance was not in the data.
+      </p>
+      <div class="ce__stats">
+        @for (t of ol.tiles; track t.label) {
+          <div class="ce__stat">
+            <strong>{{ t.value }}</strong>
+            <span>{{ t.label }}</span>
+            <em>{{ t.sub }}</em>
+          </div>
+        }
+      </div>
+
+      <div class="ce__outlook">
+        <div class="ce__panel">
+          <h3>Analyst ratings and targets</h3>
+          <div class="ce__ratings" role="img" [attr.aria-label]="ol.o.buy + ' buy, ' + ol.o.hold + ' hold, ' + ol.o.sell + ' sell'">
+            <i class="ce__rate ce__rate--buy" [style.width.%]="ol.buyPct"></i>
+            <i class="ce__rate ce__rate--hold" [style.width.%]="ol.holdPct"></i>
+            <i class="ce__rate ce__rate--sell" [style.width.%]="ol.sellPct"></i>
+          </div>
+          <p class="ce__rate-text">{{ ol.o.buy }} buy, {{ ol.o.hold }} hold, {{ ol.o.sell }} sell
+            @if (ol.o.targetsUpdated) {
+              <span class="muted">(targets updated {{ ol.o.targetsUpdated }})</span>
+            }
+          </p>
+          <div class="ce__range" aria-hidden="true">
+            <span class="ce__range-fill" [style.left]="ol.barLow" [style.width]="ol.barWidth"></span>
+            <span class="ce__range-mark ce__range-mark--price" [style.left]="ol.barPrice"></span>
+            <span class="ce__range-mark ce__range-mark--mean" [style.left]="ol.barMean"></span>
+          </div>
+          <p class="ce__range-text">
+            Target range ${{ ol.o.targetLow | number: '1.0-0' }} to ${{ ol.o.targetHigh | number: '1.0-0' }}.
+            <span class="ce__key ce__key--price"></span>price
+            <span class="ce__key ce__key--mean"></span>mean target
+          </p>
+        </div>
+
+        <div class="ce__panel">
+          <h3>Next report</h3>
+          @if (ol.next; as n) {
+            <p class="ce__next">
+              <strong>{{ n.label }}</strong> on {{ n.date | date: 'MMM d, y' }}, {{ n.timing }}
+              @if (!n.confirmed) {
+                <span class="muted">(date not yet confirmed)</span>
+              }
+            </p>
+            <p class="ce__next">
+              Consensus EPS <strong>{{ fmt('eps', n.estimate) }}</strong>
+              @if (n.yearAgo != null) {
+                against {{ fmt('eps', n.yearAgo) }} a year ago
+                @if (n.vsYear) {
+                  <span class="muted">({{ n.vsYear }})</span>
+                }
+              }
+            </p>
+          } @else {
+            <p class="muted">No upcoming report is on the calendar.</p>
+          }
+        </div>
+      </div>
+
+      @if (ol.history.length) {
+        <div class="ce__table-wrap ce__eps">
+          <table class="ce__table">
+            <thead>
+              <tr>
+                <th>Quarter</th>
+                <th>Reported</th>
+                <th>Estimate</th>
+                <th>Actual</th>
+                <th>Surprise</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (h of ol.history; track h.label) {
+                <tr>
+                  <td>{{ h.label }}</td>
+                  <td>{{ h.date | date: 'MMM d, y' }}</td>
+                  <td>{{ fmt('eps', h.estimate) }}</td>
+                  <td [ngClass]="tone(h.actual)">{{ fmt('eps', h.actual) }}</td>
+                  <td [class.neg]="h.miss">{{ h.surprise }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="muted ce__cap">Actual EPS is the figure on the earnings calendar. It can be an adjusted number that differs from GAAP EPS in the filings.</p>
+      }
+
+      <div class="ce__cards">
+        @for (s of ol.o.reading; track s.title) {
+          <article class="ce__card">
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.text }}</p>
+          </article>
+        }
+      </div>
+    </section>
+  }
 
   @for (t of c.compare; track t.title) {
     <section class="ce__section">
@@ -100,103 +205,110 @@
     </section>
   }
 
-  <section class="ce__section">
-    <h2>{{ c.cashFlow.title }}</h2>
-    @if (c.cashFlow.caption) {
-      <p class="muted ce__cap">{{ c.cashFlow.caption }}</p>
-    }
-    <div class="ce__table-wrap">
-      <table class="ce__table">
-        <thead>
-          <tr>
-            <th>Item</th>
-            @for (col of c.cashFlow.columns; track col) {
-              <th>{{ col }}</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of c.cashFlow.rows; track r.label) {
-            <tr [class.ce__row--bold]="r.bold">
-              <td>{{ r.label }}</td>
-              @for (v of r.cells; track $index) {
-                <td [ngClass]="tone(v)">{{ fmt(r.kind, v) }}</td>
+  @if (c.cashFlow.rows.length) {
+    <section class="ce__section">
+      <h2>{{ c.cashFlow.title }}</h2>
+      @if (c.cashFlow.caption) {
+        <p class="muted ce__cap">{{ c.cashFlow.caption }}</p>
+      }
+      <div class="ce__table-wrap">
+        <table class="ce__table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              @for (col of c.cashFlow.columns; track col) {
+                <th>{{ col }}</th>
               }
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
+          </thead>
+          <tbody>
+            @for (r of c.cashFlow.rows; track r.label) {
+              <tr [class.ce__row--bold]="r.bold">
+                <td>{{ r.label }}</td>
+                @for (v of r.cells; track $index) {
+                  <td [ngClass]="tone(v)">{{ fmt(r.kind, v) }}</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
 
-  <section class="ce__section">
-    <h2>Quarter by quarter</h2>
-    <p class="muted ce__cap">
-      US$ millions. Change is against the previous quarter and against the same quarter a year earlier.
-      @if (c.symbol === 'MRNA') {
-        Moderna's revenue is seasonal, so the year-over-year column is the useful one.
-      }
-    </p>
-    <div class="ce__table-wrap">
-      <table class="ce__table">
-        <thead>
-          <tr>
-            <th>Quarter</th>
-            <th>Ended</th>
-            <th>Revenue</th>
-            <th>vs prior quarter</th>
-            <th>vs year earlier</th>
-            <th>Gross margin</th>
-            <th>Net income</th>
-            <th>Net margin</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (q of quarterRows(); track q.label) {
+  @if (c.quarters.length) {
+    <section class="ce__section">
+      <h2>Quarter by quarter</h2>
+      <p class="muted ce__cap">
+        US$ millions. Change is against the previous quarter and against the same quarter a year earlier.
+        @if (c.symbol === 'MRNA') {
+          Moderna's revenue is seasonal, so the year-over-year column is the useful one.
+        }
+      </p>
+      <div class="ce__table-wrap">
+        <table class="ce__table">
+          <thead>
             <tr>
-              <td>{{ q.label }}</td>
-              <td>{{ q.periodEnd | date: 'MMM d, y' }}</td>
-              <td>{{ fmt('money', q.revenue) }}</td>
-              <td class="ce__chg">{{ q.qoq || '-' }}</td>
-              <td class="ce__chg">{{ q.yoy || '-' }}</td>
-              <td [ngClass]="tone(q.gross)">{{ fmt('pct', q.gross) }}</td>
-              <td [ngClass]="tone(q.netIncome)">{{ fmt('money', q.netIncome) }}</td>
-              <td [ngClass]="tone(q.margin)">{{ fmt('pct', q.margin) }}</td>
+              <th>Quarter</th>
+              <th>Ended</th>
+              <th>Revenue</th>
+              <th>vs prior quarter</th>
+              <th>vs year earlier</th>
+              <th>Gross margin</th>
+              <th>Net income</th>
+              <th>Net margin</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
+          </thead>
+          <tbody>
+            @for (q of quarterRows(); track q.label) {
+              <tr>
+                <td>{{ q.label }}</td>
+                <td>{{ q.periodEnd | date: 'MMM d, y' }}</td>
+                <td>{{ fmt('money', q.revenue) }}</td>
+                <td class="ce__chg">{{ q.qoq || '-' }}</td>
+                <td class="ce__chg">{{ q.yoy || '-' }}</td>
+                <td [ngClass]="tone(q.gross)">{{ fmt('pct', q.gross) }}</td>
+                <td [ngClass]="tone(q.netIncome)">{{ fmt('money', q.netIncome) }}</td>
+                <td [ngClass]="tone(q.margin)">{{ fmt('pct', q.margin) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-  <section class="ce__section">
-    <h2>Year by year</h2>
-    <p class="muted ce__cap">US$ millions, full fiscal years.</p>
-    <div class="ce__table-wrap">
-      <table class="ce__table">
-        <thead>
-          <tr>
-            <th>Year</th>
-            <th>Revenue</th>
-            <th>Growth</th>
-            <th>Net income</th>
-            <th>Net margin</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (y of annualRows(); track y.label) {
+  }
+
+  @if (c.annual.length) {
+    <section class="ce__section">
+      <h2>Year by year</h2>
+      <p class="muted ce__cap">US$ millions, full fiscal years.</p>
+      <div class="ce__table-wrap">
+        <table class="ce__table">
+          <thead>
             <tr>
-              <td>{{ y.label }}</td>
-              <td>{{ fmt('money', y.revenue) }}</td>
-              <td class="ce__chg">{{ y.growth || '-' }}</td>
-              <td [ngClass]="tone(y.netIncome)">{{ fmt('money', y.netIncome) }}</td>
-              <td [ngClass]="tone(y.margin)">{{ fmt('pct', y.margin) }}</td>
+              <th>Year</th>
+              <th>Revenue</th>
+              <th>Growth</th>
+              <th>Net income</th>
+              <th>Net margin</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
+          </thead>
+          <tbody>
+            @for (y of annualRows(); track y.label) {
+              <tr>
+                <td>{{ y.label }}</td>
+                <td>{{ fmt('money', y.revenue) }}</td>
+                <td class="ce__chg">{{ y.growth || '-' }}</td>
+                <td [ngClass]="tone(y.netIncome)">{{ fmt('money', y.netIncome) }}</td>
+                <td [ngClass]="tone(y.margin)">{{ fmt('pct', y.margin) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
 
   <section class="ce__note">
     <strong>Limits.</strong>
@@ -205,6 +317,6 @@
         <li>{{ l }}</li>
       }
     </ul>
-    <p class="muted">Source: {{ c.sources }} Pulled {{ pulledOn }}. This is a saved snapshot, not a live feed. Informational only, not a recommendation and not a tax document.</p>
+    <p class="muted">Source: {{ c.sources }} Pulled {{ c.pulledOn ?? pulledOn }}. This is a saved snapshot, not a live feed. Informational only, not a recommendation and not a tax document.</p>
   </section>
 }

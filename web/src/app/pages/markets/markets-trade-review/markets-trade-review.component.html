@@ -113,6 +113,55 @@
       </div>
     </section>
 
+
+    @let rv = review();
+    <section class="tr__section tr__review" aria-label="Saved review">
+      <h2>Saved review of the Individual account</h2>
+      <p class="muted tr__fine">
+        Written {{ rv.savedOn | date: 'MMM d, y' }}
+        ({{ rv.days === 0 ? 'today' : rv.days === 1 ? '1 day ago' : rv.days + ' days ago' }}). The numbers below are frozen as of that day, so you can
+        check whether things have moved since.
+      </p>
+      <div class="tr__review-grid">
+        <div class="tr__review-col">
+          <h3>On {{ rv.savedOn | date: 'MMM d' }}</h3>
+          <p>Net <strong [ngClass]="'tr__' + tone(rv.saved.net)">{{ rv.saved.net | currency: 'USD' : 'symbol' : '1.0-0' }}</strong> on {{ rv.saved.closings }} closings</p>
+          <p>Stocks <strong [ngClass]="'tr__' + tone(rv.saved.stocks)">{{ rv.saved.stocks | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></p>
+          <p>Options <strong [ngClass]="'tr__' + tone(rv.saved.options)">{{ rv.saved.options | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></p>
+        </div>
+        <div class="tr__review-col">
+          <h3>Now</h3>
+          @if (rv.live; as lv) {
+            <p>
+              Net <strong [ngClass]="'tr__' + tone(lv.net)">{{ lv.net | currency: 'USD' : 'symbol' : '1.0-0' }}</strong> on {{ lv.closings }} closings
+              <span class="muted">({{ lv.netChange | currency: 'USD' : 'symbol' : '1.0-0' }} since, {{ lv.newClosings }} new)</span>
+            </p>
+            <p>Stocks <strong [ngClass]="'tr__' + tone(lv.stocks ?? 0)">{{ lv.stocks != null ? (lv.stocks | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</strong></p>
+            <p>Options <strong [ngClass]="'tr__' + tone(lv.options ?? 0)">{{ lv.options != null ? (lv.options | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</strong></p>
+          } @else {
+            <p class="muted">Shown once the {{ rv.savedOn | date: 'y' }} closings have loaded.</p>
+          }
+        </div>
+        <div class="tr__review-col">
+          <h3>Findings</h3>
+          <ul>
+            @for (f of rv.findings; track f) {
+              <li>{{ f }}</li>
+            }
+          </ul>
+        </div>
+        <div class="tr__review-col">
+          <h3>Rules to test</h3>
+          <ul>
+            @for (r of rv.rules; track r) {
+              <li>{{ r }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+      <a class="tr__review-link" routerLink="/markets/lessons/report/trading-review">Read the full review in Lessons</a>
+    </section>
+
     <section class="tr__section" aria-label="How the net was formed">
       <h2>How the net was formed</h2>
       <div class="tr__flow">

@@ -4,13 +4,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { PageHeaderComponent } from '../../../components/page-header/page-header.component';
-import {
-  COMPANY_EARNINGS,
-  EARNINGS_PULLED_ON,
-  EarningsCompareRow,
-  EarningsKind,
-  findCompanyEarnings,
-} from './company-earnings.data';
+import { ALL_COMPANY_EARNINGS, findCompany } from './company-earnings-all';
+import { EARNINGS_PULLED_ON, EarningsCompareRow, EarningsKind } from './company-earnings.data';
 import { earningsTone, formatEarnings, formatEarningsChange } from './earnings-format';
 
 const CHART_W = 900;
@@ -32,8 +27,8 @@ export class MarketsCompanyEarningsComponent {
   private readonly route = inject(ActivatedRoute);
 
   readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
-  readonly company = computed(() => findCompanyEarnings(this.params().get('symbol')));
-  readonly all = COMPANY_EARNINGS;
+  readonly company = computed(() => findCompany(this.params().get('symbol')));
+  readonly all = ALL_COMPANY_EARNINGS;
   readonly pulledOn = EARNINGS_PULLED_ON;
   readonly chartW = CHART_W;
   readonly chartH = CHART_H;
@@ -41,7 +36,7 @@ export class MarketsCompanyEarningsComponent {
   /** Headline numbers for the latest quarter against the same quarter a year earlier. */
   readonly stats = computed(() => {
     const c = this.company();
-    if (!c) {
+    if (!c || c.quarters.length === 0 || c.cashFlow.rows.length === 0) {
       return [];
     }
     const q = c.quarters;
@@ -79,7 +74,7 @@ export class MarketsCompanyEarningsComponent {
   /** Revenue and net income per quarter, as grouped bars that can go below zero. */
   readonly chart = computed(() => {
     const c = this.company();
-    if (!c) {
+    if (!c || c.quarters.length === 0) {
       return null;
     }
     const q = c.quarters;
@@ -149,6 +144,48 @@ export class MarketsCompanyEarningsComponent {
     }));
   });
 
+  /** Market, analyst and next-report figures for the outlook section. */
+  readonly outlook = computed(() => {
+    const o = this.company()?.outlook;
+    if (!o) {
+      return null;
+    }
+    const total = o.buy + o.hold + o.sell;
+    const lo = Math.min(o.targetLow, o.price) * 0.97;
+    const hi = Math.max(o.targetHigh, o.price) * 1.03;
+    const pos = (v: number) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`;
+    const tiles = [
+      { label: `Price, ${o.asOf}`, value: `$${o.price.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, sub: `${pctText((o.price / o.high52 - 1) * 100)} vs 52-week high $${o.high52.toLocaleString('en-US')}` },
+      { label: 'Market value', value: o.marketCapB >= 1000 ? `$${(o.marketCapB / 1000).toFixed(2)}T` : `$${Math.round(o.marketCapB).toLocaleString('en-US')}B`, sub: `52-week low $${o.low52.toLocaleString('en-US')}` },
+      { label: 'Price to earnings', value: o.pe == null ? 'n/a' : o.pe.toFixed(1), sub: o.pe == null ? 'No trailing earnings figure' : o.pe < 0 ? 'Negative earnings' : 'Trailing twelve months' },
+      { label: 'Mean analyst target', value: `$${o.targetMean.toLocaleString('en-US', { maximumFractionDigits: 2 })}`, sub: `${pctText((o.targetMean / o.price - 1) * 100)} vs price` },
+    ];
+    const history = o.history.map((h) => {
+      const sur = h.estimate == null || h.estimate === 0 ? null : ((h.actual - h.estimate) / Math.abs(h.estimate)) * 100;
+      return { ...h, surprise: sur == null ? '-' : pctText(sur), miss: sur != null && sur < -0.5 };
+    });
+    const next = o.next
+      ? {
+          ...o.next,
+          vsYear: o.next.estimate != null && o.next.yearAgo != null && o.next.yearAgo > 0 ? pctText((o.next.estimate / o.next.yearAgo - 1) * 100) : '',
+        }
+      : null;
+    return {
+      o,
+      tiles,
+      history,
+      next,
+      total,
+      buyPct: total ? (o.buy / total) * 100 : 0,
+      holdPct: total ? (o.hold / total) * 100 : 0,
+      sellPct: total ? (o.sell / total) * 100 : 0,
+      barLow: pos(o.targetLow),
+      barWidth: `${(((o.targetHigh - o.targetLow) / (hi - lo)) * 100).toFixed(1)}%`,
+      barPrice: pos(o.price),
+      barMean: pos(o.targetMean),
+    };
+  });
+
   fmt(kind: EarningsKind, v: number | null | undefined): string {
     return formatEarnings(kind, v);
   }
@@ -160,6 +197,11 @@ export class MarketsCompanyEarningsComponent {
   tone(v: number | null | undefined): string {
     return earningsTone(v);
   }
+}
+
+function pctText(v: number): string {
+  const r = Math.round(v * 10) / 10;
+  return `${r >= 0 ? '+' : '-'}${Math.abs(r).toFixed(1)}%`;
 }
 
 /** A round step size (1, 2, 5 times a power of ten) that gives roughly four to six gridlines. */

@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { PageHeaderComponent } from '../../../components/page-header/page-header.component';
-import { COMPANY_EARNINGS, EARNINGS_PULLED_ON } from './company-earnings.data';
+import { ALL_COMPANY_EARNINGS } from './company-earnings-all';
 import { earningsTone, formatEarnings, formatEarningsChange } from './earnings-format';
 
 interface EarningsSummary {
@@ -33,10 +33,29 @@ interface EarningsSummary {
   styleUrl: './markets-earnings.component.scss',
 })
 export class MarketsEarningsComponent {
-  readonly pulledOn = EARNINGS_PULLED_ON;
+  readonly pulledOn = 'Nov 29 and Nov 30, 2026';
 
-  readonly companies: EarningsSummary[] = COMPANY_EARNINGS.map((c) => {
+  readonly companies: EarningsSummary[] = ALL_COMPANY_EARNINGS.map((c) => {
     const q = c.quarters;
+    if (q.length === 0 || c.cashFlow.rows.length === 0) {
+      return {
+        slug: c.slug,
+        symbol: c.symbol,
+        name: c.name,
+        quarter: 'none reported',
+        headline: c.headline,
+        revenue: '-',
+        revenueChange: '',
+        netIncome: '-',
+        netIncomeChange: '',
+        netIncomeTone: '',
+        margin: '-',
+        marginTone: '',
+        cashFlow: '-',
+        cashFlowLabel: 'n/a',
+        cashFlowTone: '',
+      };
+    }
     const cur = q[q.length - 1];
     const prior = q.length >= 5 ? q[q.length - 5] : null;
     const cfo = c.cashFlow.rows[0];
