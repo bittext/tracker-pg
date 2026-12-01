@@ -173,4 +173,20 @@ class RobinhoodBrokerPnlLedgerTest {
         String longReason = RobinhoodBrokerPnlTradesService.describeFailure(new RuntimeException("x".repeat(1000)));
         assertTrue(longReason.length() <= 301);
     }
+
+    @Test
+    void failedOrderSyncIsShownAtTheFrontOfTheNote() {
+        var base = new RobinhoodExecutedTradesDto(2026, "Filled buys and sells.", List.of(), List.of(), List.of(), null);
+        var out = RobinhoodExecutedTradesService.withSyncNotes(
+                base, List.of("Live sync failed (timeout) — showing last cached snapshot."));
+        assertTrue(out.note().startsWith("Latest orders were not pulled: Live sync failed (timeout)"));
+        assertTrue(out.note().endsWith("Filled buys and sells."));
+    }
+
+    @Test
+    void successfulOrderSyncLeavesTheNoteAlone() {
+        var base = new RobinhoodExecutedTradesDto(2026, "Filled buys and sells.", List.of(), List.of(), List.of(), null);
+        assertEquals(base, RobinhoodExecutedTradesService.withSyncNotes(base, List.of("Synced 3 accounts, 12 orders.")));
+        assertEquals(base, RobinhoodExecutedTradesService.withSyncNotes(base, List.of()));
+    }
 }

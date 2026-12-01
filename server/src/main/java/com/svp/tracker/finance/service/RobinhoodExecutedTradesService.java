@@ -222,6 +222,25 @@ public class RobinhoodExecutedTradesService {
         return withBroker(base, broker);
     }
 
+    /**
+     * Puts a failed or skipped order sync at the front of the note. A successful sync adds nothing,
+     * but a failed one means the list may be missing recent fills, which the user must be told.
+     */
+    public static RobinhoodExecutedTradesDto withSyncNotes(RobinhoodExecutedTradesDto base, List<String> syncNotes) {
+        List<String> problems = syncNotes == null
+                ? List.of()
+                : syncNotes.stream()
+                        .filter(n -> n != null && n.startsWith("Live sync"))
+                        .toList();
+        if (problems.isEmpty()) {
+            return base;
+        }
+        String warning = "Latest orders were not pulled: " + String.join(" ", problems);
+        String note = base.note() == null || base.note().isBlank() ? warning : warning + " " + base.note();
+        return new RobinhoodExecutedTradesDto(
+                base.year(), note, base.accounts(), base.tradedSymbols(), base.trades(), base.broker());
+    }
+
     static RobinhoodExecutedTradesDto withBroker(RobinhoodExecutedTradesDto base, RobinhoodBrokerPnlDto broker) {
         if (!broker.available()) {
             return new RobinhoodExecutedTradesDto(

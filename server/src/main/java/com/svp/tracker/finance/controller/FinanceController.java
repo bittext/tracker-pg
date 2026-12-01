@@ -53,6 +53,7 @@ import com.svp.tracker.finance.service.RobinhoodRhCryptoTrackerService;
 import com.svp.tracker.finance.service.RobinhoodRhDailyTrackerAlertService;
 import com.svp.tracker.finance.service.RhDailyTrackerAiInsightService;
 import com.svp.tracker.finance.service.RobinhoodRhDailyTrackerService;
+import com.svp.tracker.finance.service.RobinhoodAgenticService;
 import com.svp.tracker.finance.service.RobinhoodExecutedTradesService;
 import com.svp.tracker.finance.service.RobinhoodQuarterlyStatementsService;
 import com.svp.tracker.finance.service.RobinhoodRhPeriodBalancesService;
@@ -96,6 +97,7 @@ public class FinanceController {
     private final RobinhoodRhPeriodBalancesService rhPeriodBalancesService;
     private final RobinhoodQuarterlyStatementsService rhQuarterlyStatementsService;
     private final RobinhoodExecutedTradesService rhExecutedTradesService;
+    private final RobinhoodAgenticService rhAgenticService;
     private final RobinhoodRhCryptoTrackerService rhCryptoTrackerService;
     private final RobinhoodOwnershipHistoryService ownershipHistoryService;
     private final RobinhoodRhDailyTrackerAlertService rhDailyTrackerAlertService;
@@ -215,7 +217,12 @@ public class FinanceController {
             @RequestParam(name = "refresh", required = false, defaultValue = "false") boolean refresh) {
         validateYear(year);
         log.info("GET /api/finance/robinhood/executed-trades year={} refresh={}", year, refresh);
-        return rhExecutedTradesService.attachBroker(rhExecutedTradesService.build(year), refresh);
+        // The fills come from synced orders, so Refresh pulls the latest orders from Robinhood first;
+        // otherwise a trade placed since the last sync would be missing from the list.
+        List<String> syncNotes = refresh ? rhAgenticService.syncLatestForAccountsTrack() : List.of();
+        RobinhoodExecutedTradesDto live =
+                rhExecutedTradesService.attachBroker(rhExecutedTradesService.build(year), refresh);
+        return RobinhoodExecutedTradesService.withSyncNotes(live, syncNotes);
     }
 
     /** Poll for new snapshots (scheduled cron or manual capture) without loading the full report. */
