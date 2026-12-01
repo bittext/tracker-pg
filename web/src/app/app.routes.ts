@@ -19,11 +19,7 @@ import { LifeWorkComponent } from './pages/life-work/life-work.component';
 import { ManagementComponent } from './pages/management/management.component';
 import { MarketsOverviewComponent } from './pages/markets/markets-overview/markets-overview.component';
 import { MarketsLessonsComponent } from './pages/markets/markets-lessons/markets-lessons.component';
-import { MarketsLessonReportComponent } from './pages/markets/markets-lessons/markets-lesson-report.component';
 import { MarketsStatementsComponent } from './pages/markets/markets-statements/markets-statements.component';
-import { MarketsTradeReviewComponent } from './pages/markets/markets-trade-review/markets-trade-review.component';
-import { MarketsEarningsComponent } from './pages/markets/markets-earnings/markets-earnings.component';
-import { MarketsCompanyEarningsComponent } from './pages/markets/markets-earnings/markets-company-earnings.component';
 import { MarketsAccountsComponent } from './pages/markets/markets-accounts/markets-accounts.component';
 import { MarketsJourneyComponent } from './pages/markets/markets-journey/markets-journey.component';
 import { MarketsPredictComponent } from './pages/markets/markets-predict/markets-predict.component';
@@ -115,11 +111,27 @@ export const routes: Routes = [
       { path: 'tracker', component: TrackerNotesComponent },
       { path: 'accounts', component: MarketsAccountsComponent },
       { path: 'statements', component: MarketsStatementsComponent },
-      { path: 'trade-review', component: MarketsTradeReviewComponent },
-      { path: 'earnings', component: MarketsEarningsComponent },
-      { path: 'earnings/:symbol', component: MarketsCompanyEarningsComponent },
+      {
+        path: 'trade-review',
+        loadComponent: () =>
+          import('./pages/markets/markets-trade-review/markets-trade-review.component').then((m) => m.MarketsTradeReviewComponent),
+      },
+      {
+        path: 'earnings',
+        loadComponent: () =>
+          import('./pages/markets/markets-earnings/markets-earnings.component').then((m) => m.MarketsEarningsComponent),
+      },
+      {
+        path: 'earnings/:symbol',
+        loadComponent: () =>
+          import('./pages/markets/markets-earnings/markets-company-earnings.component').then((m) => m.MarketsCompanyEarningsComponent),
+      },
       { path: 'lessons', component: MarketsLessonsComponent },
-      { path: 'lessons/report/:key', component: MarketsLessonReportComponent },
+      {
+        path: 'lessons/report/:key',
+        loadComponent: () =>
+          import('./pages/markets/markets-lessons/markets-lesson-report.component').then((m) => m.MarketsLessonReportComponent),
+      },
       { path: 'roadmap', component: MarketsJourneyComponent },
       { path: 'journey', redirectTo: 'roadmap', pathMatch: 'full' },
       {
