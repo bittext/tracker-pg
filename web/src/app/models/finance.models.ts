@@ -179,6 +179,10 @@ export interface RobinhoodExecutedTradeDto {
   realizedPnlPercent: number | null;
   /** Robinhood's own realized P&L for the closing trade(s) matched to this fill. */
   brokerRealizedPnl?: number | null;
+  /** Oldest buy this sell was matched against (FIFO over synced buys); null when none was found. */
+  firstBuyAt?: string | null;
+  /** Newest buy this sell was matched against. */
+  lastBuyAt?: string | null;
 }
 
 /** One closing trade from Robinhood's realized P&L hub (stocks and options; no event contracts). */

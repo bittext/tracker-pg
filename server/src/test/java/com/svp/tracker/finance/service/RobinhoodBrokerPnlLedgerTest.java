@@ -133,7 +133,7 @@ class RobinhoodBrokerPnlLedgerTest {
     void unavailableBrokerLeavesNoBrokerFiguresAndKeepsFifoForOtherPanels() {
         var fills = List.of(new RobinhoodExecutedTradeDto(
                 "MRVL", "sell", "limit", new BigDecimal("10"), new BigDecimal("140"), new BigDecimal("1400"),
-                "filled", T0, "3370", "Individual", new BigDecimal("999.99"), new BigDecimal("5.0"), null));
+                "filled", T0, "3370", "Individual", new BigDecimal("999.99"), new BigDecimal("5.0"), null, null, null));
         var base = new RobinhoodExecutedTradesDto(2026, "n", List.of(), List.of("MRVL"), fills, null);
         var out = RobinhoodExecutedTradesService.withBroker(
                 base,
@@ -148,7 +148,7 @@ class RobinhoodBrokerPnlLedgerTest {
     void availableBrokerSetsBrokerPnlAndLeavesTheFifoEstimateAlone() {
         var fills = List.of(new RobinhoodExecutedTradeDto(
                 "MRVL", "sell", "limit", new BigDecimal("756"), new BigDecimal("132.5"), new BigDecimal("100170"),
-                "filled", T0, "3370", "Individual", new BigDecimal("1.00"), new BigDecimal("0.1"), null));
+                "filled", T0, "3370", "Individual", new BigDecimal("1.00"), new BigDecimal("0.1"), null, null, null));
         var base = new RobinhoodExecutedTradesDto(2026, "n", List.of(), List.of("MRVL"), fills, null);
         var broker = new RobinhoodBrokerPnlDto(
                 true, T0, new BigDecimal("-15379.64"), 1, true, List.of(),

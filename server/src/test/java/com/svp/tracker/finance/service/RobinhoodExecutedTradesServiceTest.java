@@ -149,4 +149,34 @@ class RobinhoodExecutedTradesServiceTest {
         assertEquals(0, new BigDecimal("400.00").compareTo(realized.pnl()));
         assertEquals(0, new BigDecimal("36.2").compareTo(realized.percent()));
     }
+
+    @Test
+    void sellReportsTheOldestAndNewestBuyItWasMatchedAgainst() {
+        var lots = new java.util.ArrayDeque<RobinhoodExecutedTradesService.Lot>();
+        var jan = java.time.Instant.parse("2026-01-05T15:00:00Z");
+        var mar = java.time.Instant.parse("2026-03-10T15:00:00Z");
+        var jun = java.time.Instant.parse("2026-06-01T15:00:00Z");
+        RobinhoodExecutedTradesService.addLot(lots, "MU", new BigDecimal("10"), new BigDecimal("100"), jan);
+        RobinhoodExecutedTradesService.addLot(lots, "MU", new BigDecimal("10"), new BigDecimal("110"), mar);
+        RobinhoodExecutedTradesService.addLot(lots, "MU", new BigDecimal("10"), new BigDecimal("120"), jun);
+        // 15 shares: all of the January lot and half of March. June is untouched.
+        var realized = RobinhoodExecutedTradesService.consumeSell(
+                lots, "MU", new BigDecimal("15"), new BigDecimal("130"));
+        assertEquals(jan, realized.firstBuyAt());
+        assertEquals(mar, realized.lastBuyAt());
+        // The remaining half lot keeps its original buy date for the next sell.
+        var next = RobinhoodExecutedTradesService.consumeSell(
+                lots, "MU", new BigDecimal("5"), new BigDecimal("130"));
+        assertEquals(mar, next.firstBuyAt());
+        assertEquals(mar, next.lastBuyAt());
+    }
+
+    @Test
+    void sellWithNoEarlierBuyHasNoHoldingDates() {
+        var lots = new java.util.ArrayDeque<RobinhoodExecutedTradesService.Lot>();
+        var realized = RobinhoodExecutedTradesService.consumeSell(
+                lots, "MU", new BigDecimal("5"), new BigDecimal("130"));
+        assertEquals(null, realized.firstBuyAt());
+        assertEquals(null, realized.lastBuyAt());
+    }
 }

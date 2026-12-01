@@ -157,7 +157,12 @@ public class RobinhoodExecutedTradesService {
             String side = row.side() == null ? "" : row.side().trim().toLowerCase(Locale.ROOT);
             String bookKey = fifoKey(row.suffix(), row.symbol());
             if (side.equals("buy") || side.startsWith("buy")) {
-                addLot(books.computeIfAbsent(bookKey, k -> new ArrayDeque<>()), row.symbol(), row.qty(), row.price());
+                addLot(
+                        books.computeIfAbsent(bookKey, k -> new ArrayDeque<>()),
+                        row.symbol(),
+                        row.qty(),
+                        row.price(),
+                        row.executedAt());
             } else if (side.equals("sell") || side.startsWith("sell")) {
                 realized = consumeSell(
                         books.computeIfAbsent(bookKey, k -> new ArrayDeque<>()),
@@ -185,7 +190,9 @@ public class RobinhoodExecutedTradesService {
                     row.label(),
                     realized == null ? null : realized.pnl(),
                     realized == null ? null : realized.percent(),
-                    null));
+                    null,
+                    realized == null ? null : realized.firstBuyAt(),
+                    realized == null ? null : realized.lastBuyAt()));
         }
         trades.sort(Comparator.comparing(
                 RobinhoodExecutedTradeDto::executedAt, Comparator.nullsLast(Comparator.naturalOrder())));
@@ -252,7 +259,9 @@ public class RobinhoodExecutedTradesService {
                     // uses brokerRealizedPnl.
                     t.realizedPnl(),
                     t.realizedPnlPercent(),
-                    pnl == null ? null : pnl.setScale(2, RoundingMode.HALF_UP)));
+                    pnl == null ? null : pnl.setScale(2, RoundingMode.HALF_UP),
+                    t.firstBuyAt(),
+                    t.lastBuyAt()));
         }
         Set<String> symbols = new LinkedHashSet<>(base.tradedSymbols());
         for (RobinhoodBrokerCloseDto c : match.closes()) {
@@ -465,6 +474,12 @@ public class RobinhoodExecutedTradesService {
     }
 
     static void addLot(ArrayDeque<Lot> lots, String symbol, BigDecimal quantity, BigDecimal price) {
+        addLot(lots, symbol, quantity, price, null);
+    }
+
+    /** {@code openedAt} is when the buy filled, so a later sell can report how long it was held. */
+    static void addLot(
+            ArrayDeque<Lot> lots, String symbol, BigDecimal quantity, BigDecimal price, Instant openedAt) {
         if (lots == null || quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0 || price == null) {
             return;
         }
@@ -473,7 +488,7 @@ public class RobinhoodExecutedTradesService {
             return;
         }
         BigDecimal unit = cost.divide(quantity, 8, RoundingMode.HALF_UP);
-        lots.addLast(new Lot(quantity, unit));
+        lots.addLast(new Lot(quantity, unit, openedAt));
     }
 
     static RealizedPnl consumeSell(ArrayDeque<Lot> lots, String symbol, BigDecimal sellQty, BigDecimal sellPrice) {
@@ -486,14 +501,24 @@ public class RobinhoodExecutedTradesService {
         BigDecimal remaining = sellQty;
         BigDecimal cost = BigDecimal.ZERO;
         BigDecimal matched = BigDecimal.ZERO;
+        Instant firstBuy = null;
+        Instant lastBuy = null;
         while (remaining.compareTo(BigDecimal.ZERO) > 0 && !lots.isEmpty()) {
             Lot lot = lots.removeFirst();
             BigDecimal take = lot.quantity().min(remaining);
             cost = cost.add(take.multiply(lot.unitCost()));
             matched = matched.add(take);
+            if (lot.openedAt() != null) {
+                if (firstBuy == null || lot.openedAt().isBefore(firstBuy)) {
+                    firstBuy = lot.openedAt();
+                }
+                if (lastBuy == null || lot.openedAt().isAfter(lastBuy)) {
+                    lastBuy = lot.openedAt();
+                }
+            }
             BigDecimal leftover = lot.quantity().subtract(take);
             if (leftover.compareTo(BigDecimal.ZERO) > 0) {
-                lots.addFirst(new Lot(leftover, lot.unitCost()));
+                lots.addFirst(new Lot(leftover, lot.unitCost(), lot.openedAt()));
             }
             remaining = remaining.subtract(take);
         }
@@ -511,7 +536,7 @@ public class RobinhoodExecutedTradesService {
                     .multiply(BigDecimal.valueOf(100))
                     .setScale(1, RoundingMode.HALF_UP);
         }
-        return new RealizedPnl(pnl, percent);
+        return new RealizedPnl(pnl, percent, firstBuy, lastBuy);
     }
 
     private static void rememberTrade(Map<String, WorkingTrade> unique, WorkingTrade row) {
@@ -590,8 +615,13 @@ public class RobinhoodExecutedTradesService {
             String suffix,
             String label) {}
 
-    record Lot(BigDecimal quantity, BigDecimal unitCost) {}
+    record Lot(BigDecimal quantity, BigDecimal unitCost, Instant openedAt) {}
 
-    record RealizedPnl(BigDecimal pnl, BigDecimal percent) {}
+    /** {@code firstBuyAt} / {@code lastBuyAt}: oldest and newest buy the sell was matched against. */
+    record RealizedPnl(BigDecimal pnl, BigDecimal percent, Instant firstBuyAt, Instant lastBuyAt) {
+        RealizedPnl(BigDecimal pnl, BigDecimal percent) {
+            this(pnl, percent, null, null);
+        }
+    }
 
 }

@@ -187,6 +187,18 @@
                         · {{ tm }}
                       }
                     </span>
+                    @if (isSell(tr.side)) {
+                      @if (heldInfo(tr); as held) {
+                        <span class="rh-ex__held" [title]="held.title">{{ held.text }}</span>
+                      } @else {
+                        <span
+                          class="rh-ex__held rh-ex__held--none"
+                          title="No earlier buy was found in the synced history for this sell."
+                        >
+                          Hold time unknown: no earlier buy in synced history
+                        </span>
+                      }
+                    }
                   </div>
                 </div>
                 <div
@@ -199,15 +211,30 @@
                   } @else {
                     —
                   }
-                  @let pnl = rowPnl(tr);
-                  @if (pnl !== null) {
-                    <small
-                      class="rh-ex__pnl"
-                      [class.rh-ex__pnl--pos]="pnl > 0"
-                      [class.rh-ex__pnl--neg]="pnl < 0"
+                  @let outcome = sellOutcome(tr);
+                  @if (outcome) {
+                    <span
+                      class="rh-ex__result"
+                      [class.rh-ex__result--win]="outcome.tone === 'win'"
+                      [class.rh-ex__result--loss]="outcome.tone === 'loss'"
+                      [class.rh-ex__result--est]="outcome.estimated"
+                      [title]="outcome.estimated ? 'Estimate from synced buys (FIFO); Robinhood has no closing for this sell yet.' : 'Realized P&L from Robinhood'"
                     >
-                      {{ pnl | currency }}
-                    </small>
+                      {{ outcome.amount < 0 ? '−' : outcome.amount > 0 ? '+' : '' }}{{ (outcome.amount < 0 ? -outcome.amount : outcome.amount) | currency }}
+                      @if (outcome.percent != null) {
+                        <em>{{ outcome.percent > 0 ? '+' : outcome.percent < 0 ? '−' : '' }}{{ (outcome.percent < 0 ? -outcome.percent : outcome.percent) | number: '1.1-1' }}%</em>
+                      }
+                      @if (outcome.estimated) {
+                        <em>est.</em>
+                      }
+                    </span>
+                  } @else if (sellIsOpen(tr)) {
+                    <span
+                      class="rh-ex__result rh-ex__result--open"
+                      title="Nothing has been closed against this sale yet. P&amp;L appears once the position is closed."
+                    >
+                      No P&amp;L yet
+                    </span>
                   }
                 </div>
               </li>

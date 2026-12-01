@@ -1,4 +1,4 @@
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +29,22 @@ interface DayPnlSummary {
   closed: number;
 }
 
+/** What a sell earned or lost, ready to colour and print. */
+export interface SellOutcome {
+  amount: number;
+  /** Return on what the position cost; null when the cost is unknown. */
+  percent: number | null;
+  tone: 'win' | 'loss' | 'flat';
+  /** True when Robinhood had no closing for this sell and the figure is the FIFO estimate. */
+  estimated: boolean;
+}
+
+/** How long a sell's position was held, counted from the buy(s) it was matched against. */
+export interface HeldInfo {
+  text: string;
+  title: string;
+}
+
 interface TradeDayGroup {
   key: string;
   label: string;
@@ -51,6 +67,7 @@ interface TradeDayGroup {
     MatSnackBarModule,
     MatTabsModule,
     CurrencyPipe,
+    DecimalPipe,
     ReportsFinanceRobinhoodTaxDeskComponent,
   ],
   templateUrl: './reports-finance-robinhood-executed-trades.component.html',
@@ -355,6 +372,101 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   /** Robinhood's realized P&L for this row (never the FIFO estimate). */
   rowPnl(trade: RobinhoodExecutedTradeDto): number | null {
     return trade.brokerRealizedPnl ?? null;
+  }
+
+  /**
+   * Profit or loss on a sell. Robinhood's figure when it has a closing for the fill, otherwise the
+   * FIFO estimate (marked as such). Null for buys and for sells that have not closed anything yet.
+   */
+  sellOutcome(trade: RobinhoodExecutedTradeDto): SellOutcome | null {
+    const broker = trade.brokerRealizedPnl ?? null;
+    let amount: number | null = broker;
+    let estimated = false;
+    let percent: number | null = null;
+    if (broker != null) {
+      if (trade.notional != null) {
+        const cost = trade.notional - broker;
+        percent = cost > 0 ? (broker / cost) * 100 : null;
+      }
+    } else if (this.isSell(trade.side) && trade.realizedPnl != null) {
+      amount = trade.realizedPnl;
+      percent = trade.realizedPnlPercent;
+      estimated = true;
+    }
+    if (amount == null) {
+      return null;
+    }
+    const tone = amount > 0.004 ? 'win' : amount < -0.004 ? 'loss' : 'flat';
+    return { amount, percent, tone, estimated };
+  }
+
+  /** True for a sell that has no profit or loss yet (opening sale, or nothing closed against it). */
+  sellIsOpen(trade: RobinhoodExecutedTradeDto): boolean {
+    return this.isSell(trade.side) && this.sellOutcome(trade) == null;
+  }
+
+  /** "Held 2 wk 5 d" from the buy(s) matched to this sell; null when no earlier buy was found. */
+  heldInfo(trade: RobinhoodExecutedTradeDto): HeldInfo | null {
+    if (!this.isSell(trade.side) || !trade.executedAt || !trade.firstBuyAt) {
+      return null;
+    }
+    const sold = Date.parse(trade.executedAt);
+    const first = Date.parse(trade.firstBuyAt);
+    const last = Date.parse(trade.lastBuyAt ?? trade.firstBuyAt);
+    if ([sold, first, last].some((n) => Number.isNaN(n))) {
+      return null;
+    }
+    const day = 86_400_000;
+    const longest = Math.max(0, Math.floor((sold - first) / day));
+    const shortest = Math.max(0, Math.floor((sold - last) / day));
+    const fmtDate = (ms: number) =>
+      new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const soldDay = fmtDate(sold);
+    if (longest === shortest) {
+      return {
+        text: `Held ${this.durationLabel(longest)}`,
+        title: `Bought ${fmtDate(first)}, sold ${soldDay} (${this.plural(longest, 'day')})`,
+      };
+    }
+    return {
+      text: `Held ${this.durationLabel(shortest)} to ${this.durationLabel(longest)}`,
+      title:
+        `Bought in lots from ${fmtDate(first)} to ${fmtDate(last)}, sold ${soldDay} ` +
+        `(${this.plural(shortest, 'day')} to ${this.plural(longest, 'day')})`,
+    };
+  }
+
+  /** Years, months, weeks and days (two largest units), with the day count when it helps. */
+  durationLabel(totalDays: number): string {
+    if (totalDays < 1) {
+      return 'same day';
+    }
+    let rest = totalDays;
+    const years = Math.floor(rest / 365);
+    rest -= years * 365;
+    const months = Math.floor(rest / 30);
+    rest -= months * 30;
+    const weeks = Math.floor(rest / 7);
+    rest -= weeks * 7;
+    const parts: string[] = [];
+    if (years) {
+      parts.push(`${years} yr`);
+    }
+    if (months) {
+      parts.push(`${months} mo`);
+    }
+    if (weeks) {
+      parts.push(`${weeks} wk`);
+    }
+    if (rest) {
+      parts.push(`${rest} d`);
+    }
+    const label = parts.slice(0, 2).join(' ');
+    return totalDays >= 7 ? `${label} (${totalDays} d)` : label;
+  }
+
+  private plural(n: number, unit: string): string {
+    return `${n} ${unit}${n === 1 ? '' : 's'}`;
   }
 
   /** Robinhood closings with no fill in the list become rows so day and year totals stay complete. */

@@ -18,4 +18,8 @@ public record RobinhoodExecutedTradeDto(
         BigDecimal realizedPnl,
         BigDecimal realizedPnlPercent,
         /** Robinhood's realized P&L for the closing trade(s) matched to this fill; null if none. */
-        BigDecimal brokerRealizedPnl) {}
+        BigDecimal brokerRealizedPnl,
+        /** Oldest buy this sell was matched against (FIFO over synced buys); null when none found. */
+        Instant firstBuyAt,
+        /** Newest buy this sell was matched against; equals firstBuyAt for a single buy. */
+        Instant lastBuyAt) {}
