@@ -24,7 +24,8 @@ class RobinhoodBrokerPnlLedgerTest {
     private static RobinhoodBrokerCloseDto close(
             String suffix, String symbol, String qty, String pnl, Instant at) {
         return new RobinhoodBrokerCloseDto(
-                at, suffix, "Acct", symbol, "sell", new BigDecimal(qty), new BigDecimal(pnl), false);
+                at, suffix, "Acct", symbol, "sell", new BigDecimal(qty), new BigDecimal(pnl), false,
+                null, null, null, null);
     }
 
     private static LedgerFill fill(int i, String suffix, String underlying, String side, String qty, Instant at) {
@@ -188,5 +189,39 @@ class RobinhoodBrokerPnlLedgerTest {
         var base = new RobinhoodExecutedTradesDto(2026, "Filled buys and sells.", List.of(), List.of(), List.of(), null);
         assertEquals(base, RobinhoodExecutedTradesService.withSyncNotes(base, List.of("Synced 3 accounts, 12 orders.")));
         assertEquals(base, RobinhoodExecutedTradesService.withSyncNotes(base, List.of()));
+    }
+
+    @Test
+    void parseKeepsPriceAndAssetTypeFromTheSidecar() throws Exception {
+        var root = new ObjectMapper().readTree("""
+                {"accounts":[{"suffix":"3370","label":"Individual","reconciled":true,"closes":[
+                  {"timestamp":"2026-11-30T19:14:17Z","symbol":"ANT","side":"sell","quantity":"3",
+                   "price":"1190","realized":"-510","asset_type":"option"},
+                  {"timestamp":"2026-12-01T04:17:25Z","symbol":"ANT","side":"sell","quantity":"240",
+                   "price":"104.2","realized":"1119.99","asset_type":"stock"},
+                  {"timestamp":"2026-11-20T11:45:03Z","symbol":"MRVL","side":"sell","quantity":"1",
+                   "price":"200","realized":"5"}]}]}
+                """);
+        var dto = RobinhoodBrokerPnlTradesService.parse(root, Instant.parse("2026-12-01T05:00:00Z"));
+        var byQty = dto.closes().stream().collect(java.util.stream.Collectors.toMap(
+                c -> c.quantity().toPlainString(), c -> c));
+        assertEquals("option", byQty.get("3").assetType());
+        assertEquals("stock", byQty.get("240").assetType());
+        assertNull(byQty.get("1").assetType());
+        assertEquals(0, new BigDecimal("1190").compareTo(byQty.get("3").price()));
+    }
+
+    @Test
+    void matchedCloseGetsTheBuyDatesOfItsFillAndAFallbackAssetType() {
+        Instant bought = T0.minusSeconds(86_400L * 9);
+        var fills = List.of(new RobinhoodExecutedTradeDto(
+                "MRNA $220 CALL 2026-12-18", "sell", "limit", new BigDecimal("2"), new BigDecimal("8"),
+                new BigDecimal("1600"), "filled", T0, "3370", "Individual", null, null, null, bought, bought));
+        var enriched = RobinhoodExecutedTradesService.withFillDetail(
+                close("3370", "MRNA", "2", "300", T0), 0, fills);
+        assertEquals(bought, enriched.firstBuyAt());
+        assertEquals("option", enriched.assetType());
+        var untouched = close("3370", "MRNA", "2", "300", T0);
+        assertEquals(untouched, RobinhoodExecutedTradesService.withFillDetail(untouched, -1, fills));
     }
 }

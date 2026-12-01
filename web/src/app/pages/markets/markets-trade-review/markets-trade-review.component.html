@@ -1,0 +1,275 @@
+<app-page-header
+  eyebrow="Markets"
+  title="Trade review"
+  subtitle="Every closing trade from Robinhood: what it cost, what it returned, how long it was held, and how the net was built up."
+/>
+
+<div class="tr__toolbar">
+  <mat-form-field appearance="outline" class="tr__field" subscriptSizing="dynamic">
+    <mat-label>Year</mat-label>
+    <mat-select [ngModel]="year()" (ngModelChange)="year.set($event)" (selectionChange)="onYearChange()" name="trYear">
+      @for (y of yearChoices; track y) {
+        <mat-option [value]="y">{{ y }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="tr__field tr__field--wide" subscriptSizing="dynamic">
+    <mat-label>Account</mat-label>
+    <mat-select [ngModel]="account()" (ngModelChange)="account.set($event)" name="trAccount">
+      <mat-option value="ALL">All accounts</mat-option>
+      @for (a of accounts(); track a.suffix) {
+        <mat-option [value]="a.suffix">{{ a.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="tr__field" subscriptSizing="dynamic">
+    <mat-label>Symbol</mat-label>
+    <mat-select [ngModel]="symbol()" (ngModelChange)="symbol.set($event)" name="trSymbol">
+      <mat-option value="ALL">All symbols</mat-option>
+      @for (s of symbols(); track s) {
+        <mat-option [value]="s">{{ s }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-button-toggle-group [ngModel]="type()" (ngModelChange)="type.set($event)" name="trType" aria-label="Stocks or options">
+    <mat-button-toggle value="all">All</mat-button-toggle>
+    <mat-button-toggle value="stock">Stocks</mat-button-toggle>
+    <mat-button-toggle value="option">Options</mat-button-toggle>
+  </mat-button-toggle-group>
+  @if (filtered()) {
+    <button mat-button type="button" (click)="clearFilters()">Clear filters</button>
+  }
+  <button mat-stroked-button type="button" (click)="load(true)" [disabled]="loading()" class="tr__refresh">
+    @if (loading()) {
+      <mat-spinner diameter="18" />
+    } @else {
+      <mat-icon>refresh</mat-icon>
+    }
+    Refresh
+  </button>
+</div>
+
+@if (error()) {
+  <p class="tr__error" role="alert">{{ error() }}</p>
+}
+
+@if (loading() && !data()) {
+  <div class="tr__loading">
+    <mat-spinner diameter="30" />
+    <p class="muted">Pulling every closing trade from Robinhood. The first load can take a minute.</p>
+  </div>
+} @else if (data(); as d) {
+  @if (!brokerAvailable()) {
+    <p class="tr__error" role="alert">
+      Robinhood's realized P&amp;L could not be loaded{{ warnings().length ? ': ' + warnings()[0] : '' }}. Press
+      Refresh to try again.
+    </p>
+  } @else if (!allTrades().length) {
+    <p class="muted tr__empty">No closing trades in {{ d.year }} yet.</p>
+  } @else {
+    @for (w of warnings(); track w) {
+      <p class="tr__warn">{{ w }}</p>
+    }
+    @if (hasUnknownType()) {
+      <p class="muted tr__fine">Some closings could not be labelled stock or option, so they show a dash in the Type column.</p>
+    }
+
+    @let s = summary();
+
+    <section class="tr__cards" aria-label="Summary">
+      <div class="tr__card tr__card--lead">
+        <span class="tr__label">Net realized</span>
+        <strong [ngClass]="'tr__' + tone(s.net)">{{ s.net | currency: 'USD' : 'symbol' : '1.0-0' }}</strong>
+        <em>{{ s.count }} closings</em>
+      </div>
+      <div class="tr__card">
+        <span class="tr__label">Gains</span>
+        <strong class="tr__win">{{ s.gains | currency: 'USD' : 'symbol' : '1.0-0' }}</strong>
+        <em>{{ s.wins }} winners · avg {{ s.avgWin | currency: 'USD' : 'symbol' : '1.0-0' }}</em>
+      </div>
+      <div class="tr__card">
+        <span class="tr__label">Losses</span>
+        <strong class="tr__loss">{{ s.lossesTotal | currency: 'USD' : 'symbol' : '1.0-0' }}</strong>
+        <em>{{ s.losses }} losers · avg {{ s.avgLoss | currency: 'USD' : 'symbol' : '1.0-0' }}</em>
+      </div>
+      <div class="tr__card">
+        <span class="tr__label">Win rate</span>
+        <strong>{{ s.winRate | number: '1.0-0' }}%</strong>
+        <em>
+          @if (s.payoff != null) {
+            avg win is {{ s.payoff | number: '1.2-2' }}× the avg loss
+          }
+        </em>
+      </div>
+      <div class="tr__card">
+        <span class="tr__label">Profit factor</span>
+        <strong>{{ s.profitFactor != null ? (s.profitFactor | number: '1.2-2') : '—' }}</strong>
+        <em>gains ÷ losses</em>
+      </div>
+      <div class="tr__card">
+        <span class="tr__label">Per closing</span>
+        <strong [ngClass]="'tr__' + tone(s.expectancy)">{{ s.expectancy | currency: 'USD' : 'symbol' : '1.0-0' }}</strong>
+        <em>best {{ s.largestWin | currency: 'USD' : 'symbol' : '1.0-0' }} · worst {{ s.largestLoss | currency: 'USD' : 'symbol' : '1.0-0' }}</em>
+      </div>
+    </section>
+
+    <section class="tr__section" aria-label="How the net was formed">
+      <h2>How the net was formed</h2>
+      <div class="tr__flow">
+        <div class="tr__flow-row">
+          <span>Gains</span>
+          <div class="tr__flow-bar"><i class="tr__bar--win" [style.width]="flowWidth(s.gains, s.gains)"></i></div>
+          <b class="tr__win">{{ s.gains | currency: 'USD' : 'symbol' : '1.0-0' }}</b>
+        </div>
+        <div class="tr__flow-row">
+          <span>Losses</span>
+          <div class="tr__flow-bar">
+            <i class="tr__bar--loss" [style.width]="flowWidth(s.lossesTotal, s.gains)"></i>
+          </div>
+          <b class="tr__loss">{{ s.lossesTotal | currency: 'USD' : 'symbol' : '1.0-0' }}</b>
+        </div>
+        <div class="tr__flow-row tr__flow-row--net">
+          <span>Net</span>
+          <div class="tr__flow-bar">
+            <i [ngClass]="s.net >= 0 ? 'tr__bar--win' : 'tr__bar--loss'" [style.width]="flowWidth(s.net, s.gains)"></i>
+          </div>
+          <b [ngClass]="'tr__' + tone(s.net)">{{ s.net | currency: 'USD' : 'symbol' : '1.0-0' }}</b>
+        </div>
+      </div>
+      @if (notes().length) {
+        <ul class="tr__notes">
+          @for (n of notes(); track n.text) {
+            <li [ngClass]="'tr__note--' + n.tone">{{ n.text }}</li>
+          }
+        </ul>
+      }
+    </section>
+
+    @if (chart(); as c) {
+      <section class="tr__section" aria-label="Running net over time">
+        <h2>Running net over time</h2>
+        <p class="muted tr__fine">
+          Each step is one closing, oldest to newest. The high was {{ c.peak.label }}; the biggest fall from a high was
+          {{ money(dd().maxDrawdown) }}.
+        </p>
+        <svg class="tr__chart" [attr.viewBox]="'0 0 ' + c.width + ' ' + c.height" role="img" aria-label="Running net realized profit and loss">
+          <line [attr.x1]="0" [attr.x2]="c.width" [attr.y1]="c.zeroY" [attr.y2]="c.zeroY" class="tr__chart-zero" />
+          <path [attr.d]="c.path" class="tr__chart-line" />
+          <circle [attr.cx]="c.peak.x" [attr.cy]="c.peak.y" r="4" class="tr__chart-peak" />
+          <circle [attr.cx]="c.last.x" [attr.cy]="c.last.y" r="4" class="tr__chart-last" />
+        </svg>
+        <div class="tr__chart-axis"><span>{{ c.from }}</span><span>{{ c.to }}</span></div>
+      </section>
+    }
+
+    <section class="tr__section" aria-label="Breakdown">
+      <div class="tr__section-head">
+        <h2>Where it came from</h2>
+        <mat-button-toggle-group [ngModel]="by()" (ngModelChange)="by.set($event)" name="trBy" aria-label="Break down by" class="tr__by">
+          @for (b of breakdowns; track b.key) {
+            <mat-button-toggle [value]="b.key">{{ b.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
+      <div class="tr__table-wrap">
+        <table class="tr__table">
+          <thead>
+            <tr>
+              <th>{{ by() === 'month' ? 'Month' : by() === 'symbol' ? 'Symbol' : 'Group' }}</th>
+              <th class="num">Closings</th>
+              <th class="num">Win rate</th>
+              <th class="num">Gains</th>
+              <th class="num">Losses</th>
+              <th class="num">Net</th>
+              <th class="tr__barcol"></th>
+              <th class="num">Avg win</th>
+              <th class="num">Avg loss</th>
+              <th class="num">Profit factor</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (g of groups(); track g.key) {
+              <tr [class.tr__pick]="canPick()" (click)="canPick() && pickGroup(g)">
+                <td><strong>{{ g.label }}</strong></td>
+                <td class="num">{{ g.summary.count }}</td>
+                <td class="num">{{ g.summary.winRate | number: '1.0-0' }}%</td>
+                <td class="num tr__win">{{ g.summary.gains | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                <td class="num tr__loss">{{ g.summary.lossesTotal | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                <td class="num" [ngClass]="'tr__' + tone(g.summary.net)"><strong>{{ g.summary.net | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+                <td class="tr__barcol">
+                  <div class="tr__minibar">
+                    <i [ngClass]="g.summary.net >= 0 ? 'tr__bar--win' : 'tr__bar--loss'" [style.width]="barWidth(g.summary.net)"></i>
+                  </div>
+                </td>
+                <td class="num">{{ g.summary.avgWin | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                <td class="num">{{ g.summary.avgLoss | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                <td class="num">{{ g.summary.profitFactor != null ? (g.summary.profitFactor | number: '1.2-2') : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (canPick()) {
+        <p class="muted tr__fine">Click a row to show only those trades below.</p>
+      }
+    </section>
+
+    <section class="tr__section" aria-label="All closing trades">
+      <div class="tr__section-head">
+        <h2>Every closing trade <span class="muted">({{ shown() }})</span></h2>
+        <mat-button-toggle-group [ngModel]="outcome()" (ngModelChange)="outcome.set($event)" name="trOutcome" aria-label="Winners or losers">
+          <mat-button-toggle value="all">All</mat-button-toggle>
+          <mat-button-toggle value="win">Winners</mat-button-toggle>
+          <mat-button-toggle value="loss">Losers</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+      <p class="muted tr__fine">
+        Cost is what the position cost, worked out from Robinhood's realized gain: sale proceeds minus the gain. Held
+        counts from the oldest matched buy. Running net adds up the trades shown, oldest first.
+      </p>
+      <div class="tr__table-wrap tr__table-wrap--tall">
+        <table class="tr__table tr__table--trades">
+          <thead>
+            <tr>
+              <th class="tr__sort" (click)="sortBy('at')">Sold {{ sortIcon('at') }}</th>
+              <th class="tr__sort" (click)="sortBy('symbol')">Symbol {{ sortIcon('symbol') }}</th>
+              <th>Type</th>
+              <th>Account</th>
+              <th class="num">Qty</th>
+              <th class="num">Avg cost</th>
+              <th class="num">Sold at</th>
+              <th class="num tr__sort" (click)="sortBy('cost')">Cost {{ sortIcon('cost') }}</th>
+              <th class="num tr__sort" (click)="sortBy('pnl')">Gain / loss {{ sortIcon('pnl') }}</th>
+              <th class="num tr__sort" (click)="sortBy('returnPct')">Return {{ sortIcon('returnPct') }}</th>
+              <th class="tr__sort" (click)="sortBy('heldDays')">Held {{ sortIcon('heldDays') }}</th>
+              <th class="num">Running net</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of rows(); track t.id) {
+              <tr [ngClass]="'tr__row--' + tone(t.pnl)">
+                <td>{{ dateTime(t.at) }}</td>
+                <td>
+                  <strong>{{ t.symbol }}</strong>
+                  @if (t.expired) {
+                    <span class="tr__chip">expired</span>
+                  }
+                </td>
+                <td>{{ kindLabel(t) }}</td>
+                <td>{{ t.accountLabel }}</td>
+                <td class="num">{{ t.quantity != null ? (t.quantity | number: '1.0-4') : '—' }}</td>
+                <td class="num" [title]="priceTitle(t)">{{ t.avgCost != null ? (t.avgCost | number: '1.2-2') : '—' }}</td>
+                <td class="num" [title]="priceTitle(t)">{{ t.price != null ? (t.price | number: '1.2-2') : '—' }}</td>
+                <td class="num">{{ t.cost != null ? (t.cost | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td>
+                <td class="num" [ngClass]="'tr__' + tone(t.pnl)"><strong>{{ t.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+                <td class="num" [ngClass]="'tr__' + tone(t.returnPct)">{{ t.returnPct != null ? (t.returnPct | number: '1.1-1') + '%' : '—' }}</td>
+                <td [title]="heldTitle(t)">{{ held(t) }}</td>
+                <td class="num" [ngClass]="'tr__' + tone(t.runningNet)">{{ t.runningNet | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}

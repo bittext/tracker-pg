@@ -196,6 +196,13 @@ export interface RobinhoodBrokerCloseDto {
   realizedPnl: number;
   /** False for closings with no listed fill (for example an option that expired). */
   matched: boolean;
+  /** Execution price: per share, or per contract in dollars for options. 0 for an expired option. */
+  price?: number | null;
+  /** Null when Robinhood's listing could not tell stock from option. */
+  assetType?: 'stock' | 'option' | null;
+  /** Oldest and newest buy behind this closing, from the matched fill; null when none was found. */
+  firstBuyAt?: string | null;
+  lastBuyAt?: string | null;
 }
 
 export interface RobinhoodBrokerPnlDto {

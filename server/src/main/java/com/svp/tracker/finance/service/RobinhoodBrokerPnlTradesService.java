@@ -155,7 +155,11 @@ public class RobinhoodBrokerPnlTradesService {
                             text(row, "side") == null ? "" : text(row, "side"),
                             decimal(row, "quantity"),
                             realized.setScale(2, RoundingMode.HALF_UP),
-                            false));
+                            false,
+                            decimal(row, "price"),
+                            assetType(text(row, "asset_type")),
+                            null,
+                            null));
                 }
             }
         }
@@ -174,6 +178,14 @@ public class RobinhoodBrokerPnlTradesService {
 
     private static RobinhoodBrokerPnlDto unavailable(Instant at, String warning) {
         return new RobinhoodBrokerPnlDto(false, at, BigDecimal.ZERO, 0, false, List.of(warning), List.of());
+    }
+
+    private static String assetType(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String v = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        return v.equals("stock") || v.equals("option") ? v : null;
     }
 
     private static Instant instant(String text) {

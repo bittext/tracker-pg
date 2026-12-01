@@ -8,7 +8,8 @@ out, the same way get_realized_pnl leaves them out of its window total.
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -63,6 +64,53 @@ def parse_closes(payload: Any) -> tuple[list[dict[str, Any]], str]:
             }
         )
     return out, cursor
+
+
+def _close_key(row: dict[str, Any]) -> tuple[str, str, str | None, str]:
+    return (row["timestamp"], row["symbol"], row["quantity"], row["realized"])
+
+
+def tag_asset_types(closes: list[dict[str, Any]], option_closes: list[dict[str, Any]] | None) -> None:
+    """Mark each close 'option' or 'stock'. History rows carry no asset type, so the options-only
+    listing is the reference: a close that appears in it is an option, every other one is a stock.
+    When that listing could not be read the type is left out rather than guessed."""
+    if option_closes is None:
+        for row in closes:
+            row["asset_type"] = None
+        return
+    pool = Counter(_close_key(r) for r in option_closes)
+    for row in closes:
+        key = _close_key(row)
+        if pool[key] > 0:
+            pool[key] -= 1
+            row["asset_type"] = "option"
+        else:
+            row["asset_type"] = "stock"
+
+
+def fetch_option_closes(client: Any, number: str, span: str, parse_payload: Any) -> list[dict[str, Any]] | None:
+    """Option closings only, by paging from a cursor that names just the option listing. Returns
+    None when Robinhood refuses, so callers can show the trades without a type instead of failing."""
+    tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+    cursor = (
+        f"asset_type=option&last_closed_at={tomorrow.strftime('%Y-%m-%dT00:00:00.000Z')}"
+        "&id=ffffffff-ffff-ffff-ffff-ffffffffffff"
+    )
+    out: list[dict[str, Any]] = []
+    try:
+        for _ in range(MAX_PAGES):
+            payload = parse_payload(
+                client.call_tool(TRADES_TOOL, {"account_number": number, "span": span, "cursor": cursor})
+            )
+            if isinstance(payload, dict) and payload.get("error"):
+                return None
+            page, cursor = parse_closes(payload)
+            out.extend(page)
+            if not cursor:
+                return out
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("option-only history failed for •••%s: %s", number[-4:], exc)
+    return None
 
 
 def in_year(timestamp: str, year: int) -> bool:
@@ -168,6 +216,10 @@ def run_pnl_trades(
             if not complete:
                 warnings.append(f"{suffix}: stopped after {MAX_PAGES} pages; list may be incomplete")
             closes = [row for row in closes if in_year(row["timestamp"], year)]
+            option_closes = fetch_option_closes(client, number, span, parse_tool_payload)
+            tag_asset_types(closes, option_closes)
+            if option_closes is None:
+                warnings.append(f"{suffix}: could not tell stock closings from option closings")
 
             window_total: Decimal | None = None
             window_trades = 0

@@ -2,7 +2,14 @@
 
 from decimal import Decimal
 
-from pnl_trades_service import in_year, parse_closes, reconcile_warning, sum_realized
+from pnl_trades_service import (
+    fetch_option_closes,
+    in_year,
+    parse_closes,
+    reconcile_warning,
+    sum_realized,
+    tag_asset_types,
+)
 
 
 def _page(rows: list[dict], cursor: str = "") -> dict:
@@ -50,3 +57,58 @@ def test_reconcile_warning_only_when_totals_differ() -> None:
     assert reconcile_warning("3370", Decimal("191814.01"), Decimal("191814.01")) is None
     assert reconcile_warning("3370", Decimal("191814.01"), None) is None
     assert "3370" in (reconcile_warning("3370", Decimal("100"), Decimal("200")) or "")
+
+
+def _row(symbol: str, qty: str, price: str, realized: str, ts: str = "2026-11-27T14:36:01Z") -> dict:
+    return {"timestamp": ts, "symbol": symbol, "side": "sell", "quantity": qty, "price": price, "realized": realized}
+
+
+def test_tag_asset_types_separates_options_from_stock_with_the_same_ticker() -> None:
+    stock = _row("ANT", "240", "104.2", "1119.99", "2026-12-01T04:17:25Z")
+    option = _row("ANT", "3", "1190", "-510", "2026-11-30T19:14:17Z")
+    closes = [stock, option]
+    tag_asset_types(closes, [dict(option)])
+    assert stock["asset_type"] == "stock"
+    assert option["asset_type"] == "option"
+
+
+def test_tag_asset_types_leaves_type_unknown_when_the_option_listing_failed() -> None:
+    row = _row("MRVL", "10", "200", "5")
+    tag_asset_types([row], None)
+    assert row["asset_type"] is None
+
+
+def test_tag_asset_types_counts_identical_rows_one_for_one() -> None:
+    a = _row("NBIS", "1", "100", "10")
+    b = dict(a)
+    tag_asset_types([a, b], [dict(a)])
+    assert [a["asset_type"], b["asset_type"]] == ["option", "stock"]
+
+
+class _FakeClient:
+    def __init__(self, pages: list) -> None:
+        self.pages = pages
+        self.calls: list[dict] = []
+
+    def call_tool(self, name: str, args: dict) -> dict:
+        self.calls.append(args)
+        return self.pages.pop(0)
+
+
+def test_fetch_option_closes_pages_with_an_option_only_cursor() -> None:
+    opt = {"timestamp": "2026-09-21T14:41:11Z", "symbol": "HOOD", "side": "sell",
+           "quantity": "1", "price": "570", "realized_gain": "215"}
+    client = _FakeClient([_page([opt], "more"), _page([opt], "")])
+    rows = fetch_option_closes(client, "799863550", "ytd", lambda p: p)
+    assert rows is not None and len(rows) == 2
+    assert client.calls[0]["cursor"].startswith("asset_type=option&last_closed_at=")
+    assert client.calls[1]["cursor"] == "more"
+
+
+def test_fetch_option_closes_returns_none_instead_of_raising() -> None:
+    class Boom:
+        def call_tool(self, name: str, args: dict) -> dict:
+            raise RuntimeError("refused")
+
+    assert fetch_option_closes(Boom(), "799863550", "ytd", lambda p: p) is None
+    assert fetch_option_closes(_FakeClient([{"error": "bad cursor"}]), "1", "ytd", lambda p: p) is None

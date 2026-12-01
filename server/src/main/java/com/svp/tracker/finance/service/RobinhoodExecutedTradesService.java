@@ -282,8 +282,12 @@ public class RobinhoodExecutedTradesService {
                     t.firstBuyAt(),
                     t.lastBuyAt()));
         }
+        List<RobinhoodBrokerCloseDto> enriched = new ArrayList<>(match.closes().size());
+        for (int i = 0; i < match.closes().size(); i++) {
+            enriched.add(withFillDetail(match.closes().get(i), match.fillByClose().get(i), fills));
+        }
         Set<String> symbols = new LinkedHashSet<>(base.tradedSymbols());
-        for (RobinhoodBrokerCloseDto c : match.closes()) {
+        for (RobinhoodBrokerCloseDto c : enriched) {
             String ticker = underlyingSymbol(c.symbol());
             if (ticker != null) {
                 symbols.add(ticker);
@@ -296,7 +300,7 @@ public class RobinhoodExecutedTradesService {
                 broker.closings(),
                 broker.reconciled(),
                 broker.warnings(),
-                match.closes());
+                enriched);
         String note = "Filled buys and sells, newest first — live synced orders plus fills frozen on each Daily "
                 + "Tracker close. Times are America/Chicago. Individual, Agentic, and Ammu's accounts. "
                 + "Gains, losses and net are Robinhood's own realized P&L for stocks and options "
@@ -305,11 +309,37 @@ public class RobinhoodExecutedTradesService {
                 + "Closings with no fill in this list (for example options that expired) are added as their own rows.";
         return new RobinhoodExecutedTradesDto(
                 base.year(),
-                base.trades().isEmpty() && match.closes().isEmpty() ? base.note() : note,
+                base.trades().isEmpty() && enriched.isEmpty() ? base.note() : note,
                 base.accounts(),
                 symbols.stream().sorted().toList(),
                 rows,
                 marked);
+    }
+
+    /** Adds the buys behind a close and, when Robinhood did not say, whether it was an option. */
+    static RobinhoodBrokerCloseDto withFillDetail(
+            RobinhoodBrokerCloseDto close, int fillIndex, List<RobinhoodExecutedTradeDto> fills) {
+        if (fillIndex < 0 || fillIndex >= fills.size()) {
+            return close;
+        }
+        RobinhoodExecutedTradeDto fill = fills.get(fillIndex);
+        String type = close.assetType();
+        if (type == null && fill.symbol() != null && !fill.symbol().isBlank()) {
+            type = isOptionSymbol(fill.symbol()) ? "option" : "stock";
+        }
+        return new RobinhoodBrokerCloseDto(
+                close.executedAt(),
+                close.accountSuffix(),
+                close.accountLabel(),
+                close.symbol(),
+                close.side(),
+                close.quantity(),
+                close.realizedPnl(),
+                close.matched(),
+                close.price(),
+                type,
+                fill.firstBuyAt(),
+                fill.lastBuyAt());
     }
 
     private static String unavailableNote(RobinhoodExecutedTradesDto base, RobinhoodBrokerPnlDto broker) {
@@ -323,7 +353,9 @@ public class RobinhoodExecutedTradesService {
 
     record LedgerFill(int index, String suffix, String underlying, String side, Instant at, BigDecimal quantity) {}
 
-    record BrokerMatch(Map<Integer, BigDecimal> pnlByFill, List<RobinhoodBrokerCloseDto> closes) {}
+    /** {@code fillByClose.get(i)} is the ledger index the i-th close was folded into, or -1. */
+    record BrokerMatch(
+            Map<Integer, BigDecimal> pnlByFill, List<RobinhoodBrokerCloseDto> closes, List<Integer> fillByClose) {}
 
     /**
      * Folds each Robinhood closing trade into the listed sell it belongs to: same account, same
@@ -334,6 +366,7 @@ public class RobinhoodExecutedTradesService {
     static BrokerMatch matchCloses(List<LedgerFill> fills, List<RobinhoodBrokerCloseDto> closes) {
         Map<Integer, BigDecimal> pnlByFill = new HashMap<>();
         List<RobinhoodBrokerCloseDto> out = new ArrayList<>(closes.size());
+        List<Integer> fillByClose = new ArrayList<>(closes.size());
         for (RobinhoodBrokerCloseDto close : closes) {
             LedgerFill best = null;
             int bestRank = Integer.MAX_VALUE;
@@ -379,9 +412,14 @@ public class RobinhoodExecutedTradesService {
                     close.side(),
                     close.quantity(),
                     close.realizedPnl(),
-                    best != null));
+                    best != null,
+                    close.price(),
+                    close.assetType(),
+                    close.firstBuyAt(),
+                    close.lastBuyAt()));
+            fillByClose.add(best == null ? -1 : best.index());
         }
-        return new BrokerMatch(pnlByFill, out);
+        return new BrokerMatch(pnlByFill, out, fillByClose);
     }
 
     static boolean isExecutedTrade(String state) {

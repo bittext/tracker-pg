@@ -172,6 +172,15 @@ export const MARKETS_PRIMARY_NAV: NavEntry[] = [
     ariaLabel: 'Statements — quarterly income, P&L and cash flow for the investment accounts',
   },
   {
+    id: 'trade-review',
+    label: 'Trade review',
+    path: '/markets/trade-review',
+    icon: 'query_stats',
+    shell: 'markets-primary',
+    exact: true,
+    ariaLabel: 'Trade review — every closing trade, how the net was formed, and where gains and losses come from',
+  },
+  {
     id: 'earnings',
     label: 'Company earnings',
     path: '/markets/earnings',
