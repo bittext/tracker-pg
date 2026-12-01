@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { PageHeaderComponent } from '../../../components/page-header/page-header.component';
 import { ALL_COMPANY_EARNINGS, findCompany } from './company-earnings-all';
+import { findProfile, PROFILES_PULLED_ON } from './company-profiles.data';
 import { EARNINGS_PULLED_ON, EarningsCompareRow, EarningsKind } from './company-earnings.data';
 import { earningsTone, formatEarnings, formatEarningsChange } from './earnings-format';
 
@@ -28,8 +29,11 @@ export class MarketsCompanyEarningsComponent {
 
   readonly params = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   readonly company = computed(() => findCompany(this.params().get('symbol')));
+  readonly profile = computed(() => findProfile(this.company()?.slug));
+  readonly profilePulledOn = PROFILES_PULLED_ON;
   readonly all = ALL_COMPANY_EARNINGS;
   readonly pulledOn = EARNINGS_PULLED_ON;
+  readonly employeesText = (n: number): string => n.toLocaleString('en-US');
   readonly chartW = CHART_W;
   readonly chartH = CHART_H;
 

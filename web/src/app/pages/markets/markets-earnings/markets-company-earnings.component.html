@@ -12,6 +12,41 @@
     }
   </nav>
 
+  @if (profile(); as pr) {
+    <section class="ce__section ce__about">
+      <h2>About {{ c.name }}</h2>
+      <p class="ce__about-text">{{ pr.about }}</p>
+      <div class="ce__about-grid">
+        <div class="ce__panel">
+          <h3>How it makes money</h3>
+          <ul>
+            @for (m of pr.makes; track m) {
+              <li>{{ m }}</li>
+            }
+          </ul>
+        </div>
+        <div class="ce__panel">
+          <h3>Company facts</h3>
+          <dl class="ce__facts">
+            <dt>Founded</dt><dd>{{ pr.founded }}</dd>
+            <dt>Headquarters</dt><dd>{{ pr.headquarters }}</dd>
+            <dt>Chief executive</dt><dd>{{ pr.ceo }}</dd>
+            <dt>Employees</dt><dd>{{ employeesText(pr.employees) }}</dd>
+            <dt>Sector</dt><dd>{{ pr.sector }}</dd>
+            <dt>Industry</dt><dd>{{ pr.industry }}</dd>
+          </dl>
+        </div>
+      </div>
+      <p class="ce__links">
+        <span class="muted">Learn more:</span>
+        @for (l of pr.links; track l.url) {
+          <a [href]="l.url" target="_blank" rel="noopener noreferrer" class="ce__link">{{ l.label }}<mat-icon>open_in_new</mat-icon></a>
+        }
+      </p>
+      <p class="muted ce__cap">Profile from Robinhood's company data, pulled {{ profilePulledOn }}. Links open public sources outside this app.</p>
+    </section>
+  }
+
   <div class="ce__stats" [hidden]="stats().length === 0">
     @for (s of stats(); track s.label) {
       <div class="ce__stat">
