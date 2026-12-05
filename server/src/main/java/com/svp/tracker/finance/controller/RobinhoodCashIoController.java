@@ -9,10 +9,12 @@ import com.svp.tracker.finance.dto.RobinhoodCashIoImportRequestDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoLedgerDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoRequestDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoYtdDto;
+import com.svp.tracker.finance.dto.RobinhoodRothContributionsDto;
 import com.svp.tracker.finance.service.RobinhoodCashIoDailyService;
 import com.svp.tracker.finance.service.RobinhoodCashIoImportService;
 import com.svp.tracker.finance.service.RobinhoodCashIoService;
 import com.svp.tracker.finance.service.RobinhoodCashIoYtdService;
+import com.svp.tracker.finance.service.RobinhoodRothContributionsService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,7 @@ public class RobinhoodCashIoController {
     private final RobinhoodCashIoYtdService cashIoYtdService;
     private final RobinhoodCashIoDailyService cashIoDailyService;
     private final RobinhoodCashIoImportService cashIoImportService;
+    private final RobinhoodRothContributionsService rothContributionsService;
 
     @GetMapping("/accounts")
     public List<RobinhoodCashIoAccountDto> accounts() {
@@ -77,6 +80,14 @@ public class RobinhoodCashIoController {
             @RequestParam(defaultValue = "2026") int year,
             @RequestParam(defaultValue = "3370") String accountSuffix) {
         return cashIoYtdService.ytd(year, accountSuffix);
+    }
+
+    /** A retirement account's contributions (outside deposits), transfers between your accounts and withdrawals. */
+    @GetMapping("/contributions")
+    public RobinhoodRothContributionsDto contributions(
+            @RequestParam(required = false) Integer year,
+            @RequestParam(defaultValue = "2835") String accountSuffix) {
+        return rothContributionsService.summary(year != null ? year : java.time.LocalDate.now().getYear(), accountSuffix);
     }
 
     @GetMapping("/daily")
