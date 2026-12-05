@@ -492,3 +492,47 @@
   background: var(--mg-bg);
   outline: 1px solid var(--mg-edge);
 }
+
+/* Predict (event contracts): one amber summary row per day that opens a pop-up with every close. */
+.rh-ex__row--predict {
+  cursor: pointer;
+  background: rgba(245, 158, 11, 0.08);
+  box-shadow: inset 4px 0 0 #f59e0b;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background: rgba(245, 158, 11, 0.16);
+  }
+}
+
+.rh-ex__side--predict {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.rh-ex__kind-tag--predict {
+  background: rgba(245, 158, 11, 0.2);
+  color: #b45309;
+}
+
+.rh-ex__predict-open {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #b45309;
+
+  mat-icon {
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+    line-height: 1rem;
+  }
+}
+
+.rh-ex__stat--predict {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.08);
+}

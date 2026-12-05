@@ -2,6 +2,7 @@ import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,10 +16,19 @@ import {
   RobinhoodIndividualMarginPeekDto,
   RobinhoodIndividualMarginWatchDto,
 } from '../../../models/finance.models';
+import { RhPredictCloseDto } from '../../../models/rh-predict.models';
 import { FinanceApiService } from '../../../services/finance-api.service';
+import { RhPredictApiService } from '../../../services/rh-predict-api.service';
 import { TradingJournalNavService } from '../../../services/trading-journal-nav.service';
 import { UiLayoutService } from '../../../services/ui-layout.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
+import {
+  PREDICT_DAY_DIALOG_CONFIG,
+  PredictDayDialogComponent,
+  PredictDayDialogData,
+  PredictDaySummary,
+  summarizePredictCloses,
+} from './predict-day-dialog.component';
 import { ReportsFinanceRobinhoodTaxDeskComponent } from '../reports-finance-robinhood-tax-desk/reports-finance-robinhood-tax-desk.component';
 
 /** Fills, cash in and out, and realized P&L for one kind of trade (shares or options). */
@@ -76,6 +86,8 @@ interface TradeDayGroup {
   label: string;
   trades: RobinhoodExecutedTradeDto[];
   summary: DayPnlSummary;
+  /** All of the day's Predict closes rolled into one record; null when there were none. */
+  predict: PredictDaySummary | null;
 }
 
 @Component({
@@ -102,6 +114,8 @@ interface TradeDayGroup {
 export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   private readonly financeApi = inject(FinanceApiService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly predictApi = inject(RhPredictApiService);
+  private readonly dialog = inject(MatDialog);
   readonly journalNav = inject(TradingJournalNavService);
   private readonly uiLayout = inject(UiLayoutService);
 
@@ -115,6 +129,8 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   data: RobinhoodExecutedTradesDto | null = null;
   /** Margin standing by day for the Individual account; empty when it could not be loaded. */
   private marginByDay = new Map<string, RobinhoodIndividualMarginPeekDto>();
+  /** Predict (event contract) closes; extra context, empty when they could not be loaded. */
+  predictCloses: RhPredictCloseDto[] = [];
   /** Listed fills plus Robinhood closings that have no fill here (for example expired options). */
   rows: RobinhoodExecutedTradeDto[] = [];
 
@@ -169,6 +185,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         this.syncSymbolFilter();
         this.loading = false;
         this.loadMargin();
+        this.loadPredicts();
       },
       error: (err) => {
         this.loading = false;
@@ -177,6 +194,54 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Predict closes ride along in the ledger; if they fail to load the trade list still works. */
+  private loadPredicts(): void {
+    this.predictApi.load().subscribe({
+      next: (desk) => {
+        this.predictCloses = desk.closes ?? [];
+        this.syncDayFilter();
+      },
+      error: () => (this.predictCloses = []),
+    });
+  }
+
+  /** Predict closes that pass the current filters (they have no stock, so a stock filter hides them). */
+  private predictsMatching(opts: { ignoreDay?: boolean }): RhPredictCloseDto[] {
+    if (this.sideFilter === 'buy' || this.symbolFilter) {
+      return [];
+    }
+    return this.predictCloses.filter((c) => {
+      const parts = this.localDateParts(c.closedAt);
+      if (!parts || parts.year !== this.reportYear) {
+        return false;
+      }
+      if (this.accountFilter && c.accountSuffix !== this.accountFilter) {
+        return false;
+      }
+      if (this.monthFilter !== '' && parts.month !== this.monthFilter) {
+        return false;
+      }
+      if (!opts.ignoreDay && this.dayFilter !== '' && parts.day !== this.dayFilter) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  /** Year-to-date (or filtered) Predict summary; null when there are no closes. */
+  predictTotal(): PredictDaySummary | null {
+    const closes = this.predictsMatching({});
+    return closes.length ? summarizePredictCloses(closes) : null;
+  }
+
+  openPredict(group: TradeDayGroup): void {
+    if (!group.predict) {
+      return;
+    }
+    const data: PredictDayDialogData = { dayLabel: group.label, summary: group.predict };
+    this.dialog.open(PredictDayDialogComponent, { ...PREDICT_DAY_DIALOG_CONFIG, data });
   }
 
   /** Margin figures are extra context; if they fail to load the trade list still works. */
@@ -287,6 +352,12 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         days.add(parts.day);
       }
     }
+    for (const close of this.predictsMatching({ ignoreDay: true })) {
+      const parts = this.localDateParts(close.closedAt);
+      if (parts && parts.month === this.monthFilter) {
+        days.add(parts.day);
+      }
+    }
     return [...days].sort((a, b) => a - b);
   }
 
@@ -370,6 +441,16 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
       list.push(trade);
       groups.set(key, list);
     }
+    const predictByDay = new Map<string, RhPredictCloseDto[]>();
+    for (const close of this.predictsMatching({})) {
+      const key = this.dayKey(close.closedAt);
+      const list = predictByDay.get(key) ?? [];
+      list.push(close);
+      predictByDay.set(key, list);
+      if (!groups.has(key)) {
+        groups.set(key, []);
+      }
+    }
     return [...groups.entries()]
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([key, trades]) => {
@@ -381,6 +462,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
           label: this.dayLabel(key),
           trades: ordered,
           summary: this.pnlSummary(ordered),
+          predict: predictByDay.has(key) ? summarizePredictCloses(predictByDay.get(key)!) : null,
         };
       });
   }

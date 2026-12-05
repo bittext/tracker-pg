@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RobinhoodExecutedTradeDto, RobinhoodIndividualMarginPeekDto } from '../../../models/finance.models';
+import { RhPredictCloseDto } from '../../../models/rh-predict.models';
+import { summarizePredictCloses } from './predict-day-dialog.component';
 import { ReportsFinanceRobinhoodExecutedTradesComponent } from './reports-finance-robinhood-executed-trades.component';
 
 function make(): ReportsFinanceRobinhoodExecutedTradesComponent {
@@ -26,6 +28,20 @@ function trade(over: Partial<RobinhoodExecutedTradeDto>): RobinhoodExecutedTrade
     brokerRealizedPnl: null,
     ...over,
   } as RobinhoodExecutedTradeDto;
+}
+
+function predictClose(over: Partial<RhPredictCloseDto>): RhPredictCloseDto {
+  return {
+    id: 1,
+    accountSuffix: '3370',
+    accountLabel: 'Individual',
+    closedAt: '2026-12-04T15:00:00Z',
+    quantity: 10,
+    price: 0.5,
+    realized: 5,
+    label: null,
+    ...over,
+  };
 }
 
 function peek(over: Partial<RobinhoodIndividualMarginPeekDto>): RobinhoodIndividualMarginPeekDto {
@@ -98,5 +114,51 @@ describe('ReportsFinanceRobinhoodExecutedTradesComponent day summary', () => {
     expect(c.marginFor('2026-11-01')).toBeNull();
     c.accountFilter = '9999';
     expect(c.marginFor('2026-12-04')).toBeNull();
+  });
+
+  it('rolls a day of Predict closes into one summary', () => {
+    const s = summarizePredictCloses([
+      predictClose({ id: 2, closedAt: '2026-12-04T16:00:00Z', quantity: 20, realized: -8 }),
+      predictClose({ id: 1, realized: 12.5 }),
+      predictClose({ id: 3, closedAt: '2026-12-04T17:00:00Z', realized: 0 }),
+    ]);
+    expect(s.count).toBe(3);
+    expect(s.wins).toBe(1);
+    expect(s.losses).toBe(1);
+    expect(s.flat).toBe(1);
+    expect(s.gains).toBe(12.5);
+    expect(s.lossAmount).toBe(8);
+    expect(s.net).toBe(4.5);
+    expect(s.contracts).toBe(40);
+    expect(s.closes.map((c) => c.id)).toEqual([1, 2, 3]);
+  });
+
+  it('shows one Predict record per day, including days with no share or option trades', () => {
+    const c = make();
+    c.reportYear = 2026;
+    c.rows = [trade({ executedAt: '2026-12-04T15:00:00Z' })];
+    c.predictCloses = [
+      predictClose({ id: 1, closedAt: '2026-12-04T16:00:00Z' }),
+      predictClose({ id: 2, closedAt: '2026-12-04T17:00:00Z', realized: -3 }),
+      predictClose({ id: 3, closedAt: '2026-12-02T17:00:00Z' }),
+    ];
+    const groups = c.dayGroups();
+    expect(groups.length).toBe(2);
+    expect(groups[0].trades.length).toBe(1);
+    expect(groups[0].predict?.count).toBe(2);
+    expect(groups[1].trades.length).toBe(0);
+    expect(groups[1].predict?.count).toBe(1);
+  });
+
+  it('hides Predict records when filtering to buys or to one stock', () => {
+    const c = make();
+    c.reportYear = 2026;
+    c.predictCloses = [predictClose({})];
+    expect(c.dayGroups().length).toBe(1);
+    c.sideFilter = 'buy';
+    expect(c.dayGroups().length).toBe(0);
+    c.sideFilter = 'all';
+    c.symbolFilter = 'NBIS';
+    expect(c.dayGroups().length).toBe(0);
   });
 });

@@ -130,9 +130,15 @@
           <strong [class.rh-ex__pnl--pos]="yp.net > 0" [class.rh-ex__pnl--neg]="yp.net < 0">{{ yp.net | currency }}</strong>
         </div>
       }
+      @if (predictTotal(); as pt) {
+        <div class="rh-ex__stat rh-ex__stat--predict" title="Predict closes, kept apart from share and option totals">
+          <span class="muted">Predict net · {{ pt.count }} close{{ pt.count === 1 ? '' : 's' }}</span>
+          <strong [class.rh-ex__pnl--pos]="pt.net > 0" [class.rh-ex__pnl--neg]="pt.net < 0">{{ pt.net | currency }}</strong>
+        </div>
+      }
     </div>
 
-    @if (!visibleTrades().length) {
+    @if (!dayGroups().length) {
       <p class="muted">No filled buys or sells match these filters.</p>
     } @else {
       @for (group of dayGroups(); track group.key) {
@@ -323,6 +329,48 @@
                       No P&amp;L yet
                     </span>
                   }
+                </div>
+              </li>
+            }
+            @if (group.predict; as p) {
+              <li
+                class="rh-ex__row rh-ex__row--predict"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="'Predict summary for ' + group.label + ', ' + p.count + ' closes. Open details.'"
+                (click)="openPredict(group)"
+                (keydown.enter)="openPredict(group)"
+                (keydown.space)="openPredict(group); $event.preventDefault()"
+              >
+                <div class="rh-ex__row-main">
+                  <span class="rh-ex__side rh-ex__side--predict">Predict</span>
+                  <div class="rh-ex__identity">
+                    <strong class="rh-ex__symbol">Predict closes</strong>
+                    <span class="rh-ex__kind-tag rh-ex__kind-tag--predict">Event contracts</span>
+                    <span class="muted rh-ex__meta">
+                      {{ p.count }} close{{ p.count === 1 ? '' : 's' }}
+                      · <span class="rh-ex__pnl--pos">{{ p.wins }} won</span>
+                      · <span class="rh-ex__pnl--neg">{{ p.losses }} lost</span>
+                      @if (p.flat) {
+                        · {{ p.flat }} flat
+                      }
+                      · {{ p.contracts | number: '1.0-6' }} contracts
+                    </span>
+                  </div>
+                </div>
+                <div class="rh-ex__notional">
+                  <span
+                    class="rh-ex__result"
+                    [class.rh-ex__result--win]="p.net > 0.004"
+                    [class.rh-ex__result--loss]="p.net < -0.004"
+                    title="Realized profit or loss across the day's Predict closes"
+                  >
+                    {{ p.net > 0.004 ? '+' : p.net < -0.004 ? '−' : '' }}{{ (p.net < 0 ? -p.net : p.net) | currency }}
+                  </span>
+                  <span class="rh-ex__predict-open">
+                    Details
+                    <mat-icon>chevron_right</mat-icon>
+                  </span>
                 </div>
               </li>
             }
