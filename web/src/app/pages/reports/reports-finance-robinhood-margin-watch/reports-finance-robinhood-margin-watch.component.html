@@ -76,8 +76,26 @@
               <dd>{{ live.marginDebit | currency: 'USD' : 'symbol' : '1.2-2' }}</dd>
             </div>
             <div>
-              <dt>Margin available</dt>
+              <dt title="Portfolio value minus the total maintenance requirement">Excess equity</dt>
+              <dd>
+                {{
+                  live.maintenanceRequirement == null
+                    ? '—'
+                    : (live.portfolioValue - live.maintenanceRequirement | currency: 'USD' : 'symbol' : '1.2-2')
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt title="About four times the excess equity, assuming a stock that needs 25% held back. Robinhood's sidebar calls this margin available; it is not what is left of a borrowing limit.">
+                Buying power (4× excess)
+              </dt>
               <dd>{{ live.buyingPower == null ? '—' : (live.buyingPower | currency: 'USD' : 'symbol' : '1.2-2') }}</dd>
+            </div>
+            <div>
+              <dt title="Options, futures and crypto buying power: the excess equity with no multiplier">Cash-only buying power</dt>
+              <dd>
+                {{ live.unleveragedBuyingPower == null ? '—' : (live.unleveragedBuyingPower | currency: 'USD' : 'symbol' : '1.2-2') }}
+              </dd>
             </div>
             <div>
               <dt>Annual rate</dt>
@@ -219,7 +237,7 @@
                 <th>Borrow</th>
                 <th>Portfolio</th>
                 <th>Buffer</th>
-                <th>Available</th>
+                <th title="Buying power: about four times the excess equity. Not room left on a borrowing limit.">Buying power</th>
                 <th>Interest</th>
                 <th>Status</th>
               </tr>

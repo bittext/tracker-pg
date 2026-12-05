@@ -212,6 +212,19 @@
                     }
                   </em>
                 </div>
+                @if (m.peek.buyingPower != null) {
+                  <div>
+                    <span title="About four times the excess equity, not the room left on a borrowing limit">Buying power</span>
+                    <strong>{{ m.peek.buyingPower | currency }}</strong>
+                    <em>
+                      @if (m.peek.unleveragedBuyingPower != null) {
+                        {{ m.peek.unleveragedBuyingPower | currency }} cash-only (excess equity)
+                      } @else {
+                        4× the excess equity
+                      }
+                    </em>
+                  </div>
+                }
                 @if (m.peek.debitDelta != null && m.peek.debitDelta !== 0) {
                   <div>
                     <span>Borrowing change</span>

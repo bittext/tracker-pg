@@ -261,8 +261,23 @@
           }
         </article>
         <article class="pred__tile">
-          <h2>Buying power</h2>
-          <p>{{ desk?.buyingPower == null ? '—' : (desk?.buyingPower | currency: 'USD' : 'symbol' : '1.2-2') }}</p>
+          <h2>Cash-only buying power</h2>
+          <p>
+            {{
+              desk?.cashBuyingPower == null
+                ? '—'
+                : (desk?.cashBuyingPower | currency: 'USD' : 'symbol' : '1.2-2')
+            }}
+          </p>
+          <span
+            title="Portfolio value minus the total maintenance requirement. Robinhood shows this as options, futures and crypto buying power. Predict events may show a little less when cash is held for pending orders."
+          >
+            Excess equity, no margin multiplier
+          </span>
+          <span>
+            Stock buying power (4× excess)
+            {{ desk?.buyingPower == null ? '—' : (desk?.buyingPower | currency: 'USD' : 'symbol' : '1.2-2') }}
+          </span>
           <span>
             Predict account ••••3370
             @if (desk?.buyingPowerAsOf) {

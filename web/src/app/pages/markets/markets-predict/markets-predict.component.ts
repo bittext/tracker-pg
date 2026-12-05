@@ -1016,6 +1016,7 @@ export class MarketsPredictComponent implements OnInit, OnDestroy {
     current.realizedWeek = desk.realizedWeek;
     current.buyingPower = desk.buyingPower;
     current.buyingPowerAsOf = desk.buyingPowerAsOf;
+    current.cashBuyingPower = desk.cashBuyingPower;
     current.realizedAll = desk.realizedAll;
     current.closeCount = desk.closeCount;
     // Leave lastSyncedAt alone so the header does not tick every auto-pull.

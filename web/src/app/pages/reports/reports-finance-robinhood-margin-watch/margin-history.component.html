@@ -9,6 +9,7 @@
   @if (loading && !history) {
     <p class="muted">Loading margin history…</p>
   } @else if (history; as h) {
+    <app-margin-utilization [days]="h.utilization ?? []" />
     <app-margin-robinhood-view [history]="h" />
 
     @if (latestPoint(); as p) {
@@ -164,6 +165,7 @@
                 <th>Margin used</th>
                 <th>Requirement</th>
                 <th>Buffer</th>
+                <th title="About four times the excess equity; the cash-only figure is the excess itself">Buying power</th>
                 <th>App requirement</th>
                 <th>App buffer</th>
                 <th></th>
@@ -190,6 +192,12 @@
                       <div class="muted mh__note" title="Robinhood's buffer minus (account value − requirement)">
                         {{ signed(c.bufferVsSubtraction) }} vs value − requirement
                       </div>
+                    }
+                  </td>
+                  <td>
+                    {{ c.reading.buyingPower == null ? '—' : (c.reading.buyingPower | currency) }}
+                    @if (c.reading.cashBuyingPower != null) {
+                      <div class="muted mh__note">{{ c.reading.cashBuyingPower | currency }} cash-only</div>
                     }
                   </td>
                   <td>
@@ -230,7 +238,10 @@
         <label>Buffer ($)<input type="text" inputmode="decimal" name="ba" [(ngModel)]="form.bufferAmount" placeholder="11,802.64" /></label>
         <label>Buffer (%)<input type="text" inputmode="decimal" name="bp" [(ngModel)]="form.bufferPercent" placeholder="38.41" /></label>
         <label>Margin used<input type="text" inputmode="decimal" name="mu" [(ngModel)]="form.marginUsed" placeholder="38,996.88" /></label>
-        <label>Margin available<input type="text" inputmode="decimal" name="ma" [(ngModel)]="form.marginAvailable" placeholder="24.18" /></label>
+        <label title="On robinhood.com/margin/status this is the borrowing left; in the account sidebar it equals buying power">Margin available (as shown)<input type="text" inputmode="decimal" name="ma" [(ngModel)]="form.marginAvailable" placeholder="24.18" /></label>
+        <label title="About four times the excess equity">Buying power<input type="text" inputmode="decimal" name="bpw" [(ngModel)]="form.buyingPower" placeholder="34,177.31" /></label>
+        <label title="Options, futures and crypto buying power">Cash-only buying power<input type="text" inputmode="decimal" name="cbp" [(ngModel)]="form.cashBuyingPower" placeholder="8,544.33" /></label>
+        <label>Cash<input type="text" inputmode="decimal" name="cash" [(ngModel)]="form.cashBalance" placeholder="-40,215.82" /></label>
         <label>Predictions<input type="text" inputmode="decimal" name="pr" [(ngModel)]="form.predictionsValue" placeholder="-1,272.58" /></label>
         <label class="mh__form-note">Note<input type="text" name="note" [(ngModel)]="form.note" placeholder="Optional" /></label>
         <button mat-flat-button color="primary" type="submit" [disabled]="saving">Save reading</button>

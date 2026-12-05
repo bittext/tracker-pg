@@ -14,6 +14,7 @@ import { FinanceApiService } from '../../../services/finance-api.service';
 import { formatHttpErrorMessage } from '../../../util/http-error';
 import { MarginStep, marginSteps } from '../../../util/margin-changes';
 import { MarginRobinhoodViewComponent } from './margin-robinhood-view.component';
+import { MarginUtilizationComponent } from './margin-utilization.component';
 
 /** One row comparing a Robinhood reading with the app's own figure at the closest capture. */
 export interface ReadingCompare {
@@ -43,6 +44,7 @@ const SHOWN_STEPS = 20;
     MatIconModule,
     MatSnackBarModule,
     MarginRobinhoodViewComponent,
+    MarginUtilizationComponent,
     CurrencyPipe,
     DatePipe,
     DecimalPipe,
@@ -219,6 +221,9 @@ export class MarginHistoryComponent implements OnChanges {
       marginUsed: num(this.form.marginUsed),
       marginAvailable: num(this.form.marginAvailable),
       predictionsValue: num(this.form.predictionsValue),
+      buyingPower: num(this.form.buyingPower),
+      cashBuyingPower: num(this.form.cashBuyingPower),
+      cashBalance: num(this.form.cashBalance),
       note: this.form.note.trim() || null,
     };
     this.saving = true;
@@ -257,6 +262,9 @@ export class MarginHistoryComponent implements OnChanges {
       marginUsed: '',
       marginAvailable: '',
       predictionsValue: '',
+      buyingPower: '',
+      cashBuyingPower: '',
+      cashBalance: '',
       note: '',
     };
   }

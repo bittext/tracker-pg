@@ -3054,6 +3054,12 @@ export interface RobinhoodMarginReadingDto {
   marginAvailable: number | null;
   /** Predictions balance from the same page; can be negative. */
   predictionsValue: number | null;
+  /** Buying power as Robinhood shows it (about four times the excess equity). */
+  buyingPower: number | null;
+  /** Options, futures and crypto buying power (the excess equity itself). */
+  cashBuyingPower: number | null;
+  /** Cash balance; negative when money is borrowed. */
+  cashBalance: number | null;
   note: string | null;
 }
 
@@ -3066,6 +3072,9 @@ export interface RobinhoodMarginReadingSaveRequestDto {
   marginUsed: number | null;
   marginAvailable: number | null;
   predictionsValue?: number | null;
+  buyingPower?: number | null;
+  cashBuyingPower?: number | null;
+  cashBalance?: number | null;
   note?: string | null;
 }
 
@@ -3080,4 +3089,23 @@ export interface RobinhoodMarginHistoryDto {
   /** Oldest first. */
   points: RobinhoodMarginHistoryPointDto[];
   notes: string[];
+  /** Oldest first: equity, margin used and Predictions against the total market value, one row per day. */
+  utilization: RobinhoodMarginUtilizationDayDto[];
+}
+
+/** One day of how the total market value splits, as robinhood.com/margin/status lists it. */
+export interface RobinhoodMarginUtilizationDayDto {
+  date: string;
+  capturedAt: string;
+  totalMarketValue: number;
+  equity: number;
+  /** Zero or negative; null when no reading anchors it. */
+  predictions: number | null;
+  marginUsed: number;
+  equityPercent: number;
+  marginPercent: number;
+  /** Share of the total, without a sign. */
+  predictionsPercent: number | null;
+  /** ROBINHOOD when a typed-in reading sits within hours of the capture; otherwise ESTIMATED. */
+  source: 'ROBINHOOD' | 'ESTIMATED';
 }

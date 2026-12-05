@@ -15,8 +15,10 @@ import com.svp.tracker.finance.dto.RobinhoodMarginRatioSaveRequestDto;
 import com.svp.tracker.finance.dto.RobinhoodMarginReadingDto;
 import com.svp.tracker.finance.dto.RobinhoodMarginReadingSaveRequestDto;
 import com.svp.tracker.finance.dto.RobinhoodRhHoldingDto;
+import com.svp.tracker.finance.dto.RobinhoodMarginUtilizationDayDto;
 import com.svp.tracker.finance.repository.RhMarginMaintRatioRepository;
 import com.svp.tracker.finance.repository.RhMarginReadingRepository;
+import com.svp.tracker.finance.repository.RhPredictCloseRepository;
 import com.svp.tracker.finance.repository.RobinhoodRhDailySnapshotRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,6 +48,7 @@ public class RobinhoodMarginHistoryService {
     private final RobinhoodRhDailySnapshotRepository snapshotRepository;
     private final RhMarginMaintRatioRepository ratioRepository;
     private final RhMarginReadingRepository readingRepository;
+    private final RhPredictCloseRepository predictCloseRepository;
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     @Transactional(readOnly = true)
@@ -83,6 +86,13 @@ public class RobinhoodMarginHistoryService {
         for (RhMarginReading r : readingRepository.findByOwnerUserIdAndAccountSuffixOrderByReadAtDesc(owner, SUFFIX)) {
             readings.add(toDto(r));
         }
+        List<RobinhoodMarginUtilization.PredictClose> predictCloses = predictCloseRepository
+                .findByOwnerUserIdOrderByClosedAtDescIdDesc(owner)
+                .stream()
+                .map(c -> new RobinhoodMarginUtilization.PredictClose(c.getClosedAt(), c.getRealized()))
+                .toList();
+        List<RobinhoodMarginUtilizationDayDto> utilization =
+                RobinhoodMarginUtilization.build(points, readings, predictCloses);
         return new RobinhoodMarginHistoryDto(
                 year,
                 RobinhoodIndividualMarginMath.ACCOUNT_LABEL,
@@ -98,7 +108,8 @@ public class RobinhoodMarginHistoryService {
                                 + "%. Options use "
                                 + RobinhoodMarginBreakdown.DEFAULT_OPTION_RATIO_PERCENT.stripTrailingZeros().toPlainString()
                                 + "% of value, which is an assumption.",
-                        "Buffer here is account value minus the requirement. Robinhood's own buffer figure can differ, so enter its readings to compare."));
+                        "Buffer here is account value minus the requirement. Robinhood's own buffer figure can differ, so enter its readings to compare."),
+                utilization);
     }
 
     @Transactional
@@ -144,7 +155,10 @@ public class RobinhoodMarginHistoryService {
                         && body.bufferAmount() == null
                         && body.bufferPercent() == null
                         && body.marginUsed() == null
-                        && body.predictionsValue() == null)) {
+                        && body.predictionsValue() == null
+                        && body.buyingPower() == null
+                        && body.cashBuyingPower() == null
+                        && body.cashBalance() == null)) {
             throw new IllegalArgumentException("Enter at least one figure from Robinhood's margin page.");
         }
         Instant at = body.readAt() == null ? Instant.now() : body.readAt();
@@ -162,6 +176,9 @@ public class RobinhoodMarginHistoryService {
         row.setMarginUsed(money(body.marginUsed()));
         row.setMarginAvailable(money(body.marginAvailable()));
         row.setPredictionsValue(money(body.predictionsValue()));
+        row.setBuyingPower(money(body.buyingPower()));
+        row.setCashBuyingPower(money(body.cashBuyingPower()));
+        row.setCashBalance(money(body.cashBalance()));
         row.setNote(blankToNull(body.note()));
         row.setCreatedAt(Instant.now());
         return toDto(readingRepository.save(row));
@@ -228,6 +245,9 @@ public class RobinhoodMarginHistoryService {
                 r.getMarginUsed(),
                 r.getMarginAvailable(),
                 r.getPredictionsValue(),
+                r.getBuyingPower(),
+                r.getCashBuyingPower(),
+                r.getCashBalance(),
                 r.getNote());
     }
 

@@ -13,4 +13,6 @@ public record RobinhoodMarginHistoryDto(
         List<RobinhoodMarginReadingDto> readings,
         /** Oldest first: one daily close per day, then the latest capture. */
         List<RobinhoodMarginHistoryPointDto> points,
-        List<String> notes) {}
+        List<String> notes,
+        /** Oldest first: equity, margin used and Predictions against the total market value, one row per day. */
+        List<RobinhoodMarginUtilizationDayDto> utilization) {}

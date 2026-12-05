@@ -1,0 +1,14 @@
+-- Lesson: margin used, buying power and cash on the Individual account (3370), read Dec 5 2026 from the Robinhood sidebar.
+
+INSERT INTO markets_lesson (owner_user_id, topic, question, summary, takeaways, report_key, lesson_date, created_at, updated_at)
+SELECT DISTINCT s.owner_user_id,
+       'Buying power is $34.2k beside $39.0k of margin used and cash of -$40.2k: it is 4x the excess equity, not what is left to borrow',
+       'How can buying power be $34k when margin used is around $38k, and cash shows -$40k? (Robinhood Individual sidebar, Dec 5 2026: portfolio value $29,505.87, buying power $34,177.31, options/futures/crypto buying power $8,544.33, cash -$40,215.82, margin used $38,996.88, buffer $11,802.64 or 38.41%.)',
+       'Excess equity is the portfolio value minus the total maintenance requirement: $29,505.87 - $20,961.54 = $8,544.33. Robinhood shows that as the options, futures and crypto buying power, and four times it ($34,177.31) as stock buying power and as margin available in the sidebar. Four times assumes a stock that needs only 25% of its price held back; SNDK needs 30%, so the same excess carries about $28.5k of SNDK. Cash of -$40,215.82 is the loan: $38,996.88 of margin used for the stocks plus $1,218.94, the net amount Predict has taken from the account. That same $1,218.94 is the difference between the sidebar portfolio value ($29,505.87) and the margin page equity ($30,724.81).',
+       E'Buying power is 4 times the excess equity (portfolio value minus the maintenance requirement). It is not the room left on a borrowing limit, so $34k left beside $39k used is not a contradiction.\nExcess equity ($8,544.33) is the number to watch. Options, futures and crypto buying power equal it; stock buying power is four times it.\nFour times assumes 25% held back. SNDK is held back at 30%, so the excess carries about $28.5k of SNDK, not $34.2k.\nCash of -$40.2k is the loan: $39.0k of margin used plus $1.2k net Predict deficit, not extra spending.\nThe margin page and the sidebar use different portfolio values ($30,724.81 and $29,505.87); the $1,218.94 gap is the Predict deficit. Compare readings from the same screen.\nWith 699 SNDK shares the excess falls about $489 for each $1 SNDK drops, so from $98.35 it runs out after roughly $17 (about 18%), if nothing else changes. That is an estimate, not Robinhood''s call price.\nDo not size a trade by buying power. Decide the smallest excess equity you will accept and size against that.\nStill open: the $24.18 margin available on the margin page, the formula for the $11,802.64 buffer, and why Predict showed $7,492.33 available ($1,052.00 below the cash-only buying power).',
+       'margin-buying-power',
+       DATE '2026-12-05',
+       now(),
+       now()
+FROM robinhood_rh_daily_snapshot s
+WHERE s.account_suffix = '3370';

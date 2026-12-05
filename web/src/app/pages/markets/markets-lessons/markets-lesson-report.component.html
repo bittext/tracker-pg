@@ -218,6 +218,126 @@
       }
     </ul>
   </section>
+} @else if (isBuyingPower()) {
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+  <app-page-header
+    eyebrow="Lessons"
+    title="Individual (3370): margin used, buying power and cash"
+    subtitle="Read from Robinhood's account sidebar on Dec 5 2026, 12:34 AM CT. Why $34k of buying power sits beside $39k of margin used and cash of -$40k."
+  />
+
+  <div class="rep__stats">
+    <div class="rep__stat">
+      <strong>{{ bpBuyingPower | currency: 'USD' : 'symbol' : '1.2-2' }}</strong><span>Buying power</span>
+    </div>
+    <div class="rep__stat">
+      <strong>{{ bpExcess | currency: 'USD' : 'symbol' : '1.2-2' }}</strong><span>Excess equity</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>$38,996.88</strong><span>Margin used</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>-$40,215.82</strong><span>Cash</span>
+    </div>
+  </div>
+
+  <p class="rep__summary">
+    Buying power is four times the excess equity, which is the portfolio value minus the maintenance requirement. It is not what is left of a
+    borrowing limit, so it can look large while almost everything is borrowed. Cash shows the loan: margin used plus the Predict deficit.
+  </p>
+
+  <section class="rep__section rep__split">
+    <figure class="rep__shot">
+      <img
+        [src]="bpShot"
+        alt="Robinhood Individual investing sidebar: portfolio value $29,505.87, buying power $34,177.31, cash -$40,215.82, margin used $38,996.88, buffer 38.41 percent"
+        loading="lazy"
+      />
+      <figcaption class="muted rep__cap">The Robinhood screen this lesson starts from.</figcaption>
+    </figure>
+    <div>
+      <h2>What each line is</h2>
+      <div class="rep__table-wrap">
+        <table class="rep__table">
+          <thead>
+            <tr><th>Line</th><th>Amount</th><th>What it is</th></tr>
+          </thead>
+          <tbody>
+            @for (r of bpRows; track r.label) {
+              <tr>
+                <td>{{ r.label }}</td>
+                <td [ngClass]="tone(r.amount)">{{ r.amount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+                <td class="rep__left">{{ r.note }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>How the $34k is worked out</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <tbody>
+          @for (s of bpSteps; track s.label) {
+            <tr>
+              <td>{{ s.sign }} {{ s.label }}</td>
+              <td>{{ s.amount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Why cash shows -$40k</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <tbody>
+          @for (s of bpCashSteps; track s.label) {
+            <tr>
+              <td>{{ s.sign }} {{ s.label }}</td>
+              <td [ngClass]="tone(s.amount)">{{ s.amount | currency: 'USD' : 'symbol' : '1.2-2' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>What this means</h2>
+    <div class="rep__days">
+      @for (b of bpWhy; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Risk</h2>
+    <div class="rep__days">
+      @for (b of bpRisk; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__note">
+    <strong>Still open.</strong>
+    <ul class="rep__list">
+      @for (t of bpOpen; track $index) {
+        <li>{{ t }}</li>
+      }
+    </ul>
+    <p>
+      See it in the app under <a routerLink="/markets/analytics">Markets, Analytics, Margin</a>, where the Robinhood-style view shows excess equity,
+      buying power and cash for each reading.
+    </p>
+  </section>
 } @else if (!known()) {
   <app-page-header eyebrow="Lessons" title="Review not found" subtitle="This lesson has no detail page." />
   <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>

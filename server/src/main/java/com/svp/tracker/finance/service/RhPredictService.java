@@ -510,6 +510,9 @@ public class RhPredictService {
                 ? null
                 : peek.getBuyingPower().setScale(2, RoundingMode.HALF_UP);
         Instant buyingPowerAsOf = peek == null ? null : peek.getCapturedAt();
+        BigDecimal cashBuyingPower = peek == null || peek.getUnleveragedBuyingPower() == null
+                ? null
+                : peek.getUnleveragedBuyingPower().setScale(2, RoundingMode.HALF_UP);
         if (snap == null) {
             return new RhPredictDeskDto(
                     null,
@@ -521,7 +524,8 @@ public class RhPredictService {
                     List.of(),
                     closes,
                     buyingPower,
-                    buyingPowerAsOf);
+                    buyingPowerAsOf,
+                    cashBuyingPower);
         }
         List<String> warnings = new ArrayList<>();
         if (snap.getWarnings() != null && !snap.getWarnings().isBlank()) {
@@ -537,7 +541,8 @@ public class RhPredictService {
                 warnings,
                 closes,
                 buyingPower,
-                buyingPowerAsOf);
+                buyingPowerAsOf,
+                cashBuyingPower);
     }
 
     private RhPredictCloseDto toCloseDto(RhPredictClose row) {

@@ -141,6 +141,8 @@ export interface RhPredictDeskDto {
   /** Latest individual ••••3370 buying power. Predict settles on this account. */
   buyingPower: number | null;
   buyingPowerAsOf: string | null;
+  /** Cash-only buying power: excess equity with no margin multiplier. */
+  cashBuyingPower?: number | null;
 }
 
 /** One Central calendar day's frozen (or live today) Predict performance. */

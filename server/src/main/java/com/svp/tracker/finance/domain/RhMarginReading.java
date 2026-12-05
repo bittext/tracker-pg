@@ -55,6 +55,18 @@ public class RhMarginReading {
     @Column(name = "predictions_value", precision = 19, scale = 2)
     private BigDecimal predictionsValue;
 
+    /** Buying power as Robinhood shows it: about four times the excess equity. */
+    @Column(name = "buying_power", precision = 19, scale = 2)
+    private BigDecimal buyingPower;
+
+    /** Options, futures and crypto buying power: the excess equity itself, with no margin multiplier. */
+    @Column(name = "cash_buying_power", precision = 19, scale = 2)
+    private BigDecimal cashBuyingPower;
+
+    /** Cash balance; negative when money is borrowed. */
+    @Column(name = "cash_balance", precision = 19, scale = 2)
+    private BigDecimal cashBalance;
+
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 

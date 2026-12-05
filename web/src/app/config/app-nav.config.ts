@@ -216,6 +216,15 @@ export const MARKETS_PRIMARY_NAV: NavEntry[] = [
     exact: true,
   },
   {
+    id: 'predict',
+    label: 'Predict',
+    path: '/markets/predict',
+    icon: 'thumbs_up_down',
+    shell: 'markets-primary',
+    exact: true,
+    ariaLabel: 'Robinhood Predict — event contracts, kept separate from Research Predicts',
+  },
+  {
     id: 'alerts',
     label: 'Alerts',
     path: '/markets/alerts',
@@ -235,17 +244,9 @@ export const MARKETS_PRIMARY_NAV: NavEntry[] = [
 
 /**
  * Markets destinations kept out of the sidebar and tabs on purpose. The shell shows them as small muted
- * text links in the top header, beside the version label.
+ * text links in the top header, beside the version label. Empty now that Predict is back in the sidebar.
  */
-export const MARKETS_QUIET_NAV: NavEntry[] = [
-  {
-    id: 'predict',
-    label: 'Predict',
-    path: '/markets/predict',
-    shell: 'markets-footer',
-    ariaLabel: 'Robinhood Predict — event contracts, kept separate from Research Predicts',
-  },
-];
+export const MARKETS_QUIET_NAV: NavEntry[] = [];
 
 export const MARKETS_FOOTER_NAV: NavEntry[] = [
   {

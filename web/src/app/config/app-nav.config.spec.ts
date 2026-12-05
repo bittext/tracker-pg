@@ -19,16 +19,16 @@ describe('app-nav.config', () => {
     expect(labels.length).toBe(9);
   });
 
-  it('Markets primary nav has 13 unique labels', () => {
+  it('Markets primary nav has 14 unique labels', () => {
     const labels = MARKETS_PRIMARY_NAV.map((e) => e.label);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.length).toBe(13);
+    expect(labels.length).toBe(14);
   });
 
-  it('Predict is kept out of the Markets primary nav and offered as a quiet link', () => {
-    expect(MARKETS_PRIMARY_NAV.some((e) => e.id === 'predict')).toBeFalse();
-    const quiet = MARKETS_QUIET_NAV.find((e) => e.id === 'predict');
-    expect(quiet?.path).toBe('/markets/predict');
+  it('Predict is in the Markets primary nav, not a quiet link', () => {
+    const predict = MARKETS_PRIMARY_NAV.find((e) => e.id === 'predict');
+    expect(predict?.path).toBe('/markets/predict');
+    expect(MARKETS_QUIET_NAV.some((e) => e.id === 'predict')).toBeFalse();
   });
 
   it('Insights tabs do not reuse Life primary labels except the Management report', () => {

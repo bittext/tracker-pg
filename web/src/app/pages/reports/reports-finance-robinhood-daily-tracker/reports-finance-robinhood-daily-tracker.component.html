@@ -881,13 +881,13 @@
                 }
                 @if (margin.buyingPower != null) {
                   <div>
-                    <span class="muted">Buying power</span>
+                    <span class="muted" title="About four times the excess equity, assuming a stock that needs 25% held back. Not the room left on a borrowing limit.">Buying power (4× excess)</span>
                     <strong>{{ margin.buyingPower | currency }}</strong>
                   </div>
                 }
                 @if (margin.unleveragedBuyingPower != null) {
                   <div>
-                    <span class="muted">Unleveraged BP</span>
+                    <span class="muted" title="Excess equity (portfolio value minus maintenance requirement). Robinhood shows it as options, futures and crypto buying power.">Cash-only BP</span>
                     <strong>{{ margin.unleveragedBuyingPower | currency }}</strong>
                   </div>
                 }

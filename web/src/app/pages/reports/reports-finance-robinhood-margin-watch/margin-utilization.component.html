@@ -1,0 +1,154 @@
+<section class="mu" aria-labelledby="mu-heading">
+  <h4 id="mu-heading">Utilization: equity, Predictions and margin used</h4>
+  @if (latest(); as l) {
+    <article class="mu__card mu__card--{{ tone(l) }}">
+      <div class="mu__head">
+        <div>
+          <span class="mu__label">Total market value</span>
+          <div class="mu__big">{{ l.day.totalMarketValue | currency }}</div>
+          <span class="mu__asof">
+            {{ l.day.date | date: 'MMM d' }} ·
+            {{ l.day.source === 'ROBINHOOD' ? 'Robinhood reading' : 'Estimated from the capture' }}
+          </span>
+        </div>
+        @if (l.totalChange != null) {
+          <span class="mu__delta" [class.mu__delta--up]="l.totalChange > 0" [class.mu__delta--down]="l.totalChange < 0">
+            {{ sign(l.totalChange) }}{{ abs(l.totalChange) | currency }} since the day before
+          </span>
+        }
+      </div>
+
+      <div class="mu__split" role="img" [attr.aria-label]="'Equity ' + l.day.equityPercent + ' percent, margin used ' + l.day.marginPercent + ' percent'">
+        <span class="mu__split-eq" [style.width.%]="l.day.equityPercent"></span>
+        <span class="mu__split-mg" [style.width.%]="l.day.marginPercent"></span>
+      </div>
+
+      <dl class="mu__rows">
+        <div>
+          <dt><i class="mu__key mu__key--eq"></i>Equity</dt>
+          <dd>
+            <em>{{ l.day.equityPercent | number: '1.2-2' }}%</em>
+            {{ l.day.equity | currency }}
+            @if (l.equityChange != null) {
+              <small [class.mu__up]="l.equityChange > 0" [class.mu__down]="l.equityChange < 0">{{ sign(l.equityChange) }}{{ abs(l.equityChange) | currency }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt><i class="mu__key mu__key--pred"></i>Predictions</dt>
+          <dd>
+            <em>{{ l.day.predictionsPercent == null ? '' : (l.day.predictionsPercent | number: '1.2-2') + '%' }}</em>
+            <span [class.mu__neg]="(l.day.predictions ?? 0) < 0">{{ l.day.predictions == null ? '—' : (l.day.predictions | currency) }}</span>
+            @if (l.predictionsChange != null && l.predictionsChange !== 0) {
+              <small [class.mu__up]="l.predictionsChange > 0" [class.mu__down]="l.predictionsChange < 0">{{ sign(l.predictionsChange) }}{{ abs(l.predictionsChange) | currency }}</small>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt><i class="mu__key mu__key--mg"></i>Margin used</dt>
+          <dd>
+            <em>{{ l.day.marginPercent | number: '1.2-2' }}%</em>
+            {{ l.day.marginUsed | currency }}
+            @if (l.marginChange != null) {
+              <small [class.mu__down]="l.marginChange > 0" [class.mu__up]="l.marginChange < 0">{{ sign(l.marginChange) }}{{ abs(l.marginChange) | currency }}</small>
+            }
+          </dd>
+        </div>
+      </dl>
+      <p class="mu__note">
+        Equity plus margin used is the total market value. Predictions are listed beside it, not added in. Green means less borrowed than the
+        day before; orange means more.
+      </p>
+    </article>
+
+    @if (marginChart(); as c) {
+      <article class="mu__card">
+        <h5>Share of holdings that is borrowed</h5>
+        <svg class="mu__svg" [attr.viewBox]="'0 0 ' + c.width + ' ' + c.height" role="img" aria-label="Margin used as a share of total market value over time">
+          @for (b of c.bands; track $index) {
+            <rect [attr.x]="c.plot.left" [attr.y]="b.y" [attr.width]="c.plot.right - c.plot.left" [attr.height]="b.height" [attr.fill]="b.color" />
+          }
+          @for (t of c.yTicks; track t.label) {
+            <line [attr.x1]="c.plot.left" [attr.x2]="c.plot.right" [attr.y1]="t.y" [attr.y2]="t.y" class="mu__grid" />
+            <text [attr.x]="c.plot.left - 6" [attr.y]="t.y + 4" text-anchor="end" class="mu__axis">{{ t.label }}</text>
+          }
+          @for (t of c.xTicks; track t.x) {
+            <text [attr.x]="t.x" [attr.y]="c.height - 6" text-anchor="middle" class="mu__axis">{{ t.label }}</text>
+          }
+          @for (ln of c.lines; track ln.key) {
+            <path [attr.d]="ln.d" [attr.stroke]="ln.color" fill="none" stroke-width="2" />
+          }
+        </svg>
+        <p class="mu__note">Bands: green under 45%, yellow 45 to 55%, orange 55 to 65%, red above 65% of your holdings borrowed.</p>
+      </article>
+    }
+
+    <article class="mu__card">
+      <h5>Day by day</h5>
+      <div class="mu__table-wrap">
+        <table class="mu__table">
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Total market value</th>
+              <th>Equity</th>
+              <th>Predictions</th>
+              <th>Margin used</th>
+              <th>Margin change</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.day.date) {
+              <tr>
+                <td>{{ r.day.date | date: 'EEE, MMM d' }}</td>
+                <td>
+                  {{ r.day.totalMarketValue | currency }}
+                  @if (r.totalChange != null) {
+                    <div class="mu__sub" [class.mu__up]="r.totalChange > 0" [class.mu__down]="r.totalChange < 0">{{ sign(r.totalChange) }}{{ abs(r.totalChange) | currency }}</div>
+                  }
+                </td>
+                <td>
+                  {{ r.day.equity | currency }}
+                  <div class="mu__sub">{{ r.day.equityPercent | number: '1.2-2' }}%</div>
+                </td>
+                <td>
+                  {{ r.day.predictions == null ? '—' : (r.day.predictions | currency) }}
+                  @if (r.day.predictionsPercent != null) {
+                    <div class="mu__sub">{{ r.day.predictionsPercent | number: '1.2-2' }}%</div>
+                  }
+                </td>
+                <td>
+                  {{ r.day.marginUsed | currency }}
+                  <div class="mu__sub">{{ r.day.marginPercent | number: '1.2-2' }}%</div>
+                </td>
+                <td>
+                  @if (r.marginChange != null) {
+                    <span [class.mu__down]="r.marginChange > 0" [class.mu__up]="r.marginChange < 0">{{ sign(r.marginChange) }}{{ abs(r.marginChange) | currency }}</span>
+                    @if (r.marginShareChange != null) {
+                      <div class="mu__sub">{{ sign(r.marginShareChange) }}{{ abs(r.marginShareChange) | number: '1.2-2' }} pts</div>
+                    }
+                  } @else {
+                    —
+                  }
+                </td>
+                <td>
+                  <span class="mu__tag" [class.mu__tag--rh]="r.day.source === 'ROBINHOOD'">
+                    {{ r.day.source === 'ROBINHOOD' ? 'Robinhood' : 'Estimate' }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="mu__note">
+        Total market value and cash come from each nightly capture. Robinhood's margin used is the borrowed cash less the Predict deficit, which is
+        only known on days with a typed-in reading; other days move it by the Predict closes since the nearest reading, so they are estimates.
+        Add a reading below to pin a day to Robinhood's own figures.
+      </p>
+    </article>
+  } @else {
+    <p class="mu__note">No daily captures yet. This fills in from the nightly snapshots.</p>
+  }
+</section>

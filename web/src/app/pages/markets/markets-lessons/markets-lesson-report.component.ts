@@ -13,6 +13,17 @@ import {
   DEEP_DIVE_START_VALUE,
 } from './individual-deep-dive.data';
 import {
+  BP_CASH_STEPS,
+  BP_EXCESS,
+  BP_BUYING_POWER,
+  BP_OPEN,
+  BP_RISK,
+  BP_SCREENSHOT,
+  BP_SCREEN_ROWS,
+  BP_STEPS,
+  BP_WHY,
+} from './margin-buying-power.data';
+import {
   TR_CAVEATS,
   TR_CLOSINGS,
   TR_GAINS,
@@ -56,7 +67,18 @@ export class MarketsLessonReportComponent {
   readonly key = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   readonly isYtd = computed(() => this.key().get('key') === 'ytd-vs-realized');
   readonly isTrading = computed(() => this.key().get('key') === 'trading-review');
+  readonly isBuyingPower = computed(() => this.key().get('key') === 'margin-buying-power');
   readonly known = computed(() => this.key().get('key') === 'individual-deep-dive');
+
+  readonly bpShot = BP_SCREENSHOT;
+  readonly bpExcess = BP_EXCESS;
+  readonly bpBuyingPower = BP_BUYING_POWER;
+  readonly bpRows = BP_SCREEN_ROWS;
+  readonly bpSteps = BP_STEPS;
+  readonly bpCashSteps = BP_CASH_STEPS;
+  readonly bpWhy = BP_WHY;
+  readonly bpRisk = BP_RISK;
+  readonly bpOpen = BP_OPEN;
 
   readonly ytdRealized = YTD_REALIZED;
   readonly ytdPnl = YTD_PNL;

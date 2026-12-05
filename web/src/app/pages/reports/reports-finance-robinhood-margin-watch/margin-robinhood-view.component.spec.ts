@@ -39,12 +39,16 @@ function history(withReading: boolean): RobinhoodMarginHistoryDto {
             marginUsed: 38996.88,
             marginAvailable: 24.18,
             predictionsValue: -1272.58,
+            buyingPower: 34177.31,
+            cashBuyingPower: 8544.33,
+            cashBalance: -40215.82,
             note: null,
           },
         ]
       : [],
     points: [point('2026-12-03', 30.8), point('2026-12-04', 30.8)],
     notes: [],
+    utilization: [],
   };
 }
 

@@ -21,48 +21,6 @@
       </p>
     }
 
-    <article class="rv__card rv__total">
-      <h5>
-        Total market value
-        <span class="rv__small" title="Equity plus margin used. Predictions are listed beside it, not added in.">
-          · equity + margin used
-        </span>
-      </h5>
-      <div class="rv__big">{{ totalMarketValue(v) == null ? '—' : (totalMarketValue(v) | currency) }}</div>
-      @if (totalMarketValue(v) != null) {
-        <div class="rv__split" role="img" [attr.aria-label]="'Equity ' + (shareOfTotal(v, v.portfolio) ?? 0 | number: '1.2-2') + ' percent, margin used ' + (shareOfTotal(v, v.marginUsed) ?? 0 | number: '1.2-2') + ' percent'">
-          <span class="rv__split-eq" [style.width.%]="shareOfTotal(v, v.portfolio)"></span>
-          <span class="rv__split-mg" [style.width.%]="shareOfTotal(v, v.marginUsed)"></span>
-        </div>
-      }
-      <dl class="rv__rows rv__rows--shares">
-        <div>
-          <dt><i class="rv__key rv__key--eq"></i>Equity</dt>
-          <dd>
-            <em>{{ shareOfTotal(v, v.portfolio) == null ? '' : (shareOfTotal(v, v.portfolio) | number: '1.2-2') + '%' }}</em>
-            {{ v.portfolio == null ? '—' : (v.portfolio | currency) }}
-          </dd>
-        </div>
-        <div>
-          <dt><i class="rv__key rv__key--pred"></i>Predictions</dt>
-          <dd>
-            <em>{{ predictionsShare(v) == null ? '' : (predictionsShare(v) | number: '1.2-2') + '%' }}</em>
-            <span [class.rv__neg]="(v.predictions ?? 0) < 0">{{ v.predictions == null ? '—' : (v.predictions | currency) }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt><i class="rv__key rv__key--mg"></i>Margin used</dt>
-          <dd>
-            <em>{{ shareOfTotal(v, v.marginUsed) == null ? '' : (shareOfTotal(v, v.marginUsed) | number: '1.2-2') + '%' }}</em>
-            {{ v.marginUsed == null ? '—' : (v.marginUsed | currency) }}
-          </dd>
-        </div>
-      </dl>
-      @if (v.predictions == null && v.source === 'robinhood') {
-        <p class="rv__small">Add the Predictions figure to this reading to see it here.</p>
-      }
-    </article>
-
     <div class="rv__grid">
       <article class="rv__card rv__buffer rv__buffer--{{ v.tone }}">
         <div class="rv__buffer-head">
@@ -100,21 +58,52 @@
       </article>
 
       <article class="rv__card">
-        <h5>Usage</h5>
+        <h5>Buying power and cash</h5>
         <dl class="rv__rows">
+          <div>
+            <dt title="Portfolio value minus the total maintenance requirement">Excess equity</dt>
+            <dd>{{ v.excess == null ? '—' : (v.excess | currency) }}</dd>
+          </div>
+          <div>
+            <dt title="About four times the excess equity, assuming a stock that needs 25% held back. Robinhood's sidebar also labels this margin available.">
+              Buying power ({{ multiplier }}× excess)
+            </dt>
+            <dd>{{ v.buyingPower == null ? '—' : (v.buyingPower | currency) }}</dd>
+          </div>
+          <div>
+            <dt title="Options, futures and crypto buying power: the excess itself, no multiplier. Predict can show a little less when cash is held for pending orders.">
+              Cash-only buying power
+            </dt>
+            <dd>{{ v.cashBuyingPower == null ? '—' : (v.cashBuyingPower | currency) }}</dd>
+          </div>
           <div>
             <dt>Margin used</dt>
             <dd>{{ v.marginUsed == null ? '—' : (v.marginUsed | currency) }}</dd>
           </div>
           <div>
-            <dt>Margin available</dt>
-            <dd>{{ v.marginAvailable == null ? '—' : (v.marginAvailable | currency) }}</dd>
+            <dt title="What you owe Robinhood: margin used for stocks plus the Predict deficit">Cash</dt>
+            <dd [class.rv__neg]="(v.cash ?? 0) < 0">{{ v.cash == null ? '—' : (v.cash | currency) }}</dd>
           </div>
+          @if (v.marginAvailable != null) {
+            <div>
+              <dt title="As typed in. On the margin page this is the borrowing left (it read $24.18 once); in the account sidebar it equals buying power.">
+                Margin available (as shown)
+              </dt>
+              <dd>{{ v.marginAvailable | currency }}</dd>
+            </div>
+          }
         </dl>
-        <div class="rv__usage" role="img" aria-label="Share of margin already used">
+        <div class="rv__usage" role="img" aria-label="Margin used as a share of total market value">
           <span [style.width.%]="usedWidth(v)"></span>
         </div>
-        <p class="rv__small">Bar shows margin used against what Robinhood still lets you borrow.</p>
+        <p class="rv__small">Bar shows margin used as a share of total market value.</p>
+        <p class="rv__small">
+          Buying power is {{ multiplier }} times the excess equity, not what is left of a borrowing limit. For a stock held back at 30%, like SNDK,
+          the same excess carries about {{ roomAt30(v) == null ? '—' : (roomAt30(v) | currency) }} more.
+          @if (cashAfterMargin(v); as c) {
+            Cash of {{ v.cash | currency }} is {{ v.marginUsed | currency }} of margin used plus {{ c | currency }} that is not margin, which is Predict.
+          }
+        </p>
       </article>
     </div>
 

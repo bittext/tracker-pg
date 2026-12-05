@@ -8,6 +8,7 @@ import {
   RobinhoodMarginReadingDto,
 } from '../../../models/finance.models';
 import { ChartDot, ChartModel, buildChart } from '../../../util/margin-chart';
+import { BUYING_POWER_MULTIPLIER, buyingPowerFrom, stockRoom } from '../../../util/margin-buying-power';
 
 export type BufferTone = 'good' | 'watch' | 'warn' | 'danger';
 
@@ -22,6 +23,12 @@ export interface RobinhoodView {
   marginUsed: number | null;
   marginAvailable: number | null;
   predictions: number | null;
+  cash: number | null;
+  /** Stock buying power as Robinhood shows it, or four times the excess when it was not typed in. */
+  buyingPower: number | null;
+  /** Options, futures and crypto buying power, or the excess when it was not typed in. */
+  cashBuyingPower: number | null;
+  excess: number | null;
   tone: BufferTone;
   point: RobinhoodMarginHistoryPointDto | null;
   lines: RobinhoodMarginPositionLineDto[];
@@ -71,6 +78,10 @@ export class MarginRobinhoodViewComponent {
         marginUsed: p.marginUsed,
         marginAvailable: null,
         predictions: null,
+        cash: null,
+        buyingPower: buyingPowerFrom(p.portfolioValue, p.maintenanceRequirement).stock,
+        cashBuyingPower: buyingPowerFrom(p.portfolioValue, p.maintenanceRequirement).cashOnly,
+        excess: buyingPowerFrom(p.portfolioValue, p.maintenanceRequirement).excess,
         tone: this.tone(p.bufferPercent),
         point: p,
         lines: p.lines,
@@ -94,6 +105,10 @@ export class MarginRobinhoodViewComponent {
       marginUsed: reading.marginUsed ?? point?.marginUsed ?? null,
       marginAvailable: reading.marginAvailable,
       predictions: reading.predictionsValue ?? null,
+      cash: reading.cashBalance ?? null,
+      buyingPower: reading.buyingPower ?? buyingPowerFrom(portfolio, maintenance).stock,
+      cashBuyingPower: reading.cashBuyingPower ?? buyingPowerFrom(portfolio, maintenance).cashOnly,
+      excess: buyingPowerFrom(portfolio, maintenance).excess,
       tone: this.tone(bufferPercent),
       point,
       lines,
@@ -140,13 +155,22 @@ export class MarginRobinhoodViewComponent {
     return Math.max(0, Math.min(100, pct));
   }
 
-  /** Margin used as a share of margin used plus margin available. */
+  /** Margin used as a share of the total market value (equity plus margin used). */
   usedWidth(v: RobinhoodView): number {
-    if (v.marginUsed == null || v.marginAvailable == null) {
-      return 100;
-    }
-    const total = v.marginUsed + v.marginAvailable;
-    return total > 0 ? Math.min(100, (v.marginUsed / total) * 100) : 100;
+    const share = this.shareOfTotal(v, v.marginUsed);
+    return share == null ? 0 : Math.max(0, Math.min(100, share));
+  }
+
+  readonly multiplier = BUYING_POWER_MULTIPLIER;
+
+  /** More of a 30% stock the excess equity would carry, against the headline 4x figure. */
+  roomAt30(v: RobinhoodView): number | null {
+    return stockRoom(v.excess, 30);
+  }
+
+  /** Cash minus margin used: what is left of a negative cash balance after the stock loan, i.e. Predict. */
+  cashAfterMargin(v: RobinhoodView): number | null {
+    return v.cash != null && v.marginUsed != null ? v.cash + v.marginUsed : null;
   }
 
   /** Share of the requirement for one holding; Robinhood's total when typed in, else the app's sum. */
