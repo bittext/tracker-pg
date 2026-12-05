@@ -104,7 +104,12 @@ export class MarketsTradeReviewComponent implements OnInit {
   /** Every closing for the year, oldest first. */
   readonly allTrades = computed(() => buildReviewTrades(this.data()?.broker?.closes ?? []));
 
+  /** Prefer the server's account list so Roth IRA (and others) still appear with no closes yet. */
   readonly accounts = computed(() => {
+    const fromApi = this.data()?.accounts ?? [];
+    if (fromApi.length > 0) {
+      return fromApi.map((a) => ({ suffix: a.accountSuffix, label: a.label }));
+    }
     const seen = new Map<string, string>();
     for (const t of this.allTrades()) {
       seen.set(t.accountSuffix, t.accountLabel);

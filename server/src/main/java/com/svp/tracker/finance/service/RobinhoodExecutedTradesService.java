@@ -40,9 +40,9 @@ public class RobinhoodExecutedTradesService {
 
     private static final ZoneId CENTRAL = ZoneId.of("America/Chicago");
     private static final List<String> PREFERRED_SUFFIX_ORDER =
-            List.of("3370", "3550", "4123", "8696", "4190", "7581");
-    /** Individual, Agentic, Ammu — only these accounts appear on Trades. */
-    private static final Set<String> TRADE_LIST_SUFFIXES = Set.of("3370", "3550", "8696");
+            List.of("3370", "3550", "4123", "8696", "2835", "4190", "7581");
+    /** Individual, Agentic, Ammu, Roth IRA — only these accounts appear on Trades. */
+    private static final Set<String> TRADE_LIST_SUFFIXES = Set.of("3370", "3550", "8696", "2835");
 
     private final CurrentUserService currentUser;
     private final RobinhoodAgenticSyncedOrderRepository syncedOrderRepository;
@@ -206,7 +206,7 @@ public class RobinhoodExecutedTradesService {
         String note = trades.isEmpty()
                 ? "No filled buys or sells in " + year + " yet. Sync Robinhood orders from Finance if this looks short."
                 : "Filled buys and sells, newest first — live synced orders plus fills frozen on each Daily Tracker close. "
-                        + "Times are America/Chicago. Individual, Agentic, and Ammu's accounts. "
+                        + "Times are America/Chicago. Individual, Agentic, Ammu's, and Roth IRA accounts. "
                         + "Same-day hops stay listed even after the position is gone. "
                         + "Sell gain/loss is FIFO against earlier buys on the same account and symbol.";
         return new RobinhoodExecutedTradesDto(year, note, accounts, symbolChoices, trades, null);
@@ -302,7 +302,7 @@ public class RobinhoodExecutedTradesService {
                 broker.warnings(),
                 enriched);
         String note = "Filled buys and sells, newest first — live synced orders plus fills frozen on each Daily "
-                + "Tracker close. Times are America/Chicago. Individual, Agentic, and Ammu's accounts. "
+                + "Tracker close. Times are America/Chicago. Individual, Agentic, Ammu's, and Roth IRA accounts. "
                 + "Gains, losses and net are Robinhood's own realized P&L for stocks and options "
                 + (broker.reconciled() ? "(reconciled to Robinhood's window totals). " : "(see warnings). ")
                 + "Event contracts are not included, same as Robinhood's realized figure. "

@@ -23,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Per-closing-trade realized P&L for the Trades ledger, pulled from Robinhood's own P&L hub
- * (Individual, Agentic, Ammu). Event contracts are not included, matching Robinhood's realized
- * total. Results are cached briefly because the pull pages through Robinhood's history.
+ * (Individual, Agentic, Ammu, Roth IRA). Event contracts are not included, matching Robinhood's
+ * realized total. Results are cached briefly because the pull pages through Robinhood's history.
  */
 @Service
 @RequiredArgsConstructor
@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RobinhoodBrokerPnlTradesService {
 
     static final Duration CACHE_TTL = Duration.ofMinutes(15);
-    private static final List<String> LEDGER_SUFFIXES = List.of("3370", "3550", "8696");
+    private static final List<String> LEDGER_SUFFIXES = List.of("3370", "3550", "8696", "2835");
 
     private final RobinhoodAgenticProperties agenticProps;
     private final RobinhoodAgenticConnectionRepository connectionRepository;
