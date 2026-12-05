@@ -34,6 +34,9 @@ public interface RobinhoodRhDailySnapshotRepository extends JpaRepository<Robinh
     Optional<RobinhoodRhDailySnapshot> findTopByOwnerUserIdAndAccountSuffixAndSnapshotAtLessThanOrderBySnapshotAtDesc(
             long ownerUserId, String accountSuffix, Instant beforeAt);
 
+    List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndAccountSuffixAndCaptureKindAndSnapshotDateBetweenOrderBySnapshotDateAsc(
+            long ownerUserId, String accountSuffix, String captureKind, LocalDate from, LocalDate to);
+
     Optional<RobinhoodRhDailySnapshot> findByIdAndOwnerUserId(long id, long ownerUserId);
 
     List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndSnapshotAtAndCaptureKind(

@@ -16,6 +16,7 @@ import {
 import { FinanceApiService } from '../../../services/finance-api.service';
 import { TradingJournalNavService } from '../../../services/trading-journal-nav.service';
 import { formatHttpErrorMessage } from '../../../util/http-error';
+import { MarginHistoryComponent } from './margin-history.component';
 import {
   MG_DAY_DIALOG_CONFIG,
   MarginWatchDayDialogComponent,
@@ -42,6 +43,7 @@ interface MarginLedgerRow {
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSnackBarModule,
+    MarginHistoryComponent,
     CurrencyPipe,
     DatePipe,
     DecimalPipe,

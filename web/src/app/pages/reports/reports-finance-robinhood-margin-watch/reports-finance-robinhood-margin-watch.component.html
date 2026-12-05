@@ -275,6 +275,12 @@
       }
     </section>
 
+    @defer (on viewport) {
+      <app-margin-history [year]="reportYear" />
+    } @placeholder {
+      <p class="muted">Margin history loads as you scroll here.</p>
+    }
+
     <section class="mg-watch__alerts">
       <div class="mg-watch__section-head">
         <h3>Call-band alerts</h3>

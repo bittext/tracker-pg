@@ -2,6 +2,11 @@ package com.svp.tracker.finance.controller;
 
 import com.svp.tracker.config.FinanceProperties;
 import com.svp.tracker.finance.dto.BreakoutCandidatesDto;
+import com.svp.tracker.finance.dto.RobinhoodMarginHistoryDto;
+import com.svp.tracker.finance.dto.RobinhoodMarginRatioDto;
+import com.svp.tracker.finance.dto.RobinhoodMarginRatioSaveRequestDto;
+import com.svp.tracker.finance.dto.RobinhoodMarginReadingDto;
+import com.svp.tracker.finance.dto.RobinhoodMarginReadingSaveRequestDto;
 import com.svp.tracker.finance.dto.FinanceCrawlSnapshotDto;
 import com.svp.tracker.finance.dto.MarketOverviewDto;
 import com.svp.tracker.finance.dto.OptionsBacktestRequestDto;
@@ -47,6 +52,7 @@ import com.svp.tracker.finance.dto.RhDailyTrackerAiInsightStatusDto;
 import com.svp.tracker.finance.dto.RobinhoodIndividualMarginPeekResultDto;
 import com.svp.tracker.finance.dto.RobinhoodIndividualMarginWatchDto;
 import com.svp.tracker.finance.service.RobinhoodIndividualMarginWatchService;
+import com.svp.tracker.finance.service.RobinhoodMarginHistoryService;
 import com.svp.tracker.finance.service.RobinhoodYtdCheckService;
 import com.svp.tracker.finance.service.RobinhoodOwnershipHistoryService;
 import com.svp.tracker.finance.service.RobinhoodRhCryptoTrackerService;
@@ -68,6 +74,7 @@ import java.time.Instant;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -103,6 +110,7 @@ public class FinanceController {
     private final RobinhoodRhDailyTrackerAlertService rhDailyTrackerAlertService;
     private final RhDailyTrackerAiInsightService rhDailyTrackerAiInsightService;
     private final RobinhoodIndividualMarginWatchService rhIndividualMarginWatchService;
+    private final RobinhoodMarginHistoryService rhMarginHistoryService;
     private final RobinhoodYtdCheckService rhYtdCheckService;
     private final FinanceProperties financeProperties;
     private final OptionsBacktestService optionsBacktestService;
@@ -364,6 +372,46 @@ public class FinanceController {
     public RobinhoodIndividualMarginPeekResultDto individualMarginPeek() {
         log.info("POST /api/finance/robinhood/margin-watch/peek");
         return rhIndividualMarginWatchService.peekNow();
+    }
+
+    /** Daily margin picture rebuilt holding by holding, the per-stock ratios and Robinhood's own readings. */
+    @GetMapping("/margin-watch/history")
+    public RobinhoodMarginHistoryDto individualMarginHistory(@RequestParam(name = "year") int year) {
+        validateYear(year);
+        log.info("GET /api/finance/robinhood/margin-watch/history year={}", year);
+        return rhMarginHistoryService.history(year);
+    }
+
+    @PutMapping("/margin-watch/ratios")
+    public RobinhoodMarginRatioDto saveMarginRatio(@RequestBody RobinhoodMarginRatioSaveRequestDto body) {
+        log.info("PUT /api/finance/robinhood/margin-watch/ratios");
+        try {
+            return rhMarginHistoryService.saveRatio(body);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
+    }
+
+    @DeleteMapping("/margin-watch/ratios/{symbol}")
+    public void deleteMarginRatio(@PathVariable("symbol") String symbol) {
+        log.info("DELETE /api/finance/robinhood/margin-watch/ratios/{}", symbol);
+        rhMarginHistoryService.deleteRatio(symbol);
+    }
+
+    @PostMapping("/margin-watch/readings")
+    public RobinhoodMarginReadingDto saveMarginReading(@RequestBody RobinhoodMarginReadingSaveRequestDto body) {
+        log.info("POST /api/finance/robinhood/margin-watch/readings");
+        try {
+            return rhMarginHistoryService.saveReading(body);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
+        }
+    }
+
+    @DeleteMapping("/margin-watch/readings/{id}")
+    public void deleteMarginReading(@PathVariable("id") long id) {
+        log.info("DELETE /api/finance/robinhood/margin-watch/readings/{}", id);
+        rhMarginHistoryService.deleteReading(id);
     }
 
     /** Individual ••••3370 broker YTD realized vs open mark (same numbers as the Robinhood app). */

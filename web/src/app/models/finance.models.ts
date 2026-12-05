@@ -3005,3 +3005,76 @@ export interface RobinhoodQuarterlyStatementsDto {
   quarters: RobinhoodQuarterDto[];
   notes: string[];
 }
+
+/** One holding's share of the maintenance requirement (value × ratio). */
+export interface RobinhoodMarginPositionLineDto {
+  symbol: string;
+  kind: 'STOCK' | 'OPTION' | string;
+  quantity: number | null;
+  price: number | null;
+  value: number;
+  ratioPercent: number;
+  ratioIsDefault: boolean;
+  requirement: number;
+}
+
+/** The margin picture at one capture, with the per-holding breakdown behind the requirement. */
+export interface RobinhoodMarginHistoryPointDto {
+  capturedAt: string;
+  snapshotDate: string;
+  captureKind: string;
+  portfolioValue: number;
+  equityValue: number;
+  marginUsed: number;
+  maintenanceRequirement: number;
+  bufferAmount: number;
+  bufferPercent: number;
+  riskStatus: string;
+  riskLabel: string;
+  lines: RobinhoodMarginPositionLineDto[];
+}
+
+export interface RobinhoodMarginRatioDto {
+  symbol: string;
+  ratioPercent: number;
+  source: string;
+  note: string | null;
+  updatedAt: string;
+}
+
+/** Figures typed in from robinhood.com/margin/status. */
+export interface RobinhoodMarginReadingDto {
+  id: number;
+  readAt: string;
+  portfolioValue: number | null;
+  maintenanceRequirement: number | null;
+  bufferAmount: number | null;
+  bufferPercent: number | null;
+  marginUsed: number | null;
+  marginAvailable: number | null;
+  note: string | null;
+}
+
+export interface RobinhoodMarginReadingSaveRequestDto {
+  readAt?: string | null;
+  portfolioValue: number | null;
+  maintenanceRequirement: number | null;
+  bufferAmount: number | null;
+  bufferPercent: number | null;
+  marginUsed: number | null;
+  marginAvailable: number | null;
+  note?: string | null;
+}
+
+/** GET /api/finance/robinhood/margin-watch/history */
+export interface RobinhoodMarginHistoryDto {
+  year: number;
+  accountLabel: string;
+  defaultStockRatioPercent: number;
+  defaultOptionRatioPercent: number;
+  ratios: RobinhoodMarginRatioDto[];
+  readings: RobinhoodMarginReadingDto[];
+  /** Oldest first. */
+  points: RobinhoodMarginHistoryPointDto[];
+  notes: string[];
+}

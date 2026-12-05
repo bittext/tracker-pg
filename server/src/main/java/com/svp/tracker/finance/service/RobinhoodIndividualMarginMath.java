@@ -17,6 +17,8 @@ public final class RobinhoodIndividualMarginMath {
     public static final BigDecimal SEED_MAINTENANCE = new BigDecimal("163811.45");
     public static final BigDecimal SEED_EQUITY = new BigDecimal("494545.75");
     public static final String MAINTENANCE_SOURCE_ESTIMATED = "ESTIMATED";
+    /** Summed holding by holding from the per-stock ratios entered in the app. */
+    public static final String MAINTENANCE_SOURCE_POSITIONS = "POSITIONS";
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal DAYS_IN_YEAR = new BigDecimal("365");

@@ -1,0 +1,243 @@
+<section class="mh" aria-labelledby="mh-heading">
+  <div class="mh__head">
+    <h3 id="mh-heading">Margin history and breakdown</h3>
+    <p class="muted">
+      How the maintenance requirement is built, what moved it each day, and how it compares with Robinhood's own margin page.
+    </p>
+  </div>
+
+  @if (loading && !history) {
+    <p class="muted">Loading margin history…</p>
+  } @else if (history; as h) {
+    @if (latestPoint(); as p) {
+      <div class="mh__block">
+        <div class="mh__block-head">
+          <h4>What the requirement is made of</h4>
+          <span class="mh__asof muted">{{ p.capturedAt | date: 'MMM d, h:mm a' }}</span>
+        </div>
+        <div class="mh__totals mh__totals--{{ tone(p.riskStatus) }}">
+          <div><span>Account value</span><strong>{{ p.portfolioValue | currency }}</strong></div>
+          <div><span>Margin used</span><strong>{{ p.marginUsed | currency }}</strong></div>
+          <div><span>Requirement</span><strong>{{ p.maintenanceRequirement | currency }}</strong></div>
+          <div>
+            <span>Buffer (value − requirement)</span>
+            <strong>{{ p.bufferAmount | currency }} · {{ p.bufferPercent | number: '1.1-1' }}%</strong>
+          </div>
+        </div>
+        @if (p.lines.length) {
+          <div class="mh__table-wrap">
+            <table class="mh__table">
+              <thead>
+                <tr>
+                  <th>Holding</th>
+                  <th>Shares</th>
+                  <th>Value</th>
+                  <th>Ratio</th>
+                  <th>Requirement</th>
+                  <th>Share of total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of p.lines; track l.symbol) {
+                  <tr>
+                    <td>
+                      <strong>{{ l.symbol }}</strong>
+                      @if (l.kind === 'OPTION') {
+                        <span class="mh__tag mh__tag--option">option</span>
+                      }
+                    </td>
+                    <td>{{ l.quantity | number: '1.0-4' }}</td>
+                    <td>{{ l.value | currency }}</td>
+                    <td class="mh__ratio">
+                      @if (l.kind === 'STOCK') {
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          [ngModel]="ratioDraft[l.symbol] ?? l.ratioPercent"
+                          (ngModelChange)="ratioDraft[l.symbol] = '' + $event"
+                          [attr.aria-label]="'Maintenance ratio for ' + l.symbol"
+                        />
+                        <span>%</span>
+                        @if (ratioDraft[l.symbol] != null && +ratioDraft[l.symbol] !== l.ratioPercent) {
+                          <button mat-button type="button" class="mh__mini" (click)="saveRatio(l)" [disabled]="saving">Save</button>
+                        } @else if (l.ratioIsDefault) {
+                          <span class="mh__tag" title="No ratio entered for this stock, so the default is used">default</span>
+                        } @else {
+                          <button mat-button type="button" class="mh__mini" (click)="resetRatio(l)" title="Go back to the default ratio">Reset</button>
+                        }
+                      } @else {
+                        {{ l.ratioPercent | number: '1.0-2' }}%
+                        <span class="mh__tag" title="Assumed: a long option is fully paid for">assumed</span>
+                      }
+                    </td>
+                    <td>{{ l.requirement | currency }}</td>
+                    <td>
+                      <span class="mh__bar"><i [style.width.%]="share(l)"></i></span>
+                      {{ share(l) | number: '1.0-1' }}%
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted">No holdings were recorded for this capture, so the requirement is a flat estimate.</p>
+        }
+        <p class="muted mh__cap">
+          Requirement = value × ratio for each holding. Change a ratio to match what Robinhood shows under
+          Positions; the history below re-calculates with it.
+        </p>
+      </div>
+    }
+
+    <div class="mh__block">
+      <div class="mh__block-head">
+        <h4>What changed, day by day</h4>
+      </div>
+      @if (steps().length) {
+        <ul class="mh__steps">
+          @for (s of steps(); track s.to.capturedAt) {
+            <li class="mh__step">
+              <div class="mh__step-head">
+                <strong>{{ s.to.captureKind === 'SCHEDULED' ? (s.to.snapshotDate | date: 'EEE, MMM d') : 'Latest ' + (s.to.capturedAt | date: 'MMM d, h:mm a') }}</strong>
+                <span class="mh__chip mh__chip--{{ tone(s.to.riskStatus) }}">{{ s.to.riskLabel }} · buffer {{ s.to.bufferPercent | number: '1.1-1' }}%</span>
+              </div>
+              <div class="mh__deltas">
+                <span>Account value <em [class.mh__up]="s.portfolioChange > 0" [class.mh__down]="s.portfolioChange < 0">{{ signed(s.portfolioChange) }}</em></span>
+                <span>Margin used <em [class.mh__warm]="s.marginUsedChange > 0" [class.mh__up]="s.marginUsedChange < 0">{{ signed(s.marginUsedChange) }}</em></span>
+                <span>Requirement <em [class.mh__warm]="s.requirementChange > 0" [class.mh__up]="s.requirementChange < 0">{{ signed(s.requirementChange) }}</em></span>
+                <span>Buffer <em [class.mh__down]="s.bufferChange < 0" [class.mh__up]="s.bufferChange > 0">{{ signed(s.bufferChange) }} ({{ signedPct(s.bufferPercentChange) }})</em></span>
+              </div>
+              @if (s.requirementChange !== 0 || s.lines.length) {
+                <p class="mh__why">
+                  Requirement {{ signed(s.requirementChange) }}:
+                  buying or selling {{ signed(s.tradeTotal) }},
+                  price moves {{ signed(s.priceTotal) }}@if (s.ratioTotal !== 0) {, ratio changes {{ signed(s.ratioTotal) }}}.
+                </p>
+                <ul class="mh__lines">
+                  @for (l of s.lines.slice(0, 4); track l.symbol) {
+                    <li>
+                      <strong>{{ l.symbol }}</strong>
+                      @if (l.quantityChange !== 0) {
+                        <span>{{ qty(l.quantityChange) }} {{ l.quantityChange > 0 ? 'bought' : 'sold' }} ({{ signed(l.tradeEffect) }})</span>
+                      }
+                      @if (l.priceEffect !== 0) {
+                        <span>price {{ signed(l.priceEffect) }}</span>
+                      }
+                      @if (l.ratioEffect !== 0) {
+                        <span>ratio {{ signed(l.ratioEffect) }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+        @if (!showAll && hiddenSteps() > 0) {
+          <button mat-button type="button" (click)="showAll = true">Show {{ hiddenSteps() }} older days</button>
+        }
+      } @else {
+        <p class="muted">History builds from the nightly 9 PM snapshots, so at least two days are needed.</p>
+      }
+    </div>
+
+    <div class="mh__block">
+      <div class="mh__block-head">
+        <h4>Robinhood's own readings</h4>
+      </div>
+      <p class="muted mh__cap">
+        Type in the figures from robinhood.com/margin/status. The app compares them with its own numbers at the closest
+        capture, so you can see how far off the estimate is and tune the ratios above.
+      </p>
+      @if (compares().length) {
+        <div class="mh__table-wrap">
+          <table class="mh__table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Account value</th>
+                <th>Margin used</th>
+                <th>Requirement</th>
+                <th>Buffer</th>
+                <th>App requirement</th>
+                <th>App buffer</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of compares(); track c.reading.id) {
+                <tr>
+                  <td>
+                    {{ c.reading.readAt | date: 'MMM d, h:mm a' }}
+                    @if (c.reading.note) {
+                      <div class="muted mh__note">{{ c.reading.note }}</div>
+                    }
+                  </td>
+                  <td>{{ c.reading.portfolioValue == null ? '—' : (c.reading.portfolioValue | currency) }}</td>
+                  <td>{{ c.reading.marginUsed == null ? '—' : (c.reading.marginUsed | currency) }}</td>
+                  <td>{{ c.reading.maintenanceRequirement == null ? '—' : (c.reading.maintenanceRequirement | currency) }}</td>
+                  <td>
+                    {{ c.reading.bufferAmount == null ? '—' : (c.reading.bufferAmount | currency) }}
+                    @if (c.reading.bufferPercent != null) {
+                      <div class="muted mh__note">{{ c.reading.bufferPercent | number: '1.2-2' }}%</div>
+                    }
+                    @if (c.bufferVsSubtraction != null) {
+                      <div class="muted mh__note" title="Robinhood's buffer minus (account value − requirement)">
+                        {{ signed(c.bufferVsSubtraction) }} vs value − requirement
+                      </div>
+                    }
+                  </td>
+                  <td>
+                    @if (c.point) {
+                      {{ c.point.maintenanceRequirement | currency }}
+                      <div class="muted mh__note">{{ signed(c.maintenanceGap) }} vs Robinhood</div>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td>
+                    @if (c.point) {
+                      {{ c.point.bufferAmount | currency }}
+                      <div class="muted mh__note">{{ signed(c.bufferGap) }} vs Robinhood</div>
+                      @if (c.hoursApart != null && c.hoursApart > 2) {
+                        <div class="muted mh__note">capture {{ c.hoursApart | number: '1.0-0' }} h away</div>
+                      }
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td>
+                    <button mat-icon-button type="button" (click)="deleteReading(c.reading)" aria-label="Delete this reading">
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <form class="mh__form" (ngSubmit)="saveReading()" aria-label="Add a Robinhood margin reading">
+        <label>When<input type="datetime-local" name="readAt" [(ngModel)]="form.readAt" /></label>
+        <label>Portfolio value<input type="text" inputmode="decimal" name="pv" [(ngModel)]="form.portfolioValue" placeholder="30,724.81" /></label>
+        <label>Total maint req<input type="text" inputmode="decimal" name="mr" [(ngModel)]="form.maintenanceRequirement" placeholder="20,961.54" /></label>
+        <label>Buffer ($)<input type="text" inputmode="decimal" name="ba" [(ngModel)]="form.bufferAmount" placeholder="11,802.64" /></label>
+        <label>Buffer (%)<input type="text" inputmode="decimal" name="bp" [(ngModel)]="form.bufferPercent" placeholder="38.41" /></label>
+        <label>Margin used<input type="text" inputmode="decimal" name="mu" [(ngModel)]="form.marginUsed" placeholder="38,996.88" /></label>
+        <label>Margin available<input type="text" inputmode="decimal" name="ma" [(ngModel)]="form.marginAvailable" placeholder="24.18" /></label>
+        <label class="mh__form-note">Note<input type="text" name="note" [(ngModel)]="form.note" placeholder="Optional" /></label>
+        <button mat-flat-button color="primary" type="submit" [disabled]="saving">Save reading</button>
+      </form>
+    </div>
+
+    <ul class="mh__notes">
+      @for (n of h.notes; track n) {
+        <li>{{ n }}</li>
+      }
+    </ul>
+  }
+</section>

@@ -219,7 +219,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
           ? 'At or below the maintenance requirement: a margin call is likely.'
           : `Account value only has to fall about ${this.money(buffer)} (${this.pct(peek.bufferPercent)}) before a margin call.`
         : null;
-    return { peek, tone, warning, estimated: peek.maintenanceSource === 'ESTIMATED' };
+    return { peek, tone, warning, estimated: peek.maintenanceSource !== 'ROBINHOOD' };
   }
 
   marginTone(peek: RobinhoodIndividualMarginPeekDto): MarginTone {

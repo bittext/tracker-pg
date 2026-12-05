@@ -19,6 +19,7 @@ import com.svp.tracker.finance.dto.RobinhoodRhAccountsTrackDto;
 import com.svp.tracker.finance.dto.RobinhoodRhMarginDetailsDto;
 import com.svp.tracker.finance.repository.RhIndividualMarginAlertEventRepository;
 import com.svp.tracker.finance.repository.RhIndividualMarginPeekRepository;
+import com.svp.tracker.finance.repository.RhMarginMaintRatioRepository;
 import com.svp.tracker.finance.repository.RobinhoodRhDailySnapshotRepository;
 import com.svp.tracker.mail.OutboundEmailSender;
 import com.svp.tracker.member.repository.MemberProfileRepository;
@@ -58,6 +59,7 @@ public class RobinhoodIndividualMarginWatchService {
     private final RobinhoodRhDailySnapshotRepository snapshotRepository;
     private final RhIndividualMarginPeekRepository peekRepository;
     private final RhIndividualMarginAlertEventRepository alertRepository;
+    private final RhMarginMaintRatioRepository ratioRepository;
     private final FinanceNotificationSettingsService notificationSettingsService;
     private final FinanceAlertProperties alertProps;
     private final WebProperties webProperties;
@@ -143,6 +145,7 @@ public class RobinhoodIndividualMarginWatchService {
                     null,
                     null,
                     null,
+                    null,
                     false);
         }
     }
@@ -154,6 +157,7 @@ public class RobinhoodIndividualMarginWatchService {
             RobinhoodRhAccountSummaryDto acct,
             boolean evaluateAlerts) {
         RobinhoodRhMarginDetailsDto margin = acct.margin();
+        BigDecimal positionMaintenance = maintenanceFromHoldings(ownerUserId, acct);
         return persistComputed(
                 ownerUserId,
                 capturedAt,
@@ -165,7 +169,21 @@ public class RobinhoodIndividualMarginWatchService {
                 margin == null ? null : margin.optionsValue(),
                 margin == null ? null : margin.buyingPower(),
                 margin == null ? null : margin.unleveragedBuyingPower(),
+                positionMaintenance,
                 evaluateAlerts);
+    }
+
+    /** Requirement rebuilt from each holding's entered ratio; null when the account has no holdings to go on. */
+    private BigDecimal maintenanceFromHoldings(long ownerUserId, RobinhoodRhAccountSummaryDto acct) {
+        if (acct.holdings() == null || acct.holdings().isEmpty()) {
+            return null;
+        }
+        Map<String, BigDecimal> ratios = new LinkedHashMap<>();
+        ratioRepository
+                .findByOwnerUserIdAndAccountSuffixOrderBySymbolAsc(ownerUserId, ACCOUNT_SUFFIX)
+                .forEach(r -> ratios.put(r.getSymbol(), r.getRatioPercent()));
+        var lines = RobinhoodMarginBreakdown.lines(acct.holdings(), ratios);
+        return lines.isEmpty() ? null : RobinhoodMarginBreakdown.total(lines);
     }
 
     private RhIndividualMarginPeek persistComputed(
@@ -179,6 +197,7 @@ public class RobinhoodIndividualMarginWatchService {
             BigDecimal optionsValue,
             BigDecimal buyingPower,
             BigDecimal unleveragedBuyingPower,
+            BigDecimal positionMaintenance,
             boolean evaluateAlerts) {
         Optional<RhIndividualMarginPeek> priorOpt =
                 peekRepository.findTopByOwnerUserIdAndAccountSuffixOrderByCapturedAtDesc(ownerUserId, ACCOUNT_SUFFIX);
@@ -198,7 +217,8 @@ public class RobinhoodIndividualMarginWatchService {
                 portfolio,
                 optionsValue,
                 buyingPower,
-                unleveragedBuyingPower);
+                unleveragedBuyingPower,
+                positionMaintenance);
         if (peek.getCreatedAt() == null) {
             peek.setCreatedAt(Instant.now());
         }
@@ -225,11 +245,42 @@ public class RobinhoodIndividualMarginWatchService {
             BigDecimal optionsValue,
             BigDecimal buyingPower,
             BigDecimal unleveragedBuyingPower) {
+        applyComputed(
+                peek,
+                ownerUserId,
+                capturedAt,
+                snapshotDate,
+                captureKind,
+                cash,
+                equity,
+                portfolio,
+                optionsValue,
+                buyingPower,
+                unleveragedBuyingPower,
+                null);
+    }
+
+    /** {@code positionMaintenance} is the per-holding requirement; null falls back to the flat equity ratio. */
+    static void applyComputed(
+            RhIndividualMarginPeek peek,
+            long ownerUserId,
+            Instant capturedAt,
+            LocalDate snapshotDate,
+            String captureKind,
+            BigDecimal cash,
+            BigDecimal equity,
+            BigDecimal portfolio,
+            BigDecimal optionsValue,
+            BigDecimal buyingPower,
+            BigDecimal unleveragedBuyingPower,
+            BigDecimal positionMaintenance) {
         BigDecimal debit = RobinhoodIndividualMarginMath.marginDebit(cash);
         BigDecimal equityMv = RobinhoodIndividualMarginMath.scaleMoney(equity);
         BigDecimal book = RobinhoodIndividualMarginMath.scaleMoney(portfolio);
         BigDecimal borrow = RobinhoodIndividualMarginMath.borrowPercent(debit, equityMv);
-        BigDecimal maint = RobinhoodIndividualMarginMath.estimatedMaintenance(equityMv);
+        BigDecimal maint = positionMaintenance != null
+                ? RobinhoodIndividualMarginMath.scaleMoney(positionMaintenance)
+                : RobinhoodIndividualMarginMath.estimatedMaintenance(equityMv);
         BigDecimal buffer = RobinhoodIndividualMarginMath.bufferAmount(book, maint);
         BigDecimal bufferPct = RobinhoodIndividualMarginMath.bufferPercent(buffer, book);
         String risk = RobinhoodIndividualMarginMath.riskStatus(bufferPct);
@@ -253,7 +304,10 @@ public class RobinhoodIndividualMarginWatchService {
         peek.setAnnualRatePercent(RobinhoodIndividualMarginMath.ANNUAL_RATE_PERCENT);
         peek.setDailyInterest(RobinhoodIndividualMarginMath.dailyInterest(debit));
         peek.setMaintenanceRequirement(maint);
-        peek.setMaintenanceSource(RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_ESTIMATED);
+        peek.setMaintenanceSource(
+                positionMaintenance != null
+                        ? RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_POSITIONS
+                        : RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_ESTIMATED);
         peek.setBufferAmount(buffer);
         peek.setBufferPercent(bufferPct);
         peek.setNearCall(RobinhoodIndividualMarginMath.nearCall(bufferPct));

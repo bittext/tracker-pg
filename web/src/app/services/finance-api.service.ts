@@ -49,6 +49,10 @@ import {
   RhDailyTrackerAlertEventDto,
   RhDailyTrackerAlertTestResultDto,
   RobinhoodIndividualMarginPeekResultDto,
+  RobinhoodMarginHistoryDto,
+  RobinhoodMarginRatioDto,
+  RobinhoodMarginReadingDto,
+  RobinhoodMarginReadingSaveRequestDto,
   RobinhoodIndividualMarginWatchDto,
   RobinhoodYtdCheckDto,
   RobinhoodCsvImportResultDto,
@@ -341,6 +345,28 @@ export class FinanceApiService {
     return this.http.get<RobinhoodIndividualMarginWatchDto>(`${this.root}/margin-watch`, {
       params: { year: String(year), sync: String(sync) },
     });
+  }
+
+  robinhoodMarginHistory(year: number) {
+    return this.http.get<RobinhoodMarginHistoryDto>(`${this.root}/margin-watch/history`, {
+      params: { year: String(year) },
+    });
+  }
+
+  robinhoodMarginRatioSave(symbol: string, ratioPercent: number, note?: string | null) {
+    return this.http.put<RobinhoodMarginRatioDto>(`${this.root}/margin-watch/ratios`, { symbol, ratioPercent, note });
+  }
+
+  robinhoodMarginRatioDelete(symbol: string) {
+    return this.http.delete<void>(`${this.root}/margin-watch/ratios/${encodeURIComponent(symbol)}`);
+  }
+
+  robinhoodMarginReadingSave(body: RobinhoodMarginReadingSaveRequestDto) {
+    return this.http.post<RobinhoodMarginReadingDto>(`${this.root}/margin-watch/readings`, body);
+  }
+
+  robinhoodMarginReadingDelete(id: number) {
+    return this.http.delete<void>(`${this.root}/margin-watch/readings/${id}`);
   }
 
   robinhoodMarginWatchPeek() {
