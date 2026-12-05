@@ -120,7 +120,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   private readonly uiLayout = inject(UiLayoutService);
 
   reportYear = new Date().getFullYear();
-  sideFilter: 'all' | 'buy' | 'sell' = 'all';
+  sideFilter: 'all' | 'buy' | 'sell' | 'predict' = 'all';
   accountFilter = '';
   monthFilter: number | '' = '';
   dayFilter: number | '' = '';
@@ -375,6 +375,9 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   }
 
   private tradesMatching(opts: { ignoreDay?: boolean; ignoreSymbol?: boolean }): RobinhoodExecutedTradeDto[] {
+    if (this.sideFilter === 'predict') {
+      return [];
+    }
     return this.rows.filter((t) => {
       if (this.sideFilter === 'buy' && !this.isBuy(t.side)) {
         return false;

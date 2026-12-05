@@ -63,12 +63,13 @@
     <mat-button-toggle-group
       [(ngModel)]="sideFilter"
       name="rhExSide"
-      aria-label="Buy or sell"
+      aria-label="Buys, sells or Predicts"
       (ngModelChange)="onListFiltersChange()"
     >
       <mat-button-toggle value="all">All</mat-button-toggle>
       <mat-button-toggle value="buy">Buys</mat-button-toggle>
       <mat-button-toggle value="sell">Sells</mat-button-toggle>
+      <mat-button-toggle value="predict" class="rh-ex__toggle-predict">Predicts</mat-button-toggle>
     </mat-button-toggle-group>
     <button mat-stroked-button type="button" (click)="load(true)" [disabled]="loading">
       @if (loading) {
@@ -139,7 +140,9 @@
     </div>
 
     @if (!dayGroups().length) {
-      <p class="muted">No filled buys or sells match these filters.</p>
+      <p class="muted">
+        {{ sideFilter === 'predict' ? 'No Predict closes match these filters.' : 'No filled buys or sells match these filters.' }}
+      </p>
     } @else {
       @for (group of dayGroups(); track group.key) {
         <section class="rh-ex__day" [attr.aria-label]="group.label">

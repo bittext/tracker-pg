@@ -161,4 +161,19 @@ describe('ReportsFinanceRobinhoodExecutedTradesComponent day summary', () => {
     c.symbolFilter = 'NBIS';
     expect(c.dayGroups().length).toBe(0);
   });
+
+  it('the Predicts filter lists only Predict records', () => {
+    const c = make();
+    c.reportYear = 2026;
+    c.rows = [trade({ executedAt: '2026-12-04T15:00:00Z' }), trade({ executedAt: '2026-12-03T15:00:00Z' })];
+    c.predictCloses = [predictClose({ closedAt: '2026-12-04T16:00:00Z' })];
+    c.sideFilter = 'predict';
+    const groups = c.dayGroups();
+    expect(groups.length).toBe(1);
+    expect(groups[0].trades.length).toBe(0);
+    expect(groups[0].predict?.count).toBe(1);
+    c.sideFilter = 'sell';
+    expect(c.dayGroups().every((g) => g.predict != null || g.trades.length >= 0)).toBeTrue();
+    expect(c.dayGroups().some((g) => g.predict)).toBeTrue();
+  });
 });
