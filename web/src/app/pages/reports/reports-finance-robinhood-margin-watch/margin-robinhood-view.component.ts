@@ -21,6 +21,7 @@ export interface RobinhoodView {
   bufferPercent: number | null;
   marginUsed: number | null;
   marginAvailable: number | null;
+  predictions: number | null;
   tone: BufferTone;
   point: RobinhoodMarginHistoryPointDto | null;
   lines: RobinhoodMarginPositionLineDto[];
@@ -69,6 +70,7 @@ export class MarginRobinhoodViewComponent {
         bufferPercent: p.bufferPercent,
         marginUsed: p.marginUsed,
         marginAvailable: null,
+        predictions: null,
         tone: this.tone(p.bufferPercent),
         point: p,
         lines: p.lines,
@@ -91,6 +93,7 @@ export class MarginRobinhoodViewComponent {
       bufferPercent,
       marginUsed: reading.marginUsed ?? point?.marginUsed ?? null,
       marginAvailable: reading.marginAvailable,
+      predictions: reading.predictionsValue ?? null,
       tone: this.tone(bufferPercent),
       point,
       lines,
@@ -112,6 +115,23 @@ export class MarginRobinhoodViewComponent {
       return 'watch';
     }
     return 'good';
+  }
+
+  /** Total market value as Robinhood lists it: your equity plus the money borrowed on margin. */
+  totalMarketValue(v: RobinhoodView): number | null {
+    return v.portfolio != null && v.marginUsed != null ? v.portfolio + v.marginUsed : null;
+  }
+
+  /** Share of the total market value, in percent; null when the total is unknown or zero. */
+  shareOfTotal(v: RobinhoodView, amount: number | null): number | null {
+    const total = this.totalMarketValue(v);
+    return amount != null && total ? (amount / total) * 100 : null;
+  }
+
+  /** Predictions as a share of the total, shown without a sign the way Robinhood does. */
+  predictionsShare(v: RobinhoodView): number | null {
+    const share = this.shareOfTotal(v, v.predictions);
+    return share == null ? null : Math.abs(share);
   }
 
   /** Width of the solid (buffer) part of the bar; the rest is the dotted requirement. */

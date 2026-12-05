@@ -143,7 +143,8 @@ public class RobinhoodMarginHistoryService {
                         && body.maintenanceRequirement() == null
                         && body.bufferAmount() == null
                         && body.bufferPercent() == null
-                        && body.marginUsed() == null)) {
+                        && body.marginUsed() == null
+                        && body.predictionsValue() == null)) {
             throw new IllegalArgumentException("Enter at least one figure from Robinhood's margin page.");
         }
         Instant at = body.readAt() == null ? Instant.now() : body.readAt();
@@ -160,6 +161,7 @@ public class RobinhoodMarginHistoryService {
         row.setBufferPercent(body.bufferPercent() == null ? null : body.bufferPercent().setScale(2, RoundingMode.HALF_UP));
         row.setMarginUsed(money(body.marginUsed()));
         row.setMarginAvailable(money(body.marginAvailable()));
+        row.setPredictionsValue(money(body.predictionsValue()));
         row.setNote(blankToNull(body.note()));
         row.setCreatedAt(Instant.now());
         return toDto(readingRepository.save(row));
@@ -225,6 +227,7 @@ public class RobinhoodMarginHistoryService {
                 r.getBufferPercent(),
                 r.getMarginUsed(),
                 r.getMarginAvailable(),
+                r.getPredictionsValue(),
                 r.getNote());
     }
 

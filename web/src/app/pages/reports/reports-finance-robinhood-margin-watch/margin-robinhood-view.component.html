@@ -21,6 +21,48 @@
       </p>
     }
 
+    <article class="rv__card rv__total">
+      <h5>
+        Total market value
+        <span class="rv__small" title="Equity plus margin used. Predictions are listed beside it, not added in.">
+          · equity + margin used
+        </span>
+      </h5>
+      <div class="rv__big">{{ totalMarketValue(v) == null ? '—' : (totalMarketValue(v) | currency) }}</div>
+      @if (totalMarketValue(v) != null) {
+        <div class="rv__split" role="img" [attr.aria-label]="'Equity ' + (shareOfTotal(v, v.portfolio) ?? 0 | number: '1.2-2') + ' percent, margin used ' + (shareOfTotal(v, v.marginUsed) ?? 0 | number: '1.2-2') + ' percent'">
+          <span class="rv__split-eq" [style.width.%]="shareOfTotal(v, v.portfolio)"></span>
+          <span class="rv__split-mg" [style.width.%]="shareOfTotal(v, v.marginUsed)"></span>
+        </div>
+      }
+      <dl class="rv__rows rv__rows--shares">
+        <div>
+          <dt><i class="rv__key rv__key--eq"></i>Equity</dt>
+          <dd>
+            <em>{{ shareOfTotal(v, v.portfolio) == null ? '' : (shareOfTotal(v, v.portfolio) | number: '1.2-2') + '%' }}</em>
+            {{ v.portfolio == null ? '—' : (v.portfolio | currency) }}
+          </dd>
+        </div>
+        <div>
+          <dt><i class="rv__key rv__key--pred"></i>Predictions</dt>
+          <dd>
+            <em>{{ predictionsShare(v) == null ? '' : (predictionsShare(v) | number: '1.2-2') + '%' }}</em>
+            <span [class.rv__neg]="(v.predictions ?? 0) < 0">{{ v.predictions == null ? '—' : (v.predictions | currency) }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt><i class="rv__key rv__key--mg"></i>Margin used</dt>
+          <dd>
+            <em>{{ shareOfTotal(v, v.marginUsed) == null ? '' : (shareOfTotal(v, v.marginUsed) | number: '1.2-2') + '%' }}</em>
+            {{ v.marginUsed == null ? '—' : (v.marginUsed | currency) }}
+          </dd>
+        </div>
+      </dl>
+      @if (v.predictions == null && v.source === 'robinhood') {
+        <p class="rv__small">Add the Predictions figure to this reading to see it here.</p>
+      }
+    </article>
+
     <div class="rv__grid">
       <article class="rv__card rv__buffer rv__buffer--{{ v.tone }}">
         <div class="rv__buffer-head">

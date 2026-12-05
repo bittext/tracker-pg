@@ -37,6 +37,8 @@ export interface ReviewTrade {
   lastBuyAt: string | null;
   /** Whole days from the oldest matched buy to the sale; null when no buy was matched. */
   heldDays: number | null;
+  /** Why no buy was found: expired contract, no sell order listed, or a sell with no earlier buy on file. */
+  noBuyReason: 'expired' | 'no-order' | 'no-buy' | null;
   /** Net of every trade up to and including this one, oldest first, across the whole list. */
   runningNet: number;
 }
@@ -158,6 +160,7 @@ export function buildReviewTrades(closes: RobinhoodBrokerCloseDto[]): ReviewTrad
       firstBuyAt: Number.isNaN(first) ? null : (c.firstBuyAt as string),
       lastBuyAt: Number.isNaN(last) ? null : (c.lastBuyAt as string),
       heldDays: Number.isNaN(first) ? null : Math.max(0, Math.floor((atMs - first) / DAY_MS)),
+      noBuyReason: Number.isNaN(first) ? (expired ? 'expired' : c.matched ? 'no-buy' : 'no-order') : null,
       runningNet: 0,
     });
   }
@@ -254,7 +257,14 @@ function groupKey(t: ReviewTrade, by: BreakdownKey): { key: string; label: strin
     }
     case 'held': {
       if (t.heldDays == null) {
-        return { key: '9', label: 'No buy matched' };
+        switch (t.noBuyReason) {
+          case 'expired':
+            return { key: '91', label: 'No buy matched: expired worthless' };
+          case 'no-order':
+            return { key: '92', label: 'No buy matched: no sell order listed' };
+          default:
+            return { key: '93', label: 'No buy matched: no earlier buy on file' };
+        }
       }
       const b = bucket(t.heldDays, HELD_BUCKETS);
       return { key: b.key, label: b.label };

@@ -231,6 +231,7 @@
         <label>Buffer (%)<input type="text" inputmode="decimal" name="bp" [(ngModel)]="form.bufferPercent" placeholder="38.41" /></label>
         <label>Margin used<input type="text" inputmode="decimal" name="mu" [(ngModel)]="form.marginUsed" placeholder="38,996.88" /></label>
         <label>Margin available<input type="text" inputmode="decimal" name="ma" [(ngModel)]="form.marginAvailable" placeholder="24.18" /></label>
+        <label>Predictions<input type="text" inputmode="decimal" name="pr" [(ngModel)]="form.predictionsValue" placeholder="-1,272.58" /></label>
         <label class="mh__form-note">Note<input type="text" name="note" [(ngModel)]="form.note" placeholder="Optional" /></label>
         <button mat-flat-button color="primary" type="submit" [disabled]="saving">Save reading</button>
       </form>

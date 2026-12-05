@@ -218,6 +218,7 @@ export class MarginHistoryComponent implements OnChanges {
       bufferPercent: num(this.form.bufferPercent),
       marginUsed: num(this.form.marginUsed),
       marginAvailable: num(this.form.marginAvailable),
+      predictionsValue: num(this.form.predictionsValue),
       note: this.form.note.trim() || null,
     };
     this.saving = true;
@@ -255,6 +256,7 @@ export class MarginHistoryComponent implements OnChanges {
       bufferPercent: '',
       marginUsed: '',
       marginAvailable: '',
+      predictionsValue: '',
       note: '',
     };
   }

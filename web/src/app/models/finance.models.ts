@@ -3052,6 +3052,8 @@ export interface RobinhoodMarginReadingDto {
   bufferPercent: number | null;
   marginUsed: number | null;
   marginAvailable: number | null;
+  /** Predictions balance from the same page; can be negative. */
+  predictionsValue: number | null;
   note: string | null;
 }
 
@@ -3063,6 +3065,7 @@ export interface RobinhoodMarginReadingSaveRequestDto {
   bufferPercent: number | null;
   marginUsed: number | null;
   marginAvailable: number | null;
+  predictionsValue?: number | null;
   note?: string | null;
 }
 

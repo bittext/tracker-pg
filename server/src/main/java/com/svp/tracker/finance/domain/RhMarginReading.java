@@ -51,6 +51,10 @@ public class RhMarginReading {
     @Column(name = "margin_available", precision = 19, scale = 2)
     private BigDecimal marginAvailable;
 
+    /** Predictions (event contracts) balance shown beside Equity and Margin used; may be negative. */
+    @Column(name = "predictions_value", precision = 19, scale = 2)
+    private BigDecimal predictionsValue;
+
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 

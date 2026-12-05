@@ -55,6 +55,21 @@ describe('trade-review', () => {
     expect(durationLabel(0)).toBe('same day');
   });
 
+  it('says why no buy was found', () => {
+    const rows = buildReviewTrades([
+      close({ executedAt: '2026-11-01T15:00:00Z', side: '', quantity: 1, price: 0, realizedPnl: -100, assetType: 'option' }),
+      close({ executedAt: '2026-11-02T15:00:00Z', matched: false, quantity: 1, price: 5, realizedPnl: 10 }),
+      close({ executedAt: '2026-11-03T15:00:00Z', matched: true, quantity: 1, price: 5, realizedPnl: -10 }),
+    ]);
+    expect(rows.map((r) => r.noBuyReason)).toEqual(['expired', 'no-order', 'no-buy']);
+    const labels = breakdown(rows, 'held').map((g) => g.label);
+    expect(labels).toEqual([
+      'No buy matched: expired worthless',
+      'No buy matched: no sell order listed',
+      'No buy matched: no earlier buy on file',
+    ]);
+  });
+
   const sample = () =>
     buildReviewTrades([
       close({ executedAt: '2026-09-01T15:00:00Z', symbol: 'AAA', realizedPnl: 300, quantity: 1, price: 1000 }),

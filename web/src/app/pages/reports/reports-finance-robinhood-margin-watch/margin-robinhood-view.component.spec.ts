@@ -38,6 +38,7 @@ function history(withReading: boolean): RobinhoodMarginHistoryDto {
             bufferPercent: 38.41,
             marginUsed: 38996.88,
             marginAvailable: 24.18,
+            predictionsValue: -1272.58,
             note: null,
           },
         ]

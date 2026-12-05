@@ -357,7 +357,14 @@ export class MarketsTradeReviewComponent implements OnInit {
 
   heldTitle(t: ReviewTrade): string {
     if (!t.firstBuyAt) {
-      return 'No earlier buy was found in the synced orders for this closing.';
+      switch (t.noBuyReason) {
+        case 'expired':
+          return 'The option expired worthless, so there was no sell order. Robinhood still counts the loss, but the app cannot tie it to a buy date.';
+        case 'no-order':
+          return 'Robinhood reported this closing but no sell order was listed for it, so the buy could not be traced.';
+        default:
+          return 'The sell is listed, but no earlier buy for the same account and contract was in the synced orders (bought before the history starts, in another account, or via assignment or transfer).';
+      }
     }
     const first = this.shortDate(t.firstBuyAt);
     const last = this.shortDate(t.lastBuyAt);
