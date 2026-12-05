@@ -4,6 +4,7 @@ import com.svp.tracker.finance.dto.RobinhoodCashIoAccountDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoCalendarDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoDailyHistoryDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoEntryDto;
+import com.svp.tracker.finance.dto.RobinhoodCashIoExternalFlowDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoImportDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoImportRequestDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoLedgerDto;
@@ -11,6 +12,7 @@ import com.svp.tracker.finance.dto.RobinhoodCashIoRequestDto;
 import com.svp.tracker.finance.dto.RobinhoodCashIoYtdDto;
 import com.svp.tracker.finance.dto.RobinhoodRothContributionsDto;
 import com.svp.tracker.finance.service.RobinhoodCashIoDailyService;
+import com.svp.tracker.finance.service.RobinhoodCashIoExternalFlowService;
 import com.svp.tracker.finance.service.RobinhoodCashIoImportService;
 import com.svp.tracker.finance.service.RobinhoodCashIoService;
 import com.svp.tracker.finance.service.RobinhoodCashIoYtdService;
@@ -43,6 +45,7 @@ public class RobinhoodCashIoController {
     private final RobinhoodCashIoDailyService cashIoDailyService;
     private final RobinhoodCashIoImportService cashIoImportService;
     private final RobinhoodRothContributionsService rothContributionsService;
+    private final RobinhoodCashIoExternalFlowService externalFlowService;
 
     @GetMapping("/accounts")
     public List<RobinhoodCashIoAccountDto> accounts() {
@@ -80,6 +83,16 @@ public class RobinhoodCashIoController {
             @RequestParam(defaultValue = "2026") int year,
             @RequestParam(defaultValue = "3370") String accountSuffix) {
         return cashIoYtdService.ytd(year, accountSuffix);
+    }
+
+    /** Money sent to banks and outside accounts (and received from them); moves between your own accounts excluded. */
+    @GetMapping("/external-flow")
+    public RobinhoodCashIoExternalFlowDto externalFlow(
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) String accountSuffix) {
+        return externalFlowService.summary(
+                year != null ? year : java.time.LocalDate.now().getYear(), month, accountSuffix);
     }
 
     /** A retirement account's contributions (outside deposits), transfers between your accounts and withdrawals. */

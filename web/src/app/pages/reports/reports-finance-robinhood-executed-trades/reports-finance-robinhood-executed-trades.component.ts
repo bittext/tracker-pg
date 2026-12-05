@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTabsModule } from '@angular/material/tabs';
 import {
+  RobinhoodCashIoExternalFlowDto,
   RobinhoodExecutedTradeDto,
   RobinhoodExecutedTradesDto,
   RobinhoodIndividualMarginPeekDto,
@@ -18,6 +19,7 @@ import {
 } from '../../../models/finance.models';
 import { RhPredictCloseDto } from '../../../models/rh-predict.models';
 import { FinanceApiService } from '../../../services/finance-api.service';
+import { RobinhoodCashIoApiService } from '../../../services/robinhood-cash-io-api.service';
 import { RhPredictApiService } from '../../../services/rh-predict-api.service';
 import { TradingJournalNavService } from '../../../services/trading-journal-nav.service';
 import { UiLayoutService } from '../../../services/ui-layout.service';
@@ -115,6 +117,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   private readonly financeApi = inject(FinanceApiService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly predictApi = inject(RhPredictApiService);
+  private readonly cashIoApi = inject(RobinhoodCashIoApiService);
   private readonly dialog = inject(MatDialog);
   readonly journalNav = inject(TradingJournalNavService);
   private readonly uiLayout = inject(UiLayoutService);
@@ -129,6 +132,8 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   data: RobinhoodExecutedTradesDto | null = null;
   /** Margin standing by day for the Individual account; empty when it could not be loaded. */
   private marginByDay = new Map<string, RobinhoodIndividualMarginPeekDto>();
+  /** Money sent to banks and outside accounts for the chosen year, month and account; null until loaded. */
+  externalFlow: RobinhoodCashIoExternalFlowDto | null = null;
   /** Predict (event contract) closes; extra context, empty when they could not be loaded. */
   predictCloses: RhPredictCloseDto[] = [];
   /** Listed fills plus Robinhood closings that have no fill here (for example expired options). */
@@ -186,6 +191,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         this.loading = false;
         this.loadMargin();
         this.loadPredicts();
+        this.loadExternalFlow();
       },
       error: (err) => {
         this.loading = false;
@@ -194,6 +200,35 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Cash I/O totals are extra context; if they fail to load the trade list still works. */
+  loadExternalFlow(): void {
+    const year = this.reportYear;
+    this.cashIoApi
+      .externalFlow(year, this.monthFilter === '' ? null : this.monthFilter, this.accountFilter || null)
+      .subscribe({
+        next: (flow) => {
+          if (year === this.reportYear) {
+            this.externalFlow = flow;
+          }
+        },
+        error: () => (this.externalFlow = null),
+      });
+  }
+
+  /** Share of the net gain (shares, options and Predict) that has left for banks and outside accounts. */
+  takenOutShareOfNet(net: number): number | null {
+    const flow = this.externalFlow;
+    if (!flow || net <= 0) {
+      return null;
+    }
+    return (Math.max(flow.netTakenOut, 0) / net) * 100;
+  }
+
+  /** "Chase $70,000 · Robinhood Coastal Banking ••••6310 $1,000" for the tooltip. */
+  destinationsText(flow: RobinhoodCashIoExternalFlowDto): string {
+    return flow.destinations.map((d) => `${d.name} ${this.money(d.amount)}`).join(' · ');
   }
 
   /** Predict closes ride along in the ledger; if they fail to load the trade list still works. */
@@ -376,10 +411,12 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   onMonthChange(): void {
     this.syncDayFilter();
     this.syncSymbolFilter();
+    this.loadExternalFlow();
   }
 
   onListFiltersChange(): void {
     this.syncSymbolFilter();
+    this.loadExternalFlow();
   }
 
   visibleTrades(): RobinhoodExecutedTradeDto[] {

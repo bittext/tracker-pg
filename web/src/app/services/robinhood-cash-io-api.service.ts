@@ -5,6 +5,7 @@ import {
   RobinhoodCashIoCalendarDto,
   RobinhoodCashIoDailyHistoryDto,
   RobinhoodCashIoEntryDto,
+  RobinhoodCashIoExternalFlowDto,
   RobinhoodCashIoImportDto,
   RobinhoodCashIoImportRequestDto,
   RobinhoodCashIoLedgerDto,
@@ -72,6 +73,18 @@ export class RobinhoodCashIoApiService {
       params = params.set('receiver', receiver);
     }
     return params;
+  }
+
+  /** Money sent to banks and outside accounts, and received from them, for a year (or one month). */
+  externalFlow(year: number, month?: number | null, accountSuffix?: string | null) {
+    let params = new HttpParams().set('year', year);
+    if (month != null) {
+      params = params.set('month', month);
+    }
+    if (accountSuffix) {
+      params = params.set('accountSuffix', accountSuffix);
+    }
+    return this.http.get<RobinhoodCashIoExternalFlowDto>(`${this.root}/external-flow`, { params });
   }
 
   /** A retirement account's contributions, transfers between your accounts and withdrawals for a year. */

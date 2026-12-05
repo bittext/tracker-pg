@@ -183,4 +183,25 @@ describe('ReportsFinanceRobinhoodExecutedTradesComponent day summary', () => {
     const all = c.withPredict({ gains: 100, losses: 40, net: 60 }, predict);
     expect(all).toEqual({ gains: 120, losses: 75, net: 45 });
   });
+
+  it('works out the share of net gain taken out, only when there is a gain', () => {
+    const c = make();
+    expect(c.takenOutShareOfNet(1000)).toBeNull();
+    c.externalFlow = {
+      year: 2026,
+      month: null,
+      accountSuffix: null,
+      takenOut: 500,
+      putIn: 100,
+      netTakenOut: 400,
+      ownAccountTransfers: 0,
+      takenOutCount: 2,
+      unrecordedDestinationCount: 0,
+      destinations: [{ name: 'Chase', amount: 500, count: 2 }],
+    };
+    expect(c.takenOutShareOfNet(1000)).toBe(40);
+    expect(c.takenOutShareOfNet(0)).toBeNull();
+    expect(c.takenOutShareOfNet(-50)).toBeNull();
+    expect(c.destinationsText(c.externalFlow)).toBe('Chase $500');
+  });
 });

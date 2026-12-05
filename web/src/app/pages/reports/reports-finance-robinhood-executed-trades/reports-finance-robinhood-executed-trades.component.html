@@ -154,6 +154,52 @@
       }
     </div>
 
+    @if (externalFlow; as ef) {
+      @if (dayFilter === '') {
+        <div class="rh-ex__summary rh-ex__summary--out" role="group" aria-label="Money sent out to banks and outside accounts">
+          <div class="rh-ex__stat rh-ex__stat--out" title="Sent to banks and outside accounts. Moves between your own Robinhood accounts are not counted.">
+            <span class="muted">Taken out to banks / external</span>
+            <strong>{{ ef.takenOut | currency }}</strong>
+          </div>
+          <div class="rh-ex__stat rh-ex__stat--out" title="Received from banks and outside accounts">
+            <span class="muted">Put in from banks / external</span>
+            <strong>{{ ef.putIn | currency }}</strong>
+          </div>
+          <div class="rh-ex__stat rh-ex__stat--out" title="Taken out minus put in">
+            <span class="muted">Net taken out</span>
+            <strong>{{ ef.netTakenOut | currency }}</strong>
+          </div>
+          @if (brokerAvailable()) {
+            @let netAll = yearPnl().net + (predictTotal()?.net ?? 0);
+            <div class="rh-ex__stat rh-ex__stat--out" title="Net taken out as a share of the net gain including Predict">
+              <span class="muted">Of net gain ({{ netAll | currency }})</span>
+              <strong>
+                @if (takenOutShareOfNet(netAll); as share) {
+                  {{ share | number: '1.0-1' }}% taken out
+                } @else {
+                  {{ netAll > 0 ? '0% taken out' : 'No net gain' }}
+                }
+              </strong>
+            </div>
+          }
+        </div>
+        @if (ef.takenOutCount) {
+          <p class="muted rh-ex__note">
+            Taken out: {{ destinationsText(ef) }}.
+            @if (ef.unrecordedDestinationCount) {
+              {{ ef.unrecordedDestinationCount }} withdrawal{{ ef.unrecordedDestinationCount === 1 ? ' has' : 's have' }} no destination
+              saved and still count as taken out.
+            }
+            Moves between your own Robinhood accounts ({{ ef.ownAccountTransfers | currency }}) are not counted. From Inputs / Outputs.
+          </p>
+        } @else {
+          <p class="muted rh-ex__note">
+            Nothing recorded as sent to banks or outside accounts for this period. Withdrawals come from Inputs / Outputs.
+          </p>
+        }
+      }
+    }
+
     @if (!dayGroups().length) {
       <p class="muted">
         {{ sideFilter === 'predict' ? 'No Predict closes match these filters.' : 'No filled buys or sells match these filters.' }}

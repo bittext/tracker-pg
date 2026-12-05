@@ -554,3 +554,13 @@
   font-weight: 600;
   color: #b45309;
 }
+
+/* Money sent out to banks and outside accounts. */
+.rh-ex__summary--out {
+  margin-top: 0.5rem;
+}
+
+.rh-ex__stat--out {
+  border-color: rgba(100, 116, 139, 0.4);
+  background: rgba(100, 116, 139, 0.07);
+}

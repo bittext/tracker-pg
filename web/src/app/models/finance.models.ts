@@ -2749,6 +2749,24 @@ export interface RobinhoodCashIoLedgerDto {
   entries: RobinhoodCashIoEntryDto[];
 }
 
+/** GET /api/finance/robinhood/cash-io/external-flow */
+export interface RobinhoodCashIoExternalFlowDto {
+  year: number;
+  month: number | null;
+  accountSuffix: string | null;
+  /** Sent to banks and outside accounts. */
+  takenOut: number;
+  /** Received from banks and outside accounts. */
+  putIn: number;
+  /** takenOut minus putIn; negative when more came in than went out. */
+  netTakenOut: number;
+  /** Moved between your own accounts; not counted in the figures above. */
+  ownAccountTransfers: number;
+  takenOutCount: number;
+  unrecordedDestinationCount: number;
+  destinations: { name: string; amount: number; count: number }[];
+}
+
 /** One ledger entry sorted for a retirement account. */
 export interface RobinhoodRothContributionEntryDto {
   id: number;
