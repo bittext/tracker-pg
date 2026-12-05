@@ -12,6 +12,8 @@ import { MatTabsModule } from '@angular/material/tabs';
 import {
   RobinhoodExecutedTradeDto,
   RobinhoodExecutedTradesDto,
+  RobinhoodIndividualMarginPeekDto,
+  RobinhoodIndividualMarginWatchDto,
 } from '../../../models/finance.models';
 import { FinanceApiService } from '../../../services/finance-api.service';
 import { TradingJournalNavService } from '../../../services/trading-journal-nav.service';
@@ -19,10 +21,23 @@ import { UiLayoutService } from '../../../services/ui-layout.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
 import { ReportsFinanceRobinhoodTaxDeskComponent } from '../reports-finance-robinhood-tax-desk/reports-finance-robinhood-tax-desk.component';
 
+/** Fills, cash in and out, and realized P&L for one kind of trade (shares or options). */
+export interface AssetSummary {
+  fills: number;
+  /** Cash spent on buys. */
+  bought: number;
+  /** Cash received from sells. */
+  sold: number;
+  gains: number;
+  losses: number;
+  net: number;
+}
+
 interface DayPnlSummary {
-  optionFills: number;
-  spent: number;
-  received: number;
+  /** Every fill, shares and options together. */
+  all: AssetSummary;
+  stocks: AssetSummary;
+  options: AssetSummary;
   gains: number;
   losses: number;
   net: number;
@@ -43,6 +58,17 @@ export interface SellOutcome {
 export interface HeldInfo {
   text: string;
   title: string;
+}
+
+/** How close the margin account is to a call, coloured from light green to red. */
+export type MarginTone = 'low' | 'elevated' | 'high' | 'near' | 'call' | 'unknown';
+
+export interface DayMargin {
+  peek: RobinhoodIndividualMarginPeekDto;
+  tone: MarginTone;
+  /** Account value that can be lost before the buffer is gone (the dollar buffer), when known. */
+  warning: string | null;
+  estimated: boolean;
 }
 
 interface TradeDayGroup {
@@ -87,6 +113,8 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   symbolFilter = '';
   loading = false;
   data: RobinhoodExecutedTradesDto | null = null;
+  /** Margin standing by day for the Individual account; empty when it could not be loaded. */
+  private marginByDay = new Map<string, RobinhoodIndividualMarginPeekDto>();
   /** Listed fills plus Robinhood closings that have no fill here (for example expired options). */
   rows: RobinhoodExecutedTradeDto[] = [];
 
@@ -140,6 +168,7 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         this.syncDayFilter();
         this.syncSymbolFilter();
         this.loading = false;
+        this.loadMargin();
       },
       error: (err) => {
         this.loading = false;
@@ -148,6 +177,74 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Margin figures are extra context; if they fail to load the trade list still works. */
+  private loadMargin(): void {
+    this.financeApi.robinhoodMarginWatch(this.reportYear).subscribe({
+      next: (watch) => (this.marginByDay = this.indexMargin(watch)),
+      error: () => (this.marginByDay = new Map()),
+    });
+  }
+
+  private indexMargin(watch: RobinhoodIndividualMarginWatchDto): Map<string, RobinhoodIndividualMarginPeekDto> {
+    const map = new Map<string, RobinhoodIndividualMarginPeekDto>();
+    for (const day of watch.days ?? []) {
+      const peeks = [day.close, ...(day.peeks ?? [])].filter((p): p is RobinhoodIndividualMarginPeekDto => !!p);
+      const newest = peeks.reduce<RobinhoodIndividualMarginPeekDto | null>(
+        (best, p) => (!best || Date.parse(p.capturedAt) > Date.parse(best.capturedAt) ? p : best),
+        null,
+      );
+      if (newest) {
+        map.set(day.date, newest);
+      }
+    }
+    return map;
+  }
+
+  /** Margin standing at the end of a day (latest reading that day). Only for the Individual account. */
+  marginFor(dayKey: string): DayMargin | null {
+    if (this.accountFilter && this.accountFilter !== '3370') {
+      return null;
+    }
+    const peek = this.marginByDay.get(dayKey);
+    if (!peek) {
+      return null;
+    }
+    const tone = this.marginTone(peek);
+    const buffer = peek.bufferAmount;
+    const warning =
+      (tone === 'near' || tone === 'call' || tone === 'high') && buffer != null
+        ? tone === 'call'
+          ? 'At or below the maintenance requirement: a margin call is likely.'
+          : `Account value only has to fall about ${this.money(buffer)} (${this.pct(peek.bufferPercent)}) before a margin call.`
+        : null;
+    return { peek, tone, warning, estimated: peek.maintenanceSource === 'ESTIMATED' };
+  }
+
+  marginTone(peek: RobinhoodIndividualMarginPeekDto): MarginTone {
+    switch (peek.riskStatus) {
+      case 'LOW':
+        return 'low';
+      case 'ELEVATED':
+        return 'elevated';
+      case 'HIGH':
+        return 'high';
+      case 'NEAR_CALL':
+        return 'near';
+      case 'CALL':
+        return 'call';
+      default:
+        return 'unknown';
+    }
+  }
+
+  private money(n: number): string {
+    return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  }
+
+  private pct(n: number | null | undefined): string {
+    return n == null ? '' : `${n.toFixed(1)}%`;
   }
 
   /** Tickers currently in the list below (other filters applied; stock filter ignored). */
@@ -495,20 +592,24 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   }
 
   pnlSummary(trades: RobinhoodExecutedTradeDto[]): DayPnlSummary {
-    let optionFills = 0;
-    let spent = 0;
-    let received = 0;
+    const blank = (): AssetSummary => ({ fills: 0, bought: 0, sold: 0, gains: 0, losses: 0, net: 0 });
+    const all = blank();
+    const stocks = blank();
+    const options = blank();
     let gains = 0;
     let losses = 0;
     let net = 0;
     let closed = 0;
     for (const trade of trades) {
-      if (this.isOption(trade) && trade.notional != null) {
-        optionFills += 1;
-        if (this.isSell(trade.side)) {
-          received += trade.notional;
-        } else {
-          spent += trade.notional;
+      const kind = this.isOption(trade) ? options : stocks;
+      if (trade.notional != null) {
+        for (const bucket of [all, kind]) {
+          bucket.fills += 1;
+          if (this.isSell(trade.side)) {
+            bucket.sold += trade.notional;
+          } else {
+            bucket.bought += trade.notional;
+          }
         }
       }
       const pnl = this.rowPnl(trade);
@@ -517,13 +618,21 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
       }
       closed += 1;
       net += pnl;
+      for (const bucket of [all, kind]) {
+        bucket.net += pnl;
+        if (pnl > 0) {
+          bucket.gains += pnl;
+        } else if (pnl < 0) {
+          bucket.losses += Math.abs(pnl);
+        }
+      }
       if (pnl > 0) {
         gains += pnl;
       } else if (pnl < 0) {
         losses += Math.abs(pnl);
       }
     }
-    return { optionFills, spent, received, gains, losses, net, closed };
+    return { all, stocks, options, gains, losses, net, closed };
   }
 
   timeLabel(iso: string | null): string {

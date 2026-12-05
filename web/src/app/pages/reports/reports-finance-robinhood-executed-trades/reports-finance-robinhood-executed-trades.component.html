@@ -139,14 +139,13 @@
         <section class="rh-ex__day" [attr.aria-label]="group.label">
           <h3 class="rh-ex__day-title">{{ group.label }}</h3>
           <div class="rh-ex__day-sum" aria-label="Day cash and realized P&amp;L">
-            @if (group.summary.optionFills) {
-              <span>{{ group.summary.optionFills }} option fill{{ group.summary.optionFills === 1 ? '' : 's' }}</span>
-              @if (group.summary.spent) {
-                <span>Spent {{ group.summary.spent | currency }}</span>
-              }
-              @if (group.summary.received) {
-                <span>Received {{ group.summary.received | currency }}</span>
-              }
+            <strong class="rh-ex__day-sum-label">All trades</strong>
+            <span>{{ group.summary.all.fills }} fill{{ group.summary.all.fills === 1 ? '' : 's' }}</span>
+            @if (group.summary.all.bought) {
+              <span>Spent {{ group.summary.all.bought | currency }}</span>
+            }
+            @if (group.summary.all.sold) {
+              <span>Received {{ group.summary.all.sold | currency }}</span>
             }
             @if (brokerAvailable()) {
               <span class="rh-ex__pnl--pos">Gains {{ group.summary.gains | currency }}</span>
@@ -159,9 +158,79 @@
               </span>
             }
           </div>
+          <div class="rh-ex__kinds">
+            @for (k of [
+              { id: 'stock', label: 'Shares', s: group.summary.stocks },
+              { id: 'option', label: 'Options', s: group.summary.options }
+            ]; track k.id) {
+              <div class="rh-ex__kind rh-ex__kind--{{ k.id }}">
+                <strong>{{ k.label }}</strong>
+                @if (k.s.fills || k.s.net || k.s.gains || k.s.losses) {
+                  <span>{{ k.s.fills }} fill{{ k.s.fills === 1 ? '' : 's' }}</span>
+                  <span>Spent {{ k.s.bought | currency }}</span>
+                  <span>Received {{ k.s.sold | currency }}</span>
+                  @if (brokerAvailable()) {
+                    <span class="rh-ex__pnl--pos">Gains {{ k.s.gains | currency }}</span>
+                    <span class="rh-ex__pnl--neg">Losses {{ k.s.losses | currency }}</span>
+                    <span [class.rh-ex__pnl--pos]="k.s.net > 0" [class.rh-ex__pnl--neg]="k.s.net < 0">
+                      Net {{ k.s.net | currency }}
+                    </span>
+                  }
+                } @else {
+                  <span class="muted">No {{ k.id === 'stock' ? 'share' : 'option' }} trades</span>
+                }
+              </div>
+            }
+          </div>
+          @if (marginFor(group.key); as m) {
+            <div class="rh-ex__margin rh-ex__margin--{{ m.tone }}" role="group" aria-label="Margin at the end of the day">
+              <div class="rh-ex__margin-head">
+                <strong>Margin, Individual (...3370)</strong>
+                <span class="rh-ex__margin-badge">{{ m.peek.riskLabel }}</span>
+              </div>
+              <div class="rh-ex__margin-grid">
+                <div>
+                  <span>Borrowed on margin</span>
+                  <strong>{{ m.peek.marginDebit | currency }}</strong>
+                  <em>{{ m.peek.borrowPercent | number: '1.1-1' }}% of stock value</em>
+                </div>
+                <div>
+                  <span>Buffer before a call</span>
+                  <strong>{{ m.peek.bufferAmount != null ? (m.peek.bufferAmount | currency) : 'n/a' }}</strong>
+                  <em>{{ m.peek.bufferPercent != null ? (m.peek.bufferPercent | number: '1.1-1') + '% of account value' : '' }}</em>
+                </div>
+                <div>
+                  <span>Account value</span>
+                  <strong>{{ m.peek.portfolioValue | currency }}</strong>
+                  <em>
+                    @if (m.peek.maintenanceRequirement != null) {
+                      Maintenance {{ m.peek.maintenanceRequirement | currency }}{{ m.estimated ? ' (est.)' : '' }}
+                    }
+                  </em>
+                </div>
+                @if (m.peek.debitDelta != null && m.peek.debitDelta !== 0) {
+                  <div>
+                    <span>Borrowing change</span>
+                    <strong>{{ m.peek.debitDelta > 0 ? '+' : '−' }}{{ (m.peek.debitDelta > 0 ? m.peek.debitDelta : -m.peek.debitDelta) | currency }}</strong>
+                    <em>since the previous reading</em>
+                  </div>
+                }
+              </div>
+              @if (m.warning) {
+                <p class="rh-ex__margin-warn">{{ m.warning }}</p>
+              }
+              <p class="muted rh-ex__margin-note">
+                As of {{ m.peek.capturedAt | date: 'MMM d, h:mm a' }}.
+                @if (m.estimated) {
+                  Robinhood does not publish its maintenance figure, so the buffer is an estimate.
+                }
+                Colour: green above 20% buffer, yellow 10 to 20%, orange 5 to 10%, red under 5%.
+              </p>
+            </div>
+          }
           <ul class="rh-ex__list">
             @for (tr of group.trades; track tr.executedAt + tr.symbol + tr.side + (tr.accountSuffix ?? '')) {
-              <li class="rh-ex__row">
+              <li class="rh-ex__row" [class.rh-ex__row--option]="isOption(tr)" [class.rh-ex__row--stock]="!isOption(tr)">
                 <div class="rh-ex__row-main">
                   <span
                     class="rh-ex__side"
@@ -172,6 +241,7 @@
                   </span>
                   <div class="rh-ex__identity">
                     <strong class="rh-ex__symbol">{{ tr.symbol || '—' }}</strong>
+                    <span class="rh-ex__kind-tag" [class.rh-ex__kind-tag--option]="isOption(tr)">{{ isOption(tr) ? 'Option' : 'Shares' }}</span>
                     <span class="muted rh-ex__meta">
                       {{ qtyLabel(tr) }}
                       @if (tr.averagePrice != null) {

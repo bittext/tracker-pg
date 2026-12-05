@@ -291,3 +291,177 @@
     align-items: flex-start;
   }
 }
+
+/* Shares and options each get a light tint so they are easy to tell apart in the list. */
+.rh-ex__day-sum-label {
+  color: var(--app-text, #0f172a);
+}
+
+.rh-ex__day-sum strong + span::before,
+.rh-ex__kind strong + span::before {
+  content: none;
+}
+
+.rh-ex__kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 0.45rem;
+  margin: 0 0 0.55rem;
+}
+
+.rh-ex__kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.55rem;
+  align-items: baseline;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text-muted, #475569);
+
+  strong {
+    color: var(--app-text, #0f172a);
+    min-width: 3.9rem;
+  }
+
+  span:not(:last-child)::after {
+    content: '·';
+    margin-left: 0.55rem;
+  }
+}
+
+.rh-ex__kind--stock {
+  background: rgba(59, 130, 246, 0.09);
+  border-color: rgba(59, 130, 246, 0.22);
+}
+
+.rh-ex__kind--option {
+  background: rgba(168, 85, 247, 0.09);
+  border-color: rgba(168, 85, 247, 0.22);
+}
+
+.rh-ex__row--stock {
+  background: rgba(59, 130, 246, 0.04);
+}
+
+.rh-ex__row--option {
+  background: rgba(168, 85, 247, 0.05);
+}
+
+.rh-ex__kind-tag {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  background: rgba(59, 130, 246, 0.16);
+  color: #1d4ed8;
+}
+
+.rh-ex__kind-tag--option {
+  background: rgba(168, 85, 247, 0.16);
+  color: #7e22ce;
+}
+
+/* Margin standing for the day; the tint climbs from green to red as the buffer shrinks. */
+.rh-ex__margin {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+  --mg-bg: rgba(148, 163, 184, 0.1);
+  --mg-edge: rgba(148, 163, 184, 0.35);
+  --mg-ink: #475569;
+  background: var(--mg-bg);
+  border-color: var(--mg-edge);
+}
+
+.rh-ex__margin--low {
+  --mg-bg: rgba(34, 197, 94, 0.1);
+  --mg-edge: rgba(34, 197, 94, 0.35);
+  --mg-ink: #15803d;
+}
+
+.rh-ex__margin--elevated {
+  --mg-bg: rgba(250, 204, 21, 0.16);
+  --mg-edge: rgba(202, 138, 4, 0.4);
+  --mg-ink: #a16207;
+}
+
+.rh-ex__margin--high {
+  --mg-bg: rgba(249, 115, 22, 0.15);
+  --mg-edge: rgba(234, 88, 12, 0.5);
+  --mg-ink: #c2410c;
+}
+
+.rh-ex__margin--near,
+.rh-ex__margin--call {
+  --mg-bg: rgba(239, 68, 68, 0.15);
+  --mg-edge: rgba(220, 38, 38, 0.6);
+  --mg-ink: #b91c1c;
+}
+
+.rh-ex__margin--call {
+  --mg-bg: rgba(239, 68, 68, 0.26);
+}
+
+.rh-ex__margin-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.85rem;
+}
+
+.rh-ex__margin-badge {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--mg-ink);
+  border: 1px solid var(--mg-edge);
+}
+
+.rh-ex__margin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.5rem 1rem;
+
+  span {
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--app-text-muted, #64748b);
+  }
+
+  strong {
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  em {
+    display: block;
+    font-style: normal;
+    font-size: 0.76rem;
+    color: var(--app-text-muted, #64748b);
+  }
+}
+
+.rh-ex__margin-grid > div:nth-child(2) strong {
+  color: var(--mg-ink);
+}
+
+.rh-ex__margin-warn {
+  margin: 0.5rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--mg-ink);
+}
+
+.rh-ex__margin-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.74rem;
+}
