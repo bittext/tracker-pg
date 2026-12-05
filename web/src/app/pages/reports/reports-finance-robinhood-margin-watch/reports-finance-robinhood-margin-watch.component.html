@@ -89,12 +89,22 @@
               <dt title="About four times the excess equity, assuming a stock that needs 25% held back. Robinhood's sidebar calls this margin available; it is not what is left of a borrowing limit.">
                 Buying power (4× excess)
               </dt>
-              <dd>{{ live.buyingPower == null ? '—' : (live.buyingPower | currency: 'USD' : 'symbol' : '1.2-2') }}</dd>
+              <dd>
+                {{
+                  live.maintenanceRequirement == null
+                    ? '—'
+                    : ((live.portfolioValue - live.maintenanceRequirement) * 4 | currency: 'USD' : 'symbol' : '1.2-2')
+                }}
+              </dd>
             </div>
             <div>
               <dt title="Options, futures and crypto buying power: the excess equity with no multiplier">Cash-only buying power</dt>
               <dd>
-                {{ live.unleveragedBuyingPower == null ? '—' : (live.unleveragedBuyingPower | currency: 'USD' : 'symbol' : '1.2-2') }}
+                {{
+                  live.maintenanceRequirement == null
+                    ? '—'
+                    : (live.portfolioValue - live.maintenanceRequirement | currency: 'USD' : 'symbol' : '1.2-2')
+                }}
               </dd>
             </div>
             <div>
@@ -106,6 +116,15 @@
               <dd>{{ live.dailyInterest | currency: 'USD' : 'symbol' : '1.2-2' }}</dd>
             </div>
           </dl>
+          <p class="muted mg-watch__dial-note">
+            @if (live.maintenanceSource === 'ROBINHOOD_SCALED') {
+              Maintenance is your latest typed-in Robinhood figure, moved with total market value.
+            } @else {
+              Maintenance is estimated from holdings. Save a reading with its total market value to match Robinhood.
+            }
+            Margin used leaves out the Predict deficit, as Robinhood does. Interest is an estimate at the 5.25% rate;
+            Robinhood bills it monthly, with the Gold fee.
+          </p>
         </article>
 
         <article class="mg-watch__rh">
@@ -329,7 +348,7 @@
         <li>{{ note }}</li>
       }
       @if (w.standing.interestMonthEstimate != null) {
-        <li>About {{ w.standing.interestMonthEstimate | currency: 'USD' : 'symbol' : '1.2-2' }} interest over 30 days at the current debit and 4.75% annual rate.</li>
+        <li>About {{ w.standing.interestMonthEstimate | currency: 'USD' : 'symbol' : '1.2-2' }} interest over 30 days at the current debit and 5.25% annual rate.</li>
       }
     </ul>
   }

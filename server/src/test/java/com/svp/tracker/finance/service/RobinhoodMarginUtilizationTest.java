@@ -28,7 +28,7 @@ class RobinhoodMarginUtilizationTest {
     private static RobinhoodMarginReadingDto reading(String at, String margin, String predictions) {
         return new RobinhoodMarginReadingDto(
                 1L, Instant.parse(at), null, null, null, null, margin == null ? null : d(margin), null,
-                predictions == null ? null : d(predictions), null, null, null, null);
+                predictions == null ? null : d(predictions), null, null, null, null, null);
     }
 
     @Test

@@ -11,7 +11,7 @@ public final class RobinhoodIndividualMarginMath {
 
     public static final String ACCOUNT_SUFFIX = "3370";
     public static final String ACCOUNT_LABEL = "Individual a/c (...3370)";
-    public static final BigDecimal ANNUAL_RATE_PERCENT = new BigDecimal("4.75");
+    public static final BigDecimal ANNUAL_RATE_PERCENT = new BigDecimal("5.25");
     public static final BigDecimal NEAR_CALL_BUFFER_PERCENT = new BigDecimal("5.00");
     public static final BigDecimal HIGH_BORROW_PERCENT = new BigDecimal("50.00");
     public static final BigDecimal SEED_MAINTENANCE = new BigDecimal("163811.45");

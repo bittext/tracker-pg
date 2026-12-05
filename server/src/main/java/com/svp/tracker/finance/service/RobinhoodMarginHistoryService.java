@@ -158,7 +158,8 @@ public class RobinhoodMarginHistoryService {
                         && body.predictionsValue() == null
                         && body.buyingPower() == null
                         && body.cashBuyingPower() == null
-                        && body.cashBalance() == null)) {
+                        && body.cashBalance() == null
+                        && body.totalMarketValue() == null)) {
             throw new IllegalArgumentException("Enter at least one figure from Robinhood's margin page.");
         }
         Instant at = body.readAt() == null ? Instant.now() : body.readAt();
@@ -179,6 +180,7 @@ public class RobinhoodMarginHistoryService {
         row.setBuyingPower(money(body.buyingPower()));
         row.setCashBuyingPower(money(body.cashBuyingPower()));
         row.setCashBalance(money(body.cashBalance()));
+        row.setTotalMarketValue(money(body.totalMarketValue()));
         row.setNote(blankToNull(body.note()));
         row.setCreatedAt(Instant.now());
         return toDto(readingRepository.save(row));
@@ -234,7 +236,7 @@ public class RobinhoodMarginHistoryService {
         }
     }
 
-    private static RobinhoodMarginReadingDto toDto(RhMarginReading r) {
+    static RobinhoodMarginReadingDto toDto(RhMarginReading r) {
         return new RobinhoodMarginReadingDto(
                 r.getId(),
                 r.getReadAt(),
@@ -248,6 +250,7 @@ public class RobinhoodMarginHistoryService {
                 r.getBuyingPower(),
                 r.getCashBuyingPower(),
                 r.getCashBalance(),
+                r.getTotalMarketValue(),
                 r.getNote());
     }
 

@@ -67,6 +67,10 @@ public class RhMarginReading {
     @Column(name = "cash_balance", precision = 19, scale = 2)
     private BigDecimal cashBalance;
 
+    /** Robinhood's "Total margin" / total market value at the reading: equity plus margin used. */
+    @Column(name = "total_market_value", precision = 19, scale = 2)
+    private BigDecimal totalMarketValue;
+
     @Column(name = "note", columnDefinition = "TEXT")
     private String note;
 

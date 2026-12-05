@@ -42,6 +42,7 @@ function history(withReading: boolean): RobinhoodMarginHistoryDto {
             buyingPower: 34177.31,
             cashBuyingPower: 8544.33,
             cashBalance: -40215.82,
+            totalMarketValue: null,
             note: null,
           },
         ]

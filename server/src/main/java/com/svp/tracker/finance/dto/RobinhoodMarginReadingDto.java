@@ -16,4 +16,5 @@ public record RobinhoodMarginReadingDto(
         BigDecimal buyingPower,
         BigDecimal cashBuyingPower,
         BigDecimal cashBalance,
+        BigDecimal totalMarketValue,
         String note) {}

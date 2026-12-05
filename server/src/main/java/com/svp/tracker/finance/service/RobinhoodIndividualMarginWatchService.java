@@ -20,6 +20,9 @@ import com.svp.tracker.finance.dto.RobinhoodRhMarginDetailsDto;
 import com.svp.tracker.finance.repository.RhIndividualMarginAlertEventRepository;
 import com.svp.tracker.finance.repository.RhIndividualMarginPeekRepository;
 import com.svp.tracker.finance.repository.RhMarginMaintRatioRepository;
+import com.svp.tracker.finance.repository.RhMarginReadingRepository;
+import com.svp.tracker.finance.repository.RhPredictCloseRepository;
+import com.svp.tracker.finance.dto.RobinhoodMarginReadingDto;
 import com.svp.tracker.finance.repository.RobinhoodRhDailySnapshotRepository;
 import com.svp.tracker.mail.OutboundEmailSender;
 import com.svp.tracker.member.repository.MemberProfileRepository;
@@ -60,6 +63,8 @@ public class RobinhoodIndividualMarginWatchService {
     private final RhIndividualMarginPeekRepository peekRepository;
     private final RhIndividualMarginAlertEventRepository alertRepository;
     private final RhMarginMaintRatioRepository ratioRepository;
+    private final RhMarginReadingRepository readingRepository;
+    private final RhPredictCloseRepository predictCloseRepository;
     private final FinanceNotificationSettingsService notificationSettingsService;
     private final FinanceAlertProperties alertProps;
     private final WebProperties webProperties;
@@ -146,6 +151,8 @@ public class RobinhoodIndividualMarginWatchService {
                     null,
                     null,
                     null,
+                    null,
+                    null,
                     false);
         }
     }
@@ -158,6 +165,25 @@ public class RobinhoodIndividualMarginWatchService {
             boolean evaluateAlerts) {
         RobinhoodRhMarginDetailsDto margin = acct.margin();
         BigDecimal positionMaintenance = maintenanceFromHoldings(ownerUserId, acct);
+        List<RobinhoodMarginReadingDto> readings = readingRepository
+                .findByOwnerUserIdAndAccountSuffixOrderByReadAtDesc(ownerUserId, ACCOUNT_SUFFIX)
+                .stream()
+                .map(RobinhoodMarginHistoryService::toDto)
+                .toList();
+        BigDecimal predictions = RobinhoodMarginUtilization.predictionsAt(
+                readings,
+                predictCloseRepository.findByOwnerUserIdOrderByClosedAtDescIdDesc(ownerUserId).stream()
+                        .map(c -> new RobinhoodMarginUtilization.PredictClose(c.getClosedAt(), c.getRealized()))
+                        .toList(),
+                capturedAt);
+        BigDecimal scaledMaintenance = readings.stream()
+                .filter(r -> r.maintenanceRequirement() != null && r.totalMarketValue() != null)
+                .findFirst()
+                .map(r -> RobinhoodMarginCalibration.scaledMaintenance(
+                        r.maintenanceRequirement(), r.totalMarketValue(), acct.equityMarketValue()))
+                .orElse(null);
+        BigDecimal portfolio = RobinhoodMarginCalibration.consistentPortfolio(
+                acct.totalAccountValue(), acct.equityMarketValue(), acct.cashBalance());
         return persistComputed(
                 ownerUserId,
                 capturedAt,
@@ -165,11 +191,13 @@ public class RobinhoodIndividualMarginWatchService {
                 captureKind,
                 acct.cashBalance(),
                 acct.equityMarketValue(),
-                acct.totalAccountValue(),
+                portfolio,
                 margin == null ? null : margin.optionsValue(),
                 margin == null ? null : margin.buyingPower(),
                 margin == null ? null : margin.unleveragedBuyingPower(),
-                positionMaintenance,
+                scaledMaintenance != null ? scaledMaintenance : positionMaintenance,
+                scaledMaintenance != null ? RobinhoodMarginCalibration.MAINTENANCE_SOURCE_READING : null,
+                predictions,
                 evaluateAlerts);
     }
 
@@ -198,6 +226,8 @@ public class RobinhoodIndividualMarginWatchService {
             BigDecimal buyingPower,
             BigDecimal unleveragedBuyingPower,
             BigDecimal positionMaintenance,
+            String maintenanceSource,
+            BigDecimal predictionsDeficit,
             boolean evaluateAlerts) {
         Optional<RhIndividualMarginPeek> priorOpt =
                 peekRepository.findTopByOwnerUserIdAndAccountSuffixOrderByCapturedAtDesc(ownerUserId, ACCOUNT_SUFFIX);
@@ -218,7 +248,9 @@ public class RobinhoodIndividualMarginWatchService {
                 optionsValue,
                 buyingPower,
                 unleveragedBuyingPower,
-                positionMaintenance);
+                positionMaintenance,
+                maintenanceSource,
+                predictionsDeficit);
         if (peek.getCreatedAt() == null) {
             peek.setCreatedAt(Instant.now());
         }
@@ -257,6 +289,8 @@ public class RobinhoodIndividualMarginWatchService {
                 optionsValue,
                 buyingPower,
                 unleveragedBuyingPower,
+                null,
+                null,
                 null);
     }
 
@@ -274,7 +308,44 @@ public class RobinhoodIndividualMarginWatchService {
             BigDecimal buyingPower,
             BigDecimal unleveragedBuyingPower,
             BigDecimal positionMaintenance) {
-        BigDecimal debit = RobinhoodIndividualMarginMath.marginDebit(cash);
+        applyComputed(
+                peek,
+                ownerUserId,
+                capturedAt,
+                snapshotDate,
+                captureKind,
+                cash,
+                equity,
+                portfolio,
+                optionsValue,
+                buyingPower,
+                unleveragedBuyingPower,
+                positionMaintenance,
+                null,
+                null);
+    }
+
+    /**
+     * {@code maintenanceSource} overrides the label when the requirement came from a Robinhood reading;
+     * {@code predictionsDeficit} (zero or negative) is taken out of the cash debt to give Robinhood's margin used.
+     */
+    static void applyComputed(
+            RhIndividualMarginPeek peek,
+            long ownerUserId,
+            Instant capturedAt,
+            LocalDate snapshotDate,
+            String captureKind,
+            BigDecimal cash,
+            BigDecimal equity,
+            BigDecimal portfolio,
+            BigDecimal optionsValue,
+            BigDecimal buyingPower,
+            BigDecimal unleveragedBuyingPower,
+            BigDecimal positionMaintenance,
+            String maintenanceSource,
+            BigDecimal predictionsDeficit) {
+        BigDecimal debit = RobinhoodMarginCalibration.marginUsed(
+                RobinhoodIndividualMarginMath.marginDebit(cash), predictionsDeficit);
         BigDecimal equityMv = RobinhoodIndividualMarginMath.scaleMoney(equity);
         BigDecimal book = RobinhoodIndividualMarginMath.scaleMoney(portfolio);
         BigDecimal borrow = RobinhoodIndividualMarginMath.borrowPercent(debit, equityMv);
@@ -305,9 +376,11 @@ public class RobinhoodIndividualMarginWatchService {
         peek.setDailyInterest(RobinhoodIndividualMarginMath.dailyInterest(debit));
         peek.setMaintenanceRequirement(maint);
         peek.setMaintenanceSource(
-                positionMaintenance != null
-                        ? RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_POSITIONS
-                        : RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_ESTIMATED);
+                maintenanceSource != null
+                        ? maintenanceSource
+                        : positionMaintenance != null
+                                ? RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_POSITIONS
+                                : RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_ESTIMATED);
         peek.setBufferAmount(buffer);
         peek.setBufferPercent(bufferPct);
         peek.setNearCall(RobinhoodIndividualMarginMath.nearCall(bufferPct));
@@ -406,7 +479,7 @@ public class RobinhoodIndividualMarginWatchService {
                 .append(" (")
                 .append(formatPct(current.getBufferPercent()))
                 .append(")\n");
-        sb.append("Daily interest (4.75% / 365): ").append(formatMoney(current.getDailyInterest())).append('\n');
+        sb.append("Daily interest (5.25% / 365): ").append(formatMoney(current.getDailyInterest())).append('\n');
         sb.append('\n');
         sb.append("Maintenance is estimated from Robinhood’s house print scaled to the current equity book. ");
         sb.append("A call is treated as buffer ÷ portfolio ≤ 5%.\n\n");

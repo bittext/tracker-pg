@@ -104,6 +104,31 @@ final class RobinhoodMarginUtilization {
                 source);
     }
 
+    /**
+     * The Predict deficit at a moment: the nearest typed-in reading, moved by the Predict closes between it and
+     * then. Null when no reading carries the figure.
+     */
+    static BigDecimal predictionsAt(
+            List<RobinhoodMarginReadingDto> readings, List<PredictClose> closes, Instant at) {
+        RobinhoodMarginReadingDto nearest = null;
+        long bestGap = Long.MAX_VALUE;
+        for (RobinhoodMarginReadingDto r : readings) {
+            if (r.readAt() == null || r.predictionsValue() == null) {
+                continue;
+            }
+            long gap = Math.abs(Duration.between(r.readAt(), at).toMillis());
+            if (gap < bestGap) {
+                bestGap = gap;
+                nearest = r;
+            }
+        }
+        if (nearest == null) {
+            return null;
+        }
+        BigDecimal value = nearest.predictionsValue().add(realizedBetween(closes, nearest.readAt(), at));
+        return value.signum() > 0 ? BigDecimal.ZERO : value;
+    }
+
     /** Predict gains and losses after {@code from} up to {@code to}; negative when {@code to} is earlier. */
     static BigDecimal realizedBetween(List<PredictClose> closes, Instant from, Instant to) {
         boolean forward = !to.isBefore(from);

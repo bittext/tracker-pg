@@ -224,6 +224,7 @@ export class MarginHistoryComponent implements OnChanges {
       buyingPower: num(this.form.buyingPower),
       cashBuyingPower: num(this.form.cashBuyingPower),
       cashBalance: num(this.form.cashBalance),
+      totalMarketValue: num(this.form.totalMarketValue),
       note: this.form.note.trim() || null,
     };
     this.saving = true;
@@ -265,6 +266,7 @@ export class MarginHistoryComponent implements OnChanges {
       buyingPower: '',
       cashBuyingPower: '',
       cashBalance: '',
+      totalMarketValue: '',
       note: '',
     };
   }

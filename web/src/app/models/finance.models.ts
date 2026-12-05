@@ -3060,6 +3060,8 @@ export interface RobinhoodMarginReadingDto {
   cashBuyingPower: number | null;
   /** Cash balance; negative when money is borrowed. */
   cashBalance: number | null;
+  /** Total margin / total market value: equity plus margin used. */
+  totalMarketValue: number | null;
   note: string | null;
 }
 
@@ -3075,6 +3077,7 @@ export interface RobinhoodMarginReadingSaveRequestDto {
   buyingPower?: number | null;
   cashBuyingPower?: number | null;
   cashBalance?: number | null;
+  totalMarketValue?: number | null;
   note?: string | null;
 }
 
