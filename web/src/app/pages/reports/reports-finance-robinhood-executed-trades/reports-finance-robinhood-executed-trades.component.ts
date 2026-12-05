@@ -236,6 +236,18 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
     return closes.length ? summarizePredictCloses(closes) : null;
   }
 
+  /** Share and option gains, losses and net with the Predict closes added in. */
+  withPredict(
+    base: { gains: number; losses: number; net: number },
+    predict: PredictDaySummary,
+  ): { gains: number; losses: number; net: number } {
+    return {
+      gains: base.gains + predict.gains,
+      losses: base.losses + predict.lossAmount,
+      net: base.net + predict.net,
+    };
+  }
+
   openPredict(group: TradeDayGroup): void {
     if (!group.predict) {
       return;

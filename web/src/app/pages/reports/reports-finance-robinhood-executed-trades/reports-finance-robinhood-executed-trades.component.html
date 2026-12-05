@@ -131,6 +131,21 @@
           <strong [class.rh-ex__pnl--pos]="yp.net > 0" [class.rh-ex__pnl--neg]="yp.net < 0">{{ yp.net | currency }}</strong>
         </div>
       }
+      @if (brokerAvailable() && predictTotal(); as pt) {
+        @let all = withPredict(yearPnl(), pt);
+        <div class="rh-ex__stat rh-ex__stat--predict" title="Share and option results plus Predict closes">
+          <span class="muted">Gains incl. Predict</span>
+          <strong class="rh-ex__pnl--pos">{{ all.gains | currency }}</strong>
+        </div>
+        <div class="rh-ex__stat rh-ex__stat--predict" title="Share and option results plus Predict closes">
+          <span class="muted">Losses incl. Predict</span>
+          <strong class="rh-ex__pnl--neg">{{ all.losses | currency }}</strong>
+        </div>
+        <div class="rh-ex__stat rh-ex__stat--predict" title="Share and option results plus Predict closes">
+          <span class="muted">Net incl. Predict</span>
+          <strong [class.rh-ex__pnl--pos]="all.net > 0" [class.rh-ex__pnl--neg]="all.net < 0">{{ all.net | currency }}</strong>
+        </div>
+      }
       @if (predictTotal(); as pt) {
         <div class="rh-ex__stat rh-ex__stat--predict" title="Predict closes, kept apart from share and option totals">
           <span class="muted">Predict net · {{ pt.count }} close{{ pt.count === 1 ? '' : 's' }}</span>
@@ -165,6 +180,17 @@
               >
                 Net {{ group.summary.net | currency }}
               </span>
+              @if (group.predict; as p) {
+                @let all = withPredict(group.summary, p);
+                <span class="rh-ex__day-predict" title="Share and option results plus the day's Predict closes">
+                  Incl. Predict:
+                  <span class="rh-ex__pnl--pos">Gains {{ all.gains | currency }}</span>
+                  <span class="rh-ex__pnl--neg">Losses {{ all.losses | currency }}</span>
+                  <span [class.rh-ex__pnl--pos]="all.net > 0" [class.rh-ex__pnl--neg]="all.net < 0">
+                    Net {{ all.net | currency }}
+                  </span>
+                </span>
+              }
             }
           </div>
           <div class="rh-ex__kinds">

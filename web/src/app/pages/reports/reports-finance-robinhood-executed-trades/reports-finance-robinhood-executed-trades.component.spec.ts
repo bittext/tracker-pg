@@ -176,4 +176,11 @@ describe('ReportsFinanceRobinhoodExecutedTradesComponent day summary', () => {
     expect(c.dayGroups().every((g) => g.predict != null || g.trades.length >= 0)).toBeTrue();
     expect(c.dayGroups().some((g) => g.predict)).toBeTrue();
   });
+
+  it('adds Predict gains, losses and net to the share and option figures', () => {
+    const c = make();
+    const predict = summarizePredictCloses([predictClose({ realized: 20 }), predictClose({ id: 2, realized: -35 })]);
+    const all = c.withPredict({ gains: 100, losses: 40, net: 60 }, predict);
+    expect(all).toEqual({ gains: 120, losses: 75, net: 45 });
+  });
 });
