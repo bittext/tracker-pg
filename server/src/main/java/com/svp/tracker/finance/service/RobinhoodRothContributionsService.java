@@ -4,9 +4,12 @@ import com.svp.tracker.auth.security.CurrentUserService;
 import com.svp.tracker.finance.domain.RobinhoodAccountCashIo;
 import com.svp.tracker.finance.dto.RobinhoodRothContributionsDto;
 import com.svp.tracker.finance.repository.RobinhoodAccountCashIoRepository;
+import com.svp.tracker.member.domain.MemberProfile;
+import com.svp.tracker.member.repository.MemberProfileRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -44,7 +47,7 @@ public class RobinhoodRothContributionsService {
     static final String TRANSFER_OUT = "TRANSFER_OUT";
     static final String WITHDRAWAL = "WITHDRAWAL";
 
-    /** Standard IRA contribution limits by tax year (under age 50). Later years use the latest known value. */
+    /** Standard IRA contribution limits by tax year (before any catch-up). Later years use the latest known value. */
     private static final TreeMap<Integer, BigDecimal> ANNUAL_LIMITS = new TreeMap<>(Map.of(
             2022, new BigDecimal("6000"),
             2023, new BigDecimal("6500"),
@@ -52,11 +55,22 @@ public class RobinhoodRothContributionsService {
             2025, new BigDecimal("7000"),
             2026, new BigDecimal("7500")));
 
+    /** Extra IRA amount allowed once you are 50 or older by the end of the tax year. */
+    private static final TreeMap<Integer, BigDecimal> CATCH_UP_LIMITS = new TreeMap<>(Map.of(
+            2022, new BigDecimal("1000"),
+            2023, new BigDecimal("1000"),
+            2024, new BigDecimal("1000"),
+            2025, new BigDecimal("1000"),
+            2026, new BigDecimal("1100")));
+
+    static final int CATCH_UP_AGE = 50;
+
     private static final Pattern MASKED_SUFFIX = Pattern.compile("••••\\s*(\\d{3,8})");
 
     private final CurrentUserService currentUser;
     private final RobinhoodAccountCashIoRepository repository;
     private final RobinhoodCashIoService cashIoService;
+    private final MemberProfileRepository memberProfiles;
 
     @Transactional(readOnly = true)
     public RobinhoodRothContributionsDto summary(int year, String accountSuffix) {
@@ -70,7 +84,25 @@ public class RobinhoodRothContributionsService {
                 repository.findByOwnerUserIdAndAccountSuffixAndActivityDateBetweenOrderByActivityDateDescIdDesc(
                         uid, suffix, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
         String label = labels.getOrDefault(suffix, RobinhoodRhDailyTrackerAccountPolicy.named(suffix, "Account"));
-        return build(year, suffix, label, rows, labels);
+        LocalDate dateOfBirth = memberProfiles.findByUserId(uid).map(MemberProfile::getDateOfBirth).orElse(null);
+        return build(year, suffix, label, rows, labels, dateOfBirth);
+    }
+
+    /** Age reached by December 31 of the tax year, or null when no birth date is on file. */
+    static Integer ageAtYearEnd(LocalDate dateOfBirth, int year) {
+        if (dateOfBirth == null) {
+            return null;
+        }
+        return Math.max(0, Period.between(dateOfBirth, LocalDate.of(year, 12, 31)).getYears());
+    }
+
+    /** The catch-up amount allowed for the year: nothing under 50, or with no birth date on file. */
+    static BigDecimal catchUpLimit(int year, Integer ageAtYearEnd) {
+        if (ageAtYearEnd == null || ageAtYearEnd < CATCH_UP_AGE) {
+            return BigDecimal.ZERO;
+        }
+        Entry<Integer, BigDecimal> floor = CATCH_UP_LIMITS.floorEntry(year);
+        return floor != null ? floor.getValue() : CATCH_UP_LIMITS.firstEntry().getValue();
     }
 
     static RobinhoodRothContributionsDto build(
@@ -78,7 +110,8 @@ public class RobinhoodRothContributionsService {
             String suffix,
             String label,
             List<RobinhoodAccountCashIo> rows,
-            Map<String, String> ownAccountLabels) {
+            Map<String, String> ownAccountLabels,
+            LocalDate dateOfBirth) {
         BigDecimal fromOwn = BigDecimal.ZERO;
         BigDecimal fromOutside = BigDecimal.ZERO;
         BigDecimal match = BigDecimal.ZERO;
@@ -112,7 +145,10 @@ public class RobinhoodRothContributionsService {
                     fromOwnAccount));
         }
         BigDecimal contributions = fromOwn.add(fromOutside);
-        BigDecimal limit = annualLimit(year);
+        Integer age = ageAtYearEnd(dateOfBirth, year);
+        BigDecimal standard = annualLimit(year);
+        BigDecimal catchUp = catchUpLimit(year, age);
+        BigDecimal limit = standard.add(catchUp);
         BigDecimal room = limit.subtract(contributions).max(BigDecimal.ZERO);
         BigDecimal over = contributions.subtract(limit).max(BigDecimal.ZERO);
         BigDecimal in = contributions.add(match);
@@ -122,6 +158,9 @@ public class RobinhoodRothContributionsService {
                 suffix,
                 label,
                 scale(limit),
+                scale(standard),
+                scale(catchUp),
+                age,
                 scale(contributions),
                 scale(fromOwn),
                 scale(fromOutside),

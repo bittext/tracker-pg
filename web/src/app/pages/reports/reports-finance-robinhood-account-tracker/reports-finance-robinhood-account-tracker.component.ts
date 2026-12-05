@@ -233,6 +233,21 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   }
 
   /** Share of the annual limit already contributed, for the label. */
+  /** One line saying how the limit was reached, including the age-based catch-up. */
+  limitNote(c: RobinhoodRothContributionsDto): string {
+    if (c.ageAtYearEnd == null) {
+      return 'Standard limit. Add your birth date to your profile to include the age 50+ catch-up.';
+    }
+    if (c.catchUpLimit > 0) {
+      return `Age ${c.ageAtYearEnd} by year end: ${this.usd(c.standardLimit)} standard + ${this.usd(c.catchUpLimit)} catch-up. No income phase-out.`;
+    }
+    return `Age ${c.ageAtYearEnd} by year end: standard limit, catch-up starts at 50. No income phase-out.`;
+  }
+
+  private usd(n: number): string {
+    return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  }
+
   limitUsedPct(): number {
     const c = this.contributions;
     return c && c.annualLimit ? (c.contributions / c.annualLimit) * 100 : 0;

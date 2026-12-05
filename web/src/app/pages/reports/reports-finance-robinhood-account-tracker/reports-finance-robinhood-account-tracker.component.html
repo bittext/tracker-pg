@@ -78,7 +78,7 @@
             <strong class="rc__big" [class.roth__neg]="c.overLimit > 0">
               {{ (c.overLimit > 0 ? c.overLimit : c.remainingRoom) | currency }}
             </strong>
-            <span class="rc__of">Standard limit, no catch-up or income phase-out</span>
+            <span class="rc__of">{{ limitNote(c) }}</span>
           </article>
 
           <article class="rc__card">

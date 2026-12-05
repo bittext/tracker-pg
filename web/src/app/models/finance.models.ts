@@ -2786,8 +2786,13 @@ export interface RobinhoodRothContributionsDto {
   year: number;
   accountSuffix: string;
   accountLabel: string;
-  /** Standard IRS limit for the year (no catch-up, no income phase-out). */
+  /** What you may contribute for the year: standard limit plus catch-up (no income phase-out). */
   annualLimit: number;
+  standardLimit: number;
+  /** Extra allowed at age 50+ by the end of the year; 0 when younger or no birth date is on file. */
+  catchUpLimit: number;
+  /** Age on December 31 of the year, or null when no birth date is on file. */
+  ageAtYearEnd: number | null;
   /** Everything you put in, from banks or from your other Robinhood accounts. Counts toward the limit. */
   contributions: number;
   contributionsFromOwnAccounts: number;

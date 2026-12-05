@@ -10,7 +10,10 @@ import java.util.List;
  * <p>Everything you put in counts as a contribution, whether it came from an outside bank or from another of your
  * Robinhood accounts. What Robinhood adds on top (its IRA match) is kept apart and does not count toward the limit.
  *
- * @param annualLimit standard IRS limit for the year (no catch-up amount, no income phase-out)
+ * @param annualLimit what you may contribute for the year: {@code standardLimit + catchUpLimit} (no income phase-out)
+ * @param standardLimit the IRS limit for everyone
+ * @param catchUpLimit the extra amount allowed at age 50 or older by the end of the year, zero otherwise
+ * @param ageAtYearEnd your age on December 31 of the year, or null when no birth date is on file
  * @param contributions everything you put in: {@code contributionsFromOwnAccounts + contributionsFromOutside}
  * @param contributionsFromOwnAccounts the part that came from your other Robinhood accounts
  * @param contributionsFromOutside the part that came from banks and other outside accounts (or no source recorded)
@@ -26,6 +29,9 @@ public record RobinhoodRothContributionsDto(
         String accountSuffix,
         String accountLabel,
         BigDecimal annualLimit,
+        BigDecimal standardLimit,
+        BigDecimal catchUpLimit,
+        Integer ageAtYearEnd,
         BigDecimal contributions,
         BigDecimal contributionsFromOwnAccounts,
         BigDecimal contributionsFromOutside,

@@ -69,7 +69,7 @@ class RobinhoodRothContributionsTest {
                 row("OUT", "400", "Individual ••••3370"),
                 row("OUT", "100", BANK));
         RobinhoodRothContributionsDto dto =
-                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS);
+                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS, null);
         assertEquals(new BigDecimal("7500.00"), dto.annualLimit());
         assertEquals(new BigDecimal("5585.77"), dto.contributions());
         assertEquals(new BigDecimal("5000.00"), dto.contributionsFromOwnAccounts());
@@ -89,7 +89,7 @@ class RobinhoodRothContributionsTest {
     void theMatchDoesNotUseUpContributionRoom() {
         var rows = List.of(row("IN", "7000", BANK), row("IN", "500", "Robinhood IRA match"));
         RobinhoodRothContributionsDto dto =
-                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS);
+                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS, null);
         assertEquals(new BigDecimal("500.00"), dto.remainingRoom());
         assertEquals(new BigDecimal("0.00"), dto.overLimit());
     }
@@ -98,7 +98,7 @@ class RobinhoodRothContributionsTest {
     void contributionsAboveTheLimitAreFlagged() {
         var rows = List.of(row("IN", "8000", BANK));
         RobinhoodRothContributionsDto dto =
-                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS);
+                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS, null);
         assertEquals(new BigDecimal("0.00"), dto.remainingRoom());
         assertEquals(new BigDecimal("500.00"), dto.overLimit());
     }
@@ -109,6 +109,35 @@ class RobinhoodRothContributionsTest {
         assertEquals(new BigDecimal("7500"), RobinhoodRothContributionsService.annualLimit(2026));
         assertEquals(new BigDecimal("7500"), RobinhoodRothContributionsService.annualLimit(2030));
         assertEquals(new BigDecimal("6000"), RobinhoodRothContributionsService.annualLimit(2019));
+    }
+
+    @Test
+    void catchUpAppliesOnceYouTurnFiftyByTheEndOfTheYear() {
+        var rows = List.of(row("IN", "7600", null));
+        // Turns 50 on Dec 31, 2026: still counts for 2026.
+        RobinhoodRothContributionsDto at50 = RobinhoodRothContributionsService.build(
+                2026, "2835", "Roth IRA ••••2835", rows, LABELS, LocalDate.of(1976, 12, 31));
+        assertEquals(50, at50.ageAtYearEnd());
+        assertEquals(new BigDecimal("7500.00"), at50.standardLimit());
+        assertEquals(new BigDecimal("1100.00"), at50.catchUpLimit());
+        assertEquals(new BigDecimal("8600.00"), at50.annualLimit());
+        assertEquals(new BigDecimal("1000.00"), at50.remainingRoom());
+        assertEquals(new BigDecimal("0.00"), at50.overLimit());
+        // Turns 50 on Jan 1, 2027: still 49 at the end of 2026.
+        RobinhoodRothContributionsDto at49 = RobinhoodRothContributionsService.build(
+                2026, "2835", "Roth IRA ••••2835", rows, LABELS, LocalDate.of(1977, 1, 1));
+        assertEquals(49, at49.ageAtYearEnd());
+        assertEquals(new BigDecimal("0.00"), at49.catchUpLimit());
+        assertEquals(new BigDecimal("7500.00"), at49.annualLimit());
+        assertEquals(new BigDecimal("100.00"), at49.overLimit());
+    }
+
+    @Test
+    void noBirthDateMeansNoCatchUp() {
+        assertEquals(null, RobinhoodRothContributionsService.ageAtYearEnd(null, 2026));
+        assertEquals(BigDecimal.ZERO, RobinhoodRothContributionsService.catchUpLimit(2026, null));
+        assertEquals(new BigDecimal("1000"), RobinhoodRothContributionsService.catchUpLimit(2025, 60));
+        assertEquals(new BigDecimal("1100"), RobinhoodRothContributionsService.catchUpLimit(2027, 60));
     }
 
     private static RobinhoodAccountCashIo row(String direction, String amount, String counterparty) {
