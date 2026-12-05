@@ -2749,6 +2749,35 @@ export interface RobinhoodCashIoLedgerDto {
   entries: RobinhoodCashIoEntryDto[];
 }
 
+/** One ledger entry sorted for a retirement account. */
+export interface RobinhoodRothContributionEntryDto {
+  id: number;
+  activityDate: string;
+  kind: 'CONTRIBUTION' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'WITHDRAWAL' | string;
+  direction: 'IN' | 'OUT' | string;
+  amount: number;
+  counterparty: string | null;
+  note: string | null;
+}
+
+/** GET /api/finance/robinhood/cash-io/contributions */
+export interface RobinhoodRothContributionsDto {
+  year: number;
+  accountSuffix: string;
+  accountLabel: string;
+  /** Standard IRS limit for the year (no catch-up, no income phase-out). */
+  annualLimit: number;
+  /** Deposits from outside accounts; these count toward the limit. */
+  contributions: number;
+  remainingRoom: number;
+  overLimit: number;
+  transfersIn: number;
+  transfersOut: number;
+  withdrawals: number;
+  netAdded: number;
+  entries: RobinhoodRothContributionEntryDto[];
+}
+
 export interface RobinhoodCashIoCalendarDayDto {
   date: string;
   totalIn: number;

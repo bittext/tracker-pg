@@ -250,3 +250,45 @@
     background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 6%, transparent);
   }
 }
+
+.roth__contrib {
+  margin: 1rem 0 1.2rem;
+}
+
+.roth__contrib-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0.5rem 0 0.7rem;
+}
+
+.roth__bar {
+  height: 6px;
+  margin-top: 0.5rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 14%, transparent);
+}
+
+.roth__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--mat-sys-primary, #1a5f4a);
+}
+
+.roth__bar-fill--over {
+  background: #b91c1c;
+}
+
+@media (max-width: 1100px) {
+  .roth__contrib-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .roth__contrib-kpis {
+    grid-template-columns: 1fr;
+  }
+}

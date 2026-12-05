@@ -27,6 +27,86 @@
     </div>
   </header>
 
+  @if (showContributions) {
+    <section class="roth__contrib" aria-label="Contributions and transfers">
+      <h3 class="roth__section-title">Contributions &amp; transfers {{ reportYear }}</h3>
+      @if (contributions; as c) {
+        <div class="roth__contrib-kpis">
+          <article class="roth__kpi">
+            <span class="roth__kpi-label">Contributed</span>
+            <strong class="roth__kpi-value">{{ c.contributions | currency }}</strong>
+            <small class="muted">of {{ c.annualLimit | currency }} limit</small>
+            <div class="roth__bar" role="progressbar" [attr.aria-valuenow]="limitUsedPct()" aria-valuemin="0" aria-valuemax="100">
+              <span class="roth__bar-fill" [class.roth__bar-fill--over]="c.overLimit > 0" [style.width.%]="limitUsedPct()"></span>
+            </div>
+          </article>
+          <article class="roth__kpi">
+            <span class="roth__kpi-label">{{ c.overLimit > 0 ? 'Over the limit' : 'Room left' }}</span>
+            <strong class="roth__kpi-value" [class.roth__neg]="c.overLimit > 0">
+              {{ (c.overLimit > 0 ? c.overLimit : c.remainingRoom) | currency }}
+            </strong>
+            <small class="muted">Standard limit, no catch-up or income phase-out</small>
+          </article>
+          <article class="roth__kpi">
+            <span class="roth__kpi-label">Transfers</span>
+            <strong class="roth__kpi-value">{{ c.transfersIn | currency }} in</strong>
+            <small class="muted">{{ c.transfersOut | currency }} out · between your own accounts</small>
+          </article>
+          <article class="roth__kpi">
+            <span class="roth__kpi-label">Net added</span>
+            <strong class="roth__kpi-value" [class.roth__pos]="isGain(c.netAdded)" [class.roth__neg]="isLoss(c.netAdded)">
+              {{ c.netAdded | currency }}
+            </strong>
+            <small class="muted">Withdrawals {{ c.withdrawals | currency }}</small>
+          </article>
+        </div>
+        @if (!c.entries.length) {
+          <p class="muted roth__hint">
+            No deposits or transfers recorded for {{ reportYear }}. Add them under Finance → Inputs / Outputs for ••••{{ c.accountSuffix }}.
+          </p>
+        } @else {
+          <p class="muted roth__hint">
+            A deposit from an outside account counts as a contribution; a move to or from one of your own Robinhood accounts is a
+            transfer. Set the other account on the Inputs / Outputs entry to change which. Deposits are counted in the year they were
+            made, not the tax year they are designated for.
+          </p>
+          <div class="roth__scroll">
+            <table class="roth__table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Other account</th>
+                  <th class="roth__num">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of c.entries; track e.id) {
+                  <tr>
+                    <th scope="row">{{ e.activityDate }}</th>
+                    <td>
+                      <span class="roth__tag" [class.roth__tag--moves]="e.kind === 'WITHDRAWAL' || e.kind === 'TRANSFER_OUT'">
+                        {{ kindLabel(e.kind) }}
+                      </span>
+                    </td>
+                    <td>{{ e.counterparty ?? '—' }}</td>
+                    <td class="roth__num" [class.roth__pos]="e.direction === 'IN'" [class.roth__neg]="e.direction === 'OUT'">
+                      {{ e.direction === 'OUT' ? '−' : '+' }}{{ e.amount | currency }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else if (contributionsError) {
+        <p class="load-error" role="alert">{{ contributionsError }}</p>
+      } @else {
+        <div class="roth__loading"><mat-spinner diameter="22" /></div>
+      }
+    </section>
+  }
+
   @if (loading && !daily) {
     <div class="roth__loading"><mat-spinner diameter="32" /></div>
   } @else if (error && !daily) {

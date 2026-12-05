@@ -18,7 +18,9 @@ import {
   RobinhoodRhPeriodAccountFigureDto,
   RobinhoodRhPeriodBalanceRowDto,
   RobinhoodRhPeriodBalancesDto,
+  RobinhoodRothContributionsDto,
 } from '../../../models/finance.models';
+import { RobinhoodCashIoApiService } from '../../../services/robinhood-cash-io-api.service';
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
 import {
@@ -70,6 +72,7 @@ interface AccountLatest {
 })
 export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   private readonly data = inject(RobinhoodAccountDataService);
+  private readonly cashIo = inject(RobinhoodCashIoApiService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
@@ -84,6 +87,8 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   @Input() fallbackSuffix = '';
   @Input() title = 'Account';
   @Input() blurb = '';
+  /** Retirement accounts: also show contributions, transfers and the annual limit from Inputs / Outputs. */
+  @Input() showContributions = false;
   reportYear = new Date().getFullYear();
   loading = false;
   error: string | null = null;
@@ -91,6 +96,8 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   daily: RobinhoodRhDailyTrackerReportDto | null = null;
   balances: RobinhoodRhPeriodBalancesDto | null = null;
   detail: RobinhoodRhDailySnapshotDetailDto | null = null;
+  contributions: RobinhoodRothContributionsDto | null = null;
+  contributionsError: string | null = null;
 
   ngOnInit(): void {
     // Paint the last known numbers straight away, then refresh quietly behind them.
@@ -117,6 +124,7 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
     this.daily = null;
     this.balances = null;
     this.detail = null;
+    this.contributions = null;
     this.hydrateFromCache();
     this.load();
   }
@@ -154,6 +162,7 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
       }
     };
     let pending = 2;
+    this.loadContributions(year);
     this.data.refreshDaily(year).subscribe({
       next: (daily) => {
         if (year === this.reportYear) {
@@ -179,6 +188,53 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
       },
       complete: settle,
     });
+  }
+
+  /** Loads independently of the value history, so a failure here never hides the balances. */
+  private loadContributions(year: number): void {
+    if (!this.showContributions) {
+      return;
+    }
+    this.cashIo
+      .contributions(year, this.activeSuffix() || '2835')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (dto) => {
+          if (year === this.reportYear) {
+            this.contributions = dto;
+            this.contributionsError = null;
+          }
+        },
+        error: (err) => {
+          if (year === this.reportYear) {
+            this.contributionsError = formatHttpErrorDetail(err) || 'Could not load contributions';
+          }
+        },
+      });
+  }
+
+  /** Share of the annual limit already contributed, capped at 100 for the bar. */
+  limitUsedPct(): number {
+    const c = this.contributions;
+    if (!c || !c.annualLimit) {
+      return 0;
+    }
+    return Math.min(100, Math.max(0, (c.contributions / c.annualLimit) * 100));
+  }
+
+  kindLabel(kind: string): string {
+    switch (kind) {
+      case 'CONTRIBUTION':
+        return 'Contribution';
+      case 'TRANSFER_IN':
+        return 'Transfer in';
+      case 'TRANSFER_OUT':
+        return 'Transfer out';
+      case 'WITHDRAWAL':
+        return 'Withdrawal';
+      default:
+        return kind;
+    }
   }
 
   /** The ••••suffix this tab follows. */

@@ -33,6 +33,7 @@ import { ReportsFinanceRobinhoodAccountTrackerComponent } from '../../reports/re
             <app-reports-finance-robinhood-account-tracker
               title="Roth IRA"
               suffix="2835"
+              [showContributions]="true"
               blurb="The Roth IRA on its own: current value, what changed at each 9:00 PM CT close, and what it holds."
             />
           </div>

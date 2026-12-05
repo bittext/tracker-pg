@@ -10,6 +10,7 @@ import {
   RobinhoodCashIoLedgerDto,
   RobinhoodCashIoRequestDto,
   RobinhoodCashIoYtdDto,
+  RobinhoodRothContributionsDto,
 } from '../models/finance.models';
 
 @Injectable({ providedIn: 'root' })
@@ -71,6 +72,12 @@ export class RobinhoodCashIoApiService {
       params = params.set('receiver', receiver);
     }
     return params;
+  }
+
+  /** A retirement account's contributions, transfers between your accounts and withdrawals for a year. */
+  contributions(year: number, accountSuffix = '2835') {
+    const params = new HttpParams().set('year', year).set('accountSuffix', accountSuffix);
+    return this.http.get<RobinhoodRothContributionsDto>(`${this.root}/contributions`, { params });
   }
 
   ytd(year: number, accountSuffix = '3370') {
