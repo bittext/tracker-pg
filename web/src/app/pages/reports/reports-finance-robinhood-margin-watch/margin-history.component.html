@@ -9,6 +9,8 @@
   @if (loading && !history) {
     <p class="muted">Loading margin history…</p>
   } @else if (history; as h) {
+    <app-margin-robinhood-view [history]="h" />
+
     @if (latestPoint(); as p) {
       <div class="mh__block">
         <div class="mh__block-head">

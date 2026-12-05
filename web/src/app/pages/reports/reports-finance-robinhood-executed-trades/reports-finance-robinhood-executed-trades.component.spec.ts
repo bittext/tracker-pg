@@ -68,6 +68,13 @@ describe('ReportsFinanceRobinhoodExecutedTradesComponent day summary', () => {
     expect(s.net).toBe(20);
   });
 
+  it('opens the Margin tab from the trades margin panel', () => {
+    const c = make();
+    c.journalNav.analyticsTabIndex.set(3);
+    c.journalNav.openMarginWatch();
+    expect(c.journalNav.analyticsTabIndex()).toBe(9);
+  });
+
   it('colours margin by how close the buffer is to a call', () => {
     const c = make();
     expect(c.marginTone(peek({ riskStatus: 'LOW' }))).toBe('low');

@@ -13,6 +13,7 @@ import {
 import { FinanceApiService } from '../../../services/finance-api.service';
 import { formatHttpErrorMessage } from '../../../util/http-error';
 import { MarginStep, marginSteps } from '../../../util/margin-changes';
+import { MarginRobinhoodViewComponent } from './margin-robinhood-view.component';
 
 /** One row comparing a Robinhood reading with the app's own figure at the closest capture. */
 export interface ReadingCompare {
@@ -35,7 +36,17 @@ const SHOWN_STEPS = 20;
 @Component({
   selector: 'app-margin-history',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule, MatSnackBarModule, CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatButtonModule,
+    MatIconModule,
+    MatSnackBarModule,
+    MarginRobinhoodViewComponent,
+    CurrencyPipe,
+    DatePipe,
+    DecimalPipe,
+  ],
   templateUrl: './margin-history.component.html',
   styleUrl: './margin-history.component.scss',
 })

@@ -222,6 +222,23 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
     return { peek, tone, warning, estimated: peek.maintenanceSource !== 'ROBINHOOD' };
   }
 
+  /** Switches to the Margin tab and scrolls to the margin history once that tab has drawn. */
+  openMarginView(): void {
+    this.journalNav.openMarginWatch();
+    this.scrollToMarginHistory(0);
+  }
+
+  private scrollToMarginHistory(attempt: number): void {
+    const el = document.getElementById('margin-history');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (attempt < 20) {
+      setTimeout(() => this.scrollToMarginHistory(attempt + 1), 250);
+    }
+  }
+
   marginTone(peek: RobinhoodIndividualMarginPeekDto): MarginTone {
     switch (peek.riskStatus) {
       case 'LOW':

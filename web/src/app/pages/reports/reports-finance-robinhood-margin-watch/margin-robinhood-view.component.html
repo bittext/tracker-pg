@@ -1,0 +1,194 @@
+<section class="rv" aria-labelledby="rv-heading">
+  <div class="rv__top">
+    <h4 id="rv-heading">Robinhood margin view</h4>
+    @if (readings().length > 1) {
+      <label class="rv__pick">
+        Reading
+        <select [(ngModel)]="selectedId" aria-label="Choose a Robinhood reading">
+          <option [ngValue]="null">Newest</option>
+          @for (r of readings(); track r.id) {
+            <option [ngValue]="r.id">{{ r.readAt | date: 'MMM d, h:mm a' }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  @if (view(); as v) {
+    @if (v.source === 'app') {
+      <p class="rv__hint">
+        No Robinhood reading saved yet, so this shows the app's own estimate. Add the figures from robinhood.com/margin/status below to see Robinhood's numbers here.
+      </p>
+    }
+
+    <div class="rv__grid">
+      <article class="rv__card rv__buffer rv__buffer--{{ v.tone }}">
+        <div class="rv__buffer-head">
+          <div>
+            <h5>Margin buffer</h5>
+            <div class="rv__big">{{ v.bufferPercent == null ? '—' : (v.bufferPercent | number: '1.2-2') + '%' }}</div>
+            <span class="rv__asof">
+              {{ v.source === 'robinhood' ? 'Robinhood' : 'App estimate' }} · {{ v.asOf | date: 'MMM d, h:mm a' }}
+            </span>
+          </div>
+          <div class="rv__bar" role="img" [attr.aria-label]="'Buffer ' + (v.bufferPercent ?? 0) + ' percent of portfolio value'">
+            <span class="rv__bar-dots" [style.width.%]="100 - bufferWidth(v)"></span>
+            <span class="rv__bar-fill" [style.width.%]="bufferWidth(v)"></span>
+          </div>
+        </div>
+        <dl class="rv__rows">
+          <div>
+            <dt><i class="rv__key rv__key--value"></i>Portfolio value</dt>
+            <dd>{{ v.portfolio == null ? '—' : (v.portfolio | currency) }}</dd>
+          </div>
+          <div>
+            <dt><i class="rv__key rv__key--dots"></i>Total maint req</dt>
+            <dd>{{ v.maintenance == null ? '—' : (v.maintenance | currency) }}</dd>
+          </div>
+          <div>
+            <dt><i class="rv__key rv__key--fill"></i>Buffer</dt>
+            <dd>
+              {{ v.buffer == null ? '—' : (v.buffer | currency) }}
+              @if (v.bufferPercent != null) {
+                ({{ v.bufferPercent | number: '1.2-2' }}%)
+              }
+            </dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="rv__card">
+        <h5>Usage</h5>
+        <dl class="rv__rows">
+          <div>
+            <dt>Margin used</dt>
+            <dd>{{ v.marginUsed == null ? '—' : (v.marginUsed | currency) }}</dd>
+          </div>
+          <div>
+            <dt>Margin available</dt>
+            <dd>{{ v.marginAvailable == null ? '—' : (v.marginAvailable | currency) }}</dd>
+          </div>
+        </dl>
+        <div class="rv__usage" role="img" aria-label="Share of margin already used">
+          <span [style.width.%]="usedWidth(v)"></span>
+        </div>
+        <p class="rv__small">Bar shows margin used against what Robinhood still lets you borrow.</p>
+      </article>
+    </div>
+
+    <article class="rv__card rv__positions">
+      <div class="rv__pos-head">
+        <h5>Positions</h5>
+        <span class="rv__small">
+          Portfolio value {{ v.portfolio == null ? '—' : (v.portfolio | currency) }} · Total maint requirement
+          {{ v.maintenance == null ? '—' : (v.maintenance | currency) }}
+        </span>
+      </div>
+      @if (v.lines.length) {
+        <div class="rv__table-wrap">
+          <table class="rv__table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Maint ratio</th>
+                <th>Margin requirement</th>
+                <th>% of total req</th>
+                <th>Market value</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of v.lines; track l.symbol) {
+                <tr>
+                  <td>
+                    <strong>{{ l.symbol }}</strong>
+                    <div class="rv__small">{{ l.quantity | number: '1.0-4' }} {{ l.kind === 'OPTION' ? 'contracts' : (l.quantity === 1 ? 'share' : 'shares') }}</div>
+                  </td>
+                  <td>
+                    {{ l.ratioPercent | number: '1.0-2' }}%
+                    @if (l.ratioIsDefault) {
+                      <div class="rv__small">default</div>
+                    }
+                  </td>
+                  <td>{{ l.requirement | currency }}</td>
+                  <td>
+                    <span class="rv__mini-bar"><i [style.width.%]="shareOfRequirement(v, l)"></i></span>
+                    {{ shareOfRequirement(v, l) | number: '1.1-1' }}%
+                  </td>
+                  <td>{{ l.value | currency }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (gap(v); as g) {
+          <p class="rv__small">
+            The app's holdings add up to {{ v.linesTotal | currency }}, which is
+            {{ g > 0 ? '+' : '−' }}{{ (g > 0 ? g : -g) | currency }} {{ g > 0 ? 'above' : 'below' }} Robinhood's total.
+            Edit the ratios below to close the gap.
+          </p>
+        }
+      } @else {
+        <p class="rv__small">No holdings were recorded near this reading.</p>
+      }
+    </article>
+
+    <div class="rv__charts">
+      @if (bufferChart(); as c) {
+        <article class="rv__card">
+          <h5>Buffer over time</h5>
+          <svg class="rv__svg" [attr.viewBox]="'0 0 ' + c.width + ' ' + c.height" role="img" aria-label="Margin buffer percent over time">
+            @for (b of c.bands; track $index) {
+              <rect [attr.x]="c.plot.left" [attr.y]="b.y" [attr.width]="c.plot.right - c.plot.left" [attr.height]="b.height" [attr.fill]="b.color" />
+            }
+            @for (t of c.yTicks; track t.label) {
+              <line [attr.x1]="c.plot.left" [attr.x2]="c.plot.right" [attr.y1]="t.y" [attr.y2]="t.y" class="rv__grid-line" />
+              <text [attr.x]="c.plot.left - 6" [attr.y]="t.y + 4" text-anchor="end" class="rv__axis">{{ t.label }}</text>
+            }
+            @for (t of c.xTicks; track t.x) {
+              <text [attr.x]="t.x" [attr.y]="c.height - 6" text-anchor="middle" class="rv__axis">{{ t.label }}</text>
+            }
+            @for (l of c.lines; track l.key) {
+              <path [attr.d]="l.d" [attr.stroke]="l.color" fill="none" stroke-width="2" />
+            }
+            @for (d of c.dots; track $index) {
+              <circle [attr.cx]="d.cx" [attr.cy]="d.cy" r="5" [attr.fill]="d.color" stroke="#000" stroke-width="1.5"><title>{{ d.title }}</title></circle>
+            }
+          </svg>
+          <p class="rv__legend">
+            <span><i style="background:#60a5fa"></i>Buffer % from the app</span>
+            <span><i style="background:#00c805"></i>Robinhood reading</span>
+            <span class="rv__small">Bands: green above 20%, yellow 10 to 20%, orange 5 to 10%, red under 5%.</span>
+          </p>
+        </article>
+      }
+      @if (moneyChart(); as c) {
+        <article class="rv__card">
+          <h5>Account value, requirement and margin used</h5>
+          <svg class="rv__svg" [attr.viewBox]="'0 0 ' + c.width + ' ' + c.height" role="img" aria-label="Account value, maintenance requirement and margin used over time">
+            @for (t of c.yTicks; track t.label) {
+              <line [attr.x1]="c.plot.left" [attr.x2]="c.plot.right" [attr.y1]="t.y" [attr.y2]="t.y" class="rv__grid-line" />
+              <text [attr.x]="c.plot.left - 6" [attr.y]="t.y + 4" text-anchor="end" class="rv__axis">{{ t.label }}</text>
+            }
+            @for (t of c.xTicks; track t.x) {
+              <text [attr.x]="t.x" [attr.y]="c.height - 6" text-anchor="middle" class="rv__axis">{{ t.label }}</text>
+            }
+            @for (l of c.lines; track l.key) {
+              <path [attr.d]="l.d" [attr.stroke]="l.color" fill="none" stroke-width="2" />
+            }
+            @for (d of c.dots; track $index) {
+              <circle [attr.cx]="d.cx" [attr.cy]="d.cy" r="5" [attr.fill]="d.color" stroke="#000" stroke-width="1.5"><title>{{ d.title }}</title></circle>
+            }
+          </svg>
+          <p class="rv__legend">
+            <span><i style="background:#60a5fa"></i>Account value</span>
+            <span><i style="background:#f97316"></i>Requirement</span>
+            <span><i style="background:#a78bfa"></i>Margin used</span>
+            <span><i style="background:#00c805"></i>Robinhood requirement</span>
+          </p>
+        </article>
+      }
+    </div>
+  } @else {
+    <p class="rv__hint">No margin data yet. It builds from the nightly snapshots and any reading you add below.</p>
+  }
+</section>
