@@ -39,7 +39,7 @@ public class RobinhoodCashIoService {
 
     /** Outside accounts offered as From / To choices before any entry has used them. */
     static final List<String> STANDING_OUTSIDE_PARTIES =
-            List.of("Chase", "Robinhood Coastal Banking ••••6310", "Robinhood Savings ••••3848");
+            List.of("Chase", "Robinhood Coastal Banking ••••6310", "Robinhood Savings ••••3848", "Robinhood IRA match");
 
     private final CurrentUserService currentUser;
     private final RobinhoodAccountCashIoRepository repository;

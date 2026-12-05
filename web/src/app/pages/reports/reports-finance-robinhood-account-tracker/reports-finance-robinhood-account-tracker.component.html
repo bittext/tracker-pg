@@ -28,76 +28,105 @@
   </header>
 
   @if (showContributions) {
-    <section class="roth__contrib" aria-label="Contributions and transfers">
-      <h3 class="roth__section-title">Contributions &amp; transfers {{ reportYear }}</h3>
+    <section class="rc" aria-label="Contributions">
+      <header class="rc__head">
+        <h3 class="rc__title">Contributions {{ reportYear }}</h3>
+        <p class="rc__sub">
+          Everything you put in counts as a contribution, whether it came from a bank or from another Robinhood account. What
+          Robinhood adds on top is shown apart.
+        </p>
+      </header>
       @if (contributions; as c) {
-        <div class="roth__contrib-kpis">
-          <article class="roth__kpi">
-            <span class="roth__kpi-label">Contributed</span>
-            <strong class="roth__kpi-value">{{ c.contributions | currency }}</strong>
-            <small class="muted">of {{ c.annualLimit | currency }} limit</small>
-            <div class="roth__bar" role="progressbar" [attr.aria-valuenow]="limitUsedPct()" aria-valuemin="0" aria-valuemax="100">
-              <span class="roth__bar-fill" [class.roth__bar-fill--over]="c.overLimit > 0" [style.width.%]="limitUsedPct()"></span>
+        <div class="rc__cards">
+          <article class="rc__card rc__card--hero">
+            <span class="rc__label">Contributed</span>
+            <strong class="rc__big">{{ c.contributions | currency }}</strong>
+            <span class="rc__of">of {{ c.annualLimit | currency }} limit · {{ limitUsedPct() | number: '1.0-0' }}% used</span>
+            <div
+              class="rc__bar"
+              role="progressbar"
+              aria-label="Share of the annual contribution limit used"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="limitUsedPct() | number: '1.0-0'"
+            >
+              <span class="rc__seg rc__seg--own" [style.width.%]="ownPct()"></span>
+              <span class="rc__seg rc__seg--out" [class.rc__seg--over]="c.overLimit > 0" [style.width.%]="outsidePct()"></span>
             </div>
+            <ul class="rc__legend">
+              <li>
+                <i class="rc__dot rc__dot--own"></i>
+                <span>From your Robinhood accounts</span>
+                <b>{{ c.contributionsFromOwnAccounts | currency }}</b>
+              </li>
+              <li>
+                <i class="rc__dot rc__dot--out"></i>
+                <span>From banks / outside</span>
+                <b>{{ c.contributionsFromOutside | currency }}</b>
+              </li>
+            </ul>
           </article>
-          <article class="roth__kpi">
-            <span class="roth__kpi-label">{{ c.overLimit > 0 ? 'Over the limit' : 'Room left' }}</span>
-            <strong class="roth__kpi-value" [class.roth__neg]="c.overLimit > 0">
+
+          <article class="rc__card rc__card--match">
+            <span class="rc__label">Robinhood match</span>
+            <strong class="rc__big">{{ c.robinhoodMatch | currency }}</strong>
+            <span class="rc__of">Added by Robinhood on top. Not part of your contributions.</span>
+          </article>
+
+          <article class="rc__card">
+            <span class="rc__label">{{ c.overLimit > 0 ? 'Over the limit' : 'Room left' }}</span>
+            <strong class="rc__big" [class.roth__neg]="c.overLimit > 0">
               {{ (c.overLimit > 0 ? c.overLimit : c.remainingRoom) | currency }}
             </strong>
-            <small class="muted">Standard limit, no catch-up or income phase-out</small>
+            <span class="rc__of">Standard limit, no catch-up or income phase-out</span>
           </article>
-          <article class="roth__kpi">
-            <span class="roth__kpi-label">Transfers</span>
-            <strong class="roth__kpi-value">{{ c.transfersIn | currency }} in</strong>
-            <small class="muted">{{ c.transfersOut | currency }} out · between your own accounts</small>
-          </article>
-          <article class="roth__kpi">
-            <span class="roth__kpi-label">Net added</span>
-            <strong class="roth__kpi-value" [class.roth__pos]="isGain(c.netAdded)" [class.roth__neg]="isLoss(c.netAdded)">
+
+          <article class="rc__card">
+            <span class="rc__label">Net added</span>
+            <strong class="rc__big" [class.roth__pos]="isGain(c.netAdded)" [class.roth__neg]="isLoss(c.netAdded)">
               {{ c.netAdded | currency }}
             </strong>
-            <small class="muted">Withdrawals {{ c.withdrawals | currency }}</small>
+            <span class="rc__of">
+              Out: {{ c.transfersOut | currency }} to your accounts · {{ c.withdrawals | currency }} withdrawn
+            </span>
           </article>
         </div>
+
         @if (!c.entries.length) {
-          <p class="muted roth__hint">
+          <p class="rc__empty">
             No deposits or transfers recorded for {{ reportYear }}. Add them under Finance → Inputs / Outputs for ••••{{ c.accountSuffix }}.
           </p>
         } @else {
-          <p class="muted roth__hint">
-            A deposit from an outside account counts as a contribution; a move to or from one of your own Robinhood accounts is a
-            transfer. Set the other account on the Inputs / Outputs entry to change which. Deposits are counted in the year they were
-            made, not the tax year they are designated for.
-          </p>
-          <div class="roth__scroll">
-            <table class="roth__table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Type</th>
-                  <th>Other account</th>
-                  <th class="roth__num">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (e of c.entries; track e.id) {
-                  <tr>
-                    <th scope="row">{{ e.activityDate }}</th>
-                    <td>
-                      <span class="roth__tag" [class.roth__tag--moves]="e.kind === 'WITHDRAWAL' || e.kind === 'TRANSFER_OUT'">
-                        {{ kindLabel(e.kind) }}
-                      </span>
-                    </td>
-                    <td>{{ e.counterparty ?? '—' }}</td>
-                    <td class="roth__num" [class.roth__pos]="e.direction === 'IN'" [class.roth__neg]="e.direction === 'OUT'">
-                      {{ e.direction === 'OUT' ? '−' : '+' }}{{ e.amount | currency }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+          <div class="rc__list" role="table" aria-label="Contributions and transfers">
+            <div class="rc__row rc__row--head" role="row">
+              <span role="columnheader">Date</span>
+              <span role="columnheader">Type</span>
+              <span role="columnheader">From / to</span>
+              <span role="columnheader" class="rc__amt">Amount</span>
+            </div>
+            @for (e of c.entries; track e.id) {
+              <div class="rc__row rc__row--{{ e.kind | lowercase }}" role="row">
+                <span class="rc__date" role="cell">{{ e.activityDate | date: 'MMM d, y' }}</span>
+                <span role="cell">
+                  <span class="rc__pill rc__pill--{{ e.kind | lowercase }}">{{ kindLabel(e.kind) }}</span>
+                </span>
+                <span class="rc__src" role="cell">
+                  <mat-icon class="rc__src-icon" aria-hidden="true">{{ kindIcon(e) }}</mat-icon>
+                  <span [class.rc__src--none]="!e.counterparty">{{ entrySource(e) }}</span>
+                  @if (e.kind === 'CONTRIBUTION') {
+                    <em class="rc__src-tag">{{ e.fromOwnAccount ? 'Your account' : 'Outside' }}</em>
+                  }
+                </span>
+                <span class="rc__amt" role="cell" [class.roth__pos]="e.direction === 'IN'" [class.roth__neg]="e.direction === 'OUT'">
+                  {{ e.direction === 'OUT' ? '−' : '+' }}{{ e.amount | currency }}
+                </span>
+              </div>
+            }
           </div>
+          <p class="rc__foot">
+            Counted in the year each deposit was made, not the tax year it is designated for. To record Robinhood's match, enter it as an
+            input from "Robinhood IRA match".
+          </p>
         }
       } @else if (contributionsError) {
         <p class="load-error" role="alert">{{ contributionsError }}</p>

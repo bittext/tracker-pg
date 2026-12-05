@@ -72,6 +72,9 @@ public class RobinhoodCashIoExternalFlowService {
             boolean own = RobinhoodRothContributionsService.isOwnAccount(
                     row.getCounterparty(), row.getAccountSuffix(), ownAccountLabels);
             boolean out = "OUT".equalsIgnoreCase(row.getDirection());
+            if (RobinhoodRothContributionsService.isRobinhoodMatch(row)) {
+                continue;
+            }
             if (own) {
                 if (out) {
                     ownTransfers = ownTransfers.add(row.getAmount());

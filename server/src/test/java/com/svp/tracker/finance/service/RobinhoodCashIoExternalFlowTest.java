@@ -62,6 +62,13 @@ class RobinhoodCashIoExternalFlowTest {
         assertEquals(new BigDecimal("-800.00"), dto.netTakenOut());
     }
 
+    @Test
+    void robinhoodsMatchIsNotMoneyFromABank() {
+        var rows = List.of(row("2835", "IN", "56", "Robinhood IRA match"), row("2835", "IN", "500", "Chase"));
+        var dto = RobinhoodCashIoExternalFlowService.build(2026, null, null, rows, LABELS);
+        assertEquals(new BigDecimal("500.00"), dto.putIn());
+    }
+
     private static RobinhoodAccountCashIo row(String suffix, String direction, String amount, String counterparty) {
         var r = new RobinhoodAccountCashIo();
         r.setAccountSuffix(suffix);

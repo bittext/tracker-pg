@@ -1,4 +1,4 @@
-import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -65,6 +65,7 @@ interface AccountLatest {
     MatSelectModule,
     MatSnackBarModule,
     CurrencyPipe,
+    DatePipe,
     DecimalPipe,
   ],
   templateUrl: './reports-finance-robinhood-account-tracker.component.html',
@@ -213,21 +214,36 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
       });
   }
 
-  /** Share of the annual limit already contributed, capped at 100 for the bar. */
-  limitUsedPct(): number {
+  /** Width of the bar segment for the part that came from your other Robinhood accounts (percent of the limit). */
+  ownPct(): number {
     const c = this.contributions;
     if (!c || !c.annualLimit) {
       return 0;
     }
-    return Math.min(100, Math.max(0, (c.contributions / c.annualLimit) * 100));
+    return Math.min(100, Math.max(0, (c.contributionsFromOwnAccounts / c.annualLimit) * 100));
+  }
+
+  /** Width of the bar segment for the part that came from banks and outside accounts. */
+  outsidePct(): number {
+    const c = this.contributions;
+    if (!c || !c.annualLimit) {
+      return 0;
+    }
+    return Math.min(100 - this.ownPct(), Math.max(0, (c.contributionsFromOutside / c.annualLimit) * 100));
+  }
+
+  /** Share of the annual limit already contributed, for the label. */
+  limitUsedPct(): number {
+    const c = this.contributions;
+    return c && c.annualLimit ? (c.contributions / c.annualLimit) * 100 : 0;
   }
 
   kindLabel(kind: string): string {
     switch (kind) {
       case 'CONTRIBUTION':
         return 'Contribution';
-      case 'TRANSFER_IN':
-        return 'Transfer in';
+      case 'ROBINHOOD_MATCH':
+        return 'Robinhood match';
       case 'TRANSFER_OUT':
         return 'Transfer out';
       case 'WITHDRAWAL':
@@ -235,6 +251,31 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
       default:
         return kind;
     }
+  }
+
+  /** Material icon that says where an entry came from or went. */
+  kindIcon(entry: { kind: string; fromOwnAccount: boolean }): string {
+    switch (entry.kind) {
+      case 'ROBINHOOD_MATCH':
+        return 'redeem';
+      case 'CONTRIBUTION':
+        return entry.fromOwnAccount ? 'swap_horiz' : 'account_balance';
+      case 'TRANSFER_OUT':
+        return 'swap_horiz';
+      default:
+        return 'north_east';
+    }
+  }
+
+  /** The other side of an entry in words: where it came from, or where it went. */
+  entrySource(entry: { kind: string; direction: string; counterparty: string | null; fromOwnAccount: boolean }): string {
+    if (entry.kind === 'ROBINHOOD_MATCH') {
+      return entry.counterparty || 'Robinhood';
+    }
+    if (entry.counterparty) {
+      return entry.counterparty;
+    }
+    return entry.direction === 'IN' ? 'Source not recorded' : 'Destination not recorded';
   }
 
   /** The ••••suffix this tab follows. */

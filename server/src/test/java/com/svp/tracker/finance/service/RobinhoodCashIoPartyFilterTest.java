@@ -92,6 +92,7 @@ class RobinhoodCashIoPartyFilterTest {
                         "Chase",
                         "Robinhood Coastal Banking ••••6310",
                         "Robinhood Savings ••••3848",
+                        "Robinhood IRA match",
                         "Fidelity"),
                 parties);
     }

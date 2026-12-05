@@ -19,36 +19,33 @@ class RobinhoodRothContributionsTest {
             "2835", "Roth IRA ••••2835", "3370", "Individual ••••3370");
 
     @Test
-    void depositsFromOutsideAccountsAreContributions() {
-        assertEquals(
-                RobinhoodRothContributionsService.CONTRIBUTION,
-                RobinhoodRothContributionsService.classify(row("IN", "500", BANK), "2835", LABELS));
-        assertEquals(
-                RobinhoodRothContributionsService.CONTRIBUTION,
-                RobinhoodRothContributionsService.classify(row("IN", "500", "Chase"), "2835", LABELS));
-        assertEquals(
-                RobinhoodRothContributionsService.CONTRIBUTION,
-                RobinhoodRothContributionsService.classify(row("IN", "500", null), "2835", LABELS));
+    void everythingYouPutInIsAContributionWhereverItCameFrom() {
+        for (String source : new String[] {BANK, "Chase", null, "Individual ••••3370", "Robinhood account ••••3370", "Another Robinhood account"}) {
+            assertEquals(
+                    RobinhoodRothContributionsService.CONTRIBUTION,
+                    RobinhoodRothContributionsService.classify(row("IN", "500", source), "2835", LABELS),
+                    String.valueOf(source));
+        }
     }
 
     @Test
-    void movesBetweenYourOwnAccountsAreTransfers() {
+    void whatRobinhoodAddsOnTopIsKeptApart() {
         assertEquals(
-                RobinhoodRothContributionsService.TRANSFER_IN,
-                RobinhoodRothContributionsService.classify(row("IN", "1000", "Individual ••••3370"), "2835", LABELS));
+                RobinhoodRothContributionsService.ROBINHOOD_MATCH,
+                RobinhoodRothContributionsService.classify(row("IN", "50", "Robinhood IRA match"), "2835", LABELS));
+        var noted = row("IN", "50", null);
+        noted.setNote("IRA Match 1%");
         assertEquals(
-                RobinhoodRothContributionsService.TRANSFER_IN,
-                RobinhoodRothContributionsService.classify(row("IN", "1000", "Robinhood account ••••3370"), "2835", LABELS));
-        assertEquals(
-                RobinhoodRothContributionsService.TRANSFER_IN,
-                RobinhoodRothContributionsService.classify(row("IN", "1000", "Another Robinhood account"), "2835", LABELS));
+                RobinhoodRothContributionsService.ROBINHOOD_MATCH,
+                RobinhoodRothContributionsService.classify(noted, "2835", LABELS));
+        assertFalse(RobinhoodRothContributionsService.isRobinhoodMatch(row("OUT", "50", "Robinhood IRA match")));
+    }
+
+    @Test
+    void moneyLeavingToYourOwnAccountsIsATransferOutAndToOutsideAccountsAWithdrawal() {
         assertEquals(
                 RobinhoodRothContributionsService.TRANSFER_OUT,
                 RobinhoodRothContributionsService.classify(row("OUT", "200", "Individual ••••3370"), "2835", LABELS));
-    }
-
-    @Test
-    void outputsToOutsideAccountsAreWithdrawals() {
         assertEquals(
                 RobinhoodRothContributionsService.WITHDRAWAL,
                 RobinhoodRothContributionsService.classify(row("OUT", "200", BANK), "2835", LABELS));
@@ -64,24 +61,37 @@ class RobinhoodRothContributionsTest {
     }
 
     @Test
-    void summaryTotalsSplitContributionsFromTransfersAndTrackRoomAgainstTheLimit() {
+    void summaryCountsTransfersFromYourAccountsAsContributionsAndShowsTheMatchSeparately() {
         var rows = List.of(
-                row("IN", "3000", BANK),
-                row("IN", "1500", BANK),
-                row("IN", "2000", "Individual ••••3370"),
+                row("IN", "585.77", null),
+                row("IN", "5000", "Robinhood account ••••3370"),
+                row("IN", "56", "Robinhood IRA match"),
                 row("OUT", "400", "Individual ••••3370"),
                 row("OUT", "100", BANK));
         RobinhoodRothContributionsDto dto =
                 RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS);
         assertEquals(new BigDecimal("7500.00"), dto.annualLimit());
-        assertEquals(new BigDecimal("4500.00"), dto.contributions());
-        assertEquals(new BigDecimal("3000.00"), dto.remainingRoom());
+        assertEquals(new BigDecimal("5585.77"), dto.contributions());
+        assertEquals(new BigDecimal("5000.00"), dto.contributionsFromOwnAccounts());
+        assertEquals(new BigDecimal("585.77"), dto.contributionsFromOutside());
+        assertEquals(new BigDecimal("56.00"), dto.robinhoodMatch());
+        assertEquals(new BigDecimal("1914.23"), dto.remainingRoom());
         assertEquals(new BigDecimal("0.00"), dto.overLimit());
-        assertEquals(new BigDecimal("2000.00"), dto.transfersIn());
         assertEquals(new BigDecimal("400.00"), dto.transfersOut());
         assertEquals(new BigDecimal("100.00"), dto.withdrawals());
-        assertEquals(new BigDecimal("6000.00"), dto.netAdded());
+        assertEquals(new BigDecimal("5141.77"), dto.netAdded());
         assertEquals(5, dto.entries().size());
+        assertTrue(dto.entries().get(1).fromOwnAccount());
+        assertFalse(dto.entries().get(0).fromOwnAccount());
+    }
+
+    @Test
+    void theMatchDoesNotUseUpContributionRoom() {
+        var rows = List.of(row("IN", "7000", BANK), row("IN", "500", "Robinhood IRA match"));
+        RobinhoodRothContributionsDto dto =
+                RobinhoodRothContributionsService.build(2026, "2835", "Roth IRA ••••2835", rows, LABELS);
+        assertEquals(new BigDecimal("500.00"), dto.remainingRoom());
+        assertEquals(new BigDecimal("0.00"), dto.overLimit());
     }
 
     @Test

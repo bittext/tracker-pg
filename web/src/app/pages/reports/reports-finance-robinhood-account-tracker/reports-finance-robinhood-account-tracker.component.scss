@@ -251,44 +251,301 @@
   }
 }
 
-.roth__contrib {
-  margin: 1rem 0 1.2rem;
+/* Contributions card for retirement accounts. */
+.rc {
+  margin: 1.1rem 0 1.4rem;
 }
 
-.roth__contrib-kpis {
+.rc__head {
+  margin-bottom: 0.7rem;
+}
+
+.rc__title {
+  margin: 0 0 0.2rem;
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.rc__sub {
+  margin: 0;
+  max-width: 46rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rc__cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin: 0.5rem 0 0.7rem;
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
 }
 
-.roth__bar {
-  height: 6px;
-  margin-top: 0.5rem;
+.rc__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.9rem 1rem 0.95rem;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+  border-radius: 14px;
+  background: var(--app-surface, #fff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.rc__card--hero {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 10%, var(--app-surface, #fff)),
+    var(--app-surface, #fff) 70%
+  );
+}
+
+.rc__card--match {
+  border-color: rgba(13, 148, 136, 0.35);
+  background: linear-gradient(160deg, rgba(13, 148, 136, 0.12), var(--app-surface, #fff) 75%);
+
+  .rc__big {
+    color: #0f766e;
+  }
+}
+
+.rc__label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rc__big {
+  font-size: 1.55rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.rc__of {
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rc__bar {
+  display: flex;
+  height: 9px;
+  margin-top: 0.55rem;
   border-radius: 999px;
   overflow: hidden;
-  background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 14%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 12%, transparent);
 }
 
-.roth__bar-fill {
+.rc__seg {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.rc__seg--own {
+  background: #2563eb;
+}
+
+.rc__seg--out {
   background: var(--mat-sys-primary, #1a5f4a);
 }
 
-.roth__bar-fill--over {
+.rc__seg--over {
   background: #b91c1c;
 }
 
+.rc__legend {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  span {
+    flex: 1;
+    color: var(--app-text-muted, #64748b);
+  }
+
+  b {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.rc__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.rc__dot--own {
+  background: #2563eb;
+}
+
+.rc__dot--out {
+  background: var(--mat-sys-primary, #1a5f4a);
+}
+
+.rc__list {
+  margin-top: 0.85rem;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+  border-radius: 14px;
+  background: var(--app-surface, #fff);
+  overflow: hidden;
+}
+
+.rc__row {
+  display: grid;
+  grid-template-columns: 7.5rem 9.5rem minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--app-border, rgba(15, 23, 42, 0.08));
+  font-size: 0.86rem;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.rc__row--head {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-muted, #64748b);
+  background: color-mix(in srgb, var(--app-text-muted, #64748b) 7%, transparent);
+}
+
+.rc__row--contribution {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.rc__row--robinhood_match {
+  box-shadow: inset 3px 0 0 #0d9488;
+  background: rgba(13, 148, 136, 0.05);
+}
+
+.rc__row--transfer_out,
+.rc__row--withdrawal {
+  box-shadow: inset 3px 0 0 #d97706;
+}
+
+.rc__date {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rc__pill {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rc__pill--contribution {
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, 0.12);
+}
+
+.rc__pill--robinhood_match {
+  color: #0f766e;
+  background: rgba(13, 148, 136, 0.16);
+}
+
+.rc__pill--transfer_out,
+.rc__pill--withdrawal {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.16);
+}
+
+.rc__src {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.rc__src-icon {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  font-size: 1.1rem;
+  line-height: 1.1rem;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rc__src--none {
+  font-style: italic;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rc__src-tag {
+  margin-left: 0.2rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--app-text-muted, #64748b);
+  background: color-mix(in srgb, var(--app-text-muted, #64748b) 12%, transparent);
+}
+
+.rc__amt {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rc__empty,
+.rc__foot {
+  margin: 0.6rem 0 0;
+  font-size: 0.74rem;
+  color: var(--app-text-muted, #64748b);
+}
+
 @media (max-width: 1100px) {
-  .roth__contrib-kpis {
+  .rc__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rc__card--hero {
+    grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 640px) {
-  .roth__contrib-kpis {
+  .rc__cards {
     grid-template-columns: 1fr;
+  }
+
+  .rc__row {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.25rem;
+  }
+
+  .rc__row--head {
+    display: none;
+  }
+
+  .rc__src {
+    grid-column: 1 / -1;
+    order: 4;
   }
 }

@@ -22,11 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Splits a retirement account's Inputs / Outputs into contributions and transfers.
+ * Splits a retirement account's Inputs / Outputs into contributions, Robinhood's match, and money taken out.
  *
  * <ul>
- *   <li>CONTRIBUTION: an input from an outside account (a bank, or no source recorded). Counts toward the limit.
- *   <li>TRANSFER_IN / TRANSFER_OUT: money moved to or from another of your own Robinhood accounts. Does not count.
+ *   <li>CONTRIBUTION: every input you made, from an outside account or from another of your own Robinhood accounts.
+ *       Counts toward the limit.
+ *   <li>ROBINHOOD_MATCH: an input from Robinhood itself (its IRA match). Shown apart; does not count toward the limit.
+ *   <li>TRANSFER_OUT: money moved out to another of your own Robinhood accounts.
  *   <li>WITHDRAWAL: an output to an outside account.
  * </ul>
  *
@@ -38,7 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class RobinhoodRothContributionsService {
 
     static final String CONTRIBUTION = "CONTRIBUTION";
-    static final String TRANSFER_IN = "TRANSFER_IN";
+    static final String ROBINHOOD_MATCH = "ROBINHOOD_MATCH";
     static final String TRANSFER_OUT = "TRANSFER_OUT";
     static final String WITHDRAWAL = "WITHDRAWAL";
 
@@ -77,16 +79,25 @@ public class RobinhoodRothContributionsService {
             String label,
             List<RobinhoodAccountCashIo> rows,
             Map<String, String> ownAccountLabels) {
-        BigDecimal contributions = BigDecimal.ZERO;
-        BigDecimal transfersIn = BigDecimal.ZERO;
+        BigDecimal fromOwn = BigDecimal.ZERO;
+        BigDecimal fromOutside = BigDecimal.ZERO;
+        BigDecimal match = BigDecimal.ZERO;
         BigDecimal transfersOut = BigDecimal.ZERO;
         BigDecimal withdrawals = BigDecimal.ZERO;
         List<RobinhoodRothContributionsDto.Entry> entries = new ArrayList<>();
         for (RobinhoodAccountCashIo row : rows) {
             String kind = classify(row, suffix, ownAccountLabels);
+            boolean fromOwnAccount = CONTRIBUTION.equals(kind)
+                    && isOwnAccount(row.getCounterparty(), suffix, ownAccountLabels);
             switch (kind) {
-                case CONTRIBUTION -> contributions = contributions.add(row.getAmount());
-                case TRANSFER_IN -> transfersIn = transfersIn.add(row.getAmount());
+                case CONTRIBUTION -> {
+                    if (fromOwnAccount) {
+                        fromOwn = fromOwn.add(row.getAmount());
+                    } else {
+                        fromOutside = fromOutside.add(row.getAmount());
+                    }
+                }
+                case ROBINHOOD_MATCH -> match = match.add(row.getAmount());
                 case TRANSFER_OUT -> transfersOut = transfersOut.add(row.getAmount());
                 default -> withdrawals = withdrawals.add(row.getAmount());
             }
@@ -97,12 +108,14 @@ public class RobinhoodRothContributionsService {
                     row.getDirection(),
                     scale(row.getAmount()),
                     row.getCounterparty() == null || row.getCounterparty().isBlank() ? null : row.getCounterparty().trim(),
-                    row.getNote()));
+                    row.getNote(),
+                    fromOwnAccount));
         }
+        BigDecimal contributions = fromOwn.add(fromOutside);
         BigDecimal limit = annualLimit(year);
         BigDecimal room = limit.subtract(contributions).max(BigDecimal.ZERO);
         BigDecimal over = contributions.subtract(limit).max(BigDecimal.ZERO);
-        BigDecimal in = contributions.add(transfersIn);
+        BigDecimal in = contributions.add(match);
         BigDecimal out = transfersOut.add(withdrawals);
         return new RobinhoodRothContributionsDto(
                 year,
@@ -110,9 +123,11 @@ public class RobinhoodRothContributionsService {
                 label,
                 scale(limit),
                 scale(contributions),
+                scale(fromOwn),
+                scale(fromOutside),
+                scale(match),
                 scale(room),
                 scale(over),
-                scale(transfersIn),
                 scale(transfersOut),
                 scale(withdrawals),
                 scale(in.subtract(out)),
@@ -124,14 +139,25 @@ public class RobinhoodRothContributionsService {
         return floor != null ? floor.getValue() : ANNUAL_LIMITS.firstEntry().getValue();
     }
 
-    /** Sorts one ledger entry into a contribution, a transfer between your accounts, or a withdrawal. */
+    /** Sorts one ledger entry into a contribution, Robinhood's match, a transfer out, or a withdrawal. */
     static String classify(RobinhoodAccountCashIo row, String ownSuffix, Map<String, String> ownAccountLabels) {
         boolean in = "IN".equalsIgnoreCase(row.getDirection());
-        boolean internal = isOwnAccount(row.getCounterparty(), ownSuffix, ownAccountLabels);
         if (in) {
-            return internal ? TRANSFER_IN : CONTRIBUTION;
+            return isRobinhoodMatch(row) ? ROBINHOOD_MATCH : CONTRIBUTION;
         }
-        return internal ? TRANSFER_OUT : WITHDRAWAL;
+        return isOwnAccount(row.getCounterparty(), ownSuffix, ownAccountLabels) ? TRANSFER_OUT : WITHDRAWAL;
+    }
+
+    /** True when an input is what Robinhood itself added (its IRA match): the word "match" in the source or note. */
+    static boolean isRobinhoodMatch(RobinhoodAccountCashIo row) {
+        if (!"IN".equalsIgnoreCase(row.getDirection())) {
+            return false;
+        }
+        return mentionsMatch(row.getCounterparty()) || mentionsMatch(row.getNote());
+    }
+
+    private static boolean mentionsMatch(String text) {
+        return text != null && text.toLowerCase(Locale.ROOT).contains("match");
     }
 
     /**

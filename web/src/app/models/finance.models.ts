@@ -2771,11 +2771,14 @@ export interface RobinhoodCashIoExternalFlowDto {
 export interface RobinhoodRothContributionEntryDto {
   id: number;
   activityDate: string;
-  kind: 'CONTRIBUTION' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'WITHDRAWAL' | string;
+  /** CONTRIBUTION, ROBINHOOD_MATCH, TRANSFER_OUT or WITHDRAWAL. */
+  kind: 'CONTRIBUTION' | 'ROBINHOOD_MATCH' | 'TRANSFER_OUT' | 'WITHDRAWAL' | string;
   direction: 'IN' | 'OUT' | string;
   amount: number;
   counterparty: string | null;
   note: string | null;
+  /** True for a contribution that came from another of your Robinhood accounts. */
+  fromOwnAccount: boolean;
 }
 
 /** GET /api/finance/robinhood/cash-io/contributions */
@@ -2785,11 +2788,14 @@ export interface RobinhoodRothContributionsDto {
   accountLabel: string;
   /** Standard IRS limit for the year (no catch-up, no income phase-out). */
   annualLimit: number;
-  /** Deposits from outside accounts; these count toward the limit. */
+  /** Everything you put in, from banks or from your other Robinhood accounts. Counts toward the limit. */
   contributions: number;
+  contributionsFromOwnAccounts: number;
+  contributionsFromOutside: number;
+  /** What Robinhood added on top (its IRA match). Not counted toward the limit. */
+  robinhoodMatch: number;
   remainingRoom: number;
   overLimit: number;
-  transfersIn: number;
   transfersOut: number;
   withdrawals: number;
   netAdded: number;
