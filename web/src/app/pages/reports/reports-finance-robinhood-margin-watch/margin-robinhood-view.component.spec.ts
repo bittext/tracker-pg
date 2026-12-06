@@ -74,6 +74,9 @@ describe('MarginRobinhoodViewComponent', () => {
     expect(text).toContain('$24.18');
     expect(text).toContain('SNDK');
     expect(text).toContain('30%');
+    expect(text).toContain('Where the');
+    expect(text).toContain('$38,996.88');
+    expect(el.querySelector('.rv__spent')).not.toBeNull();
     expect(el.querySelectorAll('svg.rv__svg').length).toBe(2);
     expect(el.querySelector('.rv__buffer--good')).not.toBeNull();
   });

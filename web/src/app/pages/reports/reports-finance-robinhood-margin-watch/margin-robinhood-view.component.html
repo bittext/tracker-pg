@@ -77,7 +77,7 @@
             <dd>{{ v.cashBuyingPower == null ? '—' : (v.cashBuyingPower | currency) }}</dd>
           </div>
           <div>
-            <dt>Margin used</dt>
+            <dt title="The stock loan. Split across holdings by market value below.">Margin used</dt>
             <dd>{{ v.marginUsed == null ? '—' : (v.marginUsed | currency) }}</dd>
           </div>
           <div>
@@ -97,6 +97,34 @@
           <span [style.width.%]="usedWidth(v)"></span>
         </div>
         <p class="rv__small">Bar shows margin used as a share of total market value.</p>
+        @if (marginUsedSpent(v); as spent) {
+          @if (spent.length && v.marginUsed != null) {
+            <div class="rv__spent" aria-label="Where margin used was spent">
+              <p class="rv__spent-lead">
+                Where the {{ v.marginUsed | currency }} loan sits — split by each stock's market value. Options are treated as paid
+                in full and take none of it.
+              </p>
+              <div class="rv__spent-bar" role="img" [attr.aria-label]="'Margin used split across ' + spent.length + ' stocks'">
+                @for (s of spent; track s.symbol) {
+                  <span
+                    class="rv__spent-seg"
+                    [style.width.%]="s.percent"
+                    [attr.title]="s.symbol + ' ' + (s.marginUsed | currency) + ' (' + (s.percent | number: '1.0-1') + '%)'"
+                  ></span>
+                }
+              </div>
+              <ul class="rv__spent-list">
+                @for (s of spent; track s.symbol) {
+                  <li>
+                    <strong>{{ s.symbol }}</strong>
+                    <span>{{ s.marginUsed | currency }}</span>
+                    <em>{{ s.percent | number: '1.0-1' }}%</em>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        }
         <p class="rv__small">
           Buying power is {{ multiplier }} times the excess equity, not what is left of a borrowing limit. For a stock held back at 30%, like SNDK,
           the same excess carries about {{ roomAt30(v) == null ? '—' : (roomAt30(v) | currency) }} more.
@@ -113,6 +141,9 @@
         <span class="rv__small">
           Portfolio value {{ v.portfolio == null ? '—' : (v.portfolio | currency) }} · Total maint requirement
           {{ v.maintenance == null ? '—' : (v.maintenance | currency) }}
+          @if (v.marginUsed != null) {
+            · Margin used {{ v.marginUsed | currency }}
+          }
         </span>
       </div>
       @if (v.lines.length) {
@@ -124,6 +155,7 @@
                 <th>Maint ratio</th>
                 <th>Margin requirement</th>
                 <th>% of total req</th>
+                <th title="Share of the stock loan on this holding (by market value). Options take none.">Margin used</th>
                 <th>Market value</th>
               </tr>
             </thead>
@@ -144,6 +176,21 @@
                   <td>
                     <span class="rv__mini-bar"><i [style.width.%]="shareOfRequirement(v, l)"></i></span>
                     {{ shareOfRequirement(v, l) | number: '1.1-1' }}%
+                  </td>
+                  <td>
+                    @if (marginUsedOn(v, l); as used) {
+                      {{ used | currency }}
+                      @if (l.kind === 'OPTION') {
+                        <div class="rv__small">paid in full</div>
+                      } @else if (v.marginUsed) {
+                        <div class="rv__small">
+                          <span class="rv__mini-bar"><i [style.width.%]="shareOfMarginUsed(v, l)"></i></span>
+                          {{ shareOfMarginUsed(v, l) | number: '1.1-1' }}%
+                        </div>
+                      }
+                    } @else {
+                      —
+                    }
                   </td>
                   <td>{{ l.value | currency }}</td>
                 </tr>

@@ -9,6 +9,7 @@ import {
 } from '../../../models/finance.models';
 import { ChartDot, ChartModel, buildChart } from '../../../util/margin-chart';
 import { BUYING_POWER_MULTIPLIER, buyingPowerFrom, stockRoom } from '../../../util/margin-buying-power';
+import { MarginUsedShare, splitMarginUsed } from '../../../util/margin-used-split';
 
 export type BufferTone = 'good' | 'watch' | 'warn' | 'danger';
 
@@ -171,6 +172,28 @@ export class MarginRobinhoodViewComponent {
   /** Cash minus margin used: what is left of a negative cash balance after the stock loan, i.e. Predict. */
   cashAfterMargin(v: RobinhoodView): number | null {
     return v.cash != null && v.marginUsed != null ? v.cash + v.marginUsed : null;
+  }
+
+  /** Margin used split across stocks by market value; options take none of the loan. */
+  marginUsedSplit(v: RobinhoodView): MarginUsedShare[] {
+    return splitMarginUsed(v.marginUsed, v.lines);
+  }
+
+  /** Stock rows only — what the loan was spent on. */
+  marginUsedSpent(v: RobinhoodView): MarginUsedShare[] {
+    return this.marginUsedSplit(v).filter((s) => (s.kind || '').toUpperCase() !== 'OPTION');
+  }
+
+  marginUsedOn(v: RobinhoodView, line: RobinhoodMarginPositionLineDto): number | null {
+    if (v.marginUsed == null) {
+      return null;
+    }
+    return this.marginUsedSplit(v).find((s) => s.symbol === line.symbol)?.marginUsed ?? null;
+  }
+
+  shareOfMarginUsed(v: RobinhoodView, line: RobinhoodMarginPositionLineDto): number {
+    const used = this.marginUsedOn(v, line);
+    return used != null && v.marginUsed ? (used / v.marginUsed) * 100 : 0;
   }
 
   /** Share of the requirement for one holding; Robinhood's total when typed in, else the app's sum. */
