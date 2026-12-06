@@ -251,6 +251,40 @@
   margin: 0.25rem 0 0;
 }
 
+.rh-snap-dialog__tape-explain,
+.rh-snap-dialog__moved-explain {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--mat-sys-on-surface, #1a1c1e);
+}
+
+.rh-snap-dialog__tape-mix {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+
+  li {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: baseline;
+  }
+
+  span {
+    color: var(--mat-sys-on-surface-variant, #5b6472);
+  }
+
+  em {
+    font-style: normal;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 .rh-snap-dialog__tape-fills {
   list-style: none;
   margin: 0.35rem 0 0;

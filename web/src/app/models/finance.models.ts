@@ -720,7 +720,10 @@ export interface RobinhoodRhDayTapePointDto {
   cashBalance: number;
   equityMarketValue: number;
   valueChange: number | null;
+  cashBalanceChange: number | null;
+  equityMarketValueChange: number | null;
   trades: RobinhoodRhDailyTradeDto[];
+  /** Qty hops and mark moves that matter for the value change (largest first). */
   holdingMoves: RobinhoodRhDailySnapshotHoldingDto[];
   flows: RobinhoodRhCashFlowEventDto[];
 }

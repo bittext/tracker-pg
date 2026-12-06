@@ -193,6 +193,96 @@ export class RobinhoodDailySnapshotDialogComponent implements OnInit {
     return any ? sum : null;
   }
 
+
+  /** Short line that says what drove an hour's change: cash, stocks, options, top symbols, fills. */
+  tapeExplain(p: RobinhoodRhDayTapePointDto): string {
+    const parts: string[] = [];
+    if (this.showDelta(p.cashBalanceChange)) {
+      parts.push(`Cash ${this.signedMoney(p.cashBalanceChange)}`);
+    }
+    const stockChange = p.equityMarketValueChange;
+    const optionChange = this.tapeOptionsChange(p);
+    if (this.showDelta(stockChange)) {
+      parts.push(`Stocks ${this.signedMoney(stockChange)}`);
+    }
+    if (this.showDelta(optionChange)) {
+      parts.push(`Options ${this.signedMoney(optionChange)}`);
+    }
+    const movers = (p.holdingMoves ?? [])
+      .filter((row) => this.showDelta(row.marketValueChange))
+      .slice(0, 4)
+      .map((row) => `${row.holding.symbol} ${this.signedMoney(row.marketValueChange)}`);
+    if (movers.length) {
+      parts.push(movers.join(', '));
+    }
+    if (p.trades?.length) {
+      parts.push(`${p.trades.length} fill${p.trades.length === 1 ? '' : 's'}`);
+    }
+    if (p.flows?.length) {
+      parts.push(`${p.flows.length} cash move${p.flows.length === 1 ? '' : 's'}`);
+    }
+    if (!parts.length) {
+      return this.showDelta(p.valueChange)
+        ? 'No single holding or fill stood out — small marks across the book.'
+        : 'No change from the prior pull.';
+    }
+    return parts.join(' · ');
+  }
+
+  tapeOptionsChange(p: RobinhoodRhDayTapePointDto): number | null {
+    let any = false;
+    let sum = 0;
+    for (const row of p.holdingMoves ?? []) {
+      if ((row.holding?.positionType ?? '').toLowerCase() !== 'option') {
+        continue;
+      }
+      if (row.marketValueChange == null) {
+        continue;
+      }
+      any = true;
+      sum += row.marketValueChange;
+    }
+    return any ? sum : null;
+  }
+
+  /** Mark and qty movers for an hour — always shown when the hour moved. */
+  tapeMovers(p: RobinhoodRhDayTapePointDto): RobinhoodRhDailySnapshotHoldingDto[] {
+    return [...(p.holdingMoves ?? [])].filter(
+      (row) => this.showDelta(row.marketValueChange) || this.showDelta(row.quantityChange),
+    );
+  }
+
+  movementExplain(d: RobinhoodRhDailySnapshotDetailDto): string {
+    const parts: string[] = [];
+    if (this.showDelta(d.cashBalanceChange)) {
+      parts.push(`Cash ${this.signedMoney(d.cashBalanceChange)}`);
+    }
+    if (this.showDelta(d.equityMarketValueChange)) {
+      parts.push(`Stocks ${this.signedMoney(d.equityMarketValueChange)}`);
+    }
+    if (this.showDelta(this.optionsChange(d))) {
+      parts.push(`Options ${this.signedMoney(this.optionsChange(d))}`);
+    }
+    const movers = this.movedHoldings(d)
+      .slice(0, 5)
+      .map((row) => `${row.holding.symbol} ${this.signedMoney(row.marketValueChange)}`);
+    if (movers.length) {
+      parts.push('Led by ' + movers.join(', '));
+    }
+    if (d.trades?.length) {
+      parts.push(`${d.trades.length} fill${d.trades.length === 1 ? '' : 's'} in the period`);
+    }
+    if ((d.periodAdded ?? 0) !== 0 || (d.periodRemoved ?? 0) !== 0) {
+      const bits: string[] = [];
+      if (d.periodAdded) bits.push(`added ${this.signedMoney(d.periodAdded)}`);
+      if (d.periodRemoved) bits.push(`removed ${this.signedMoney(-Math.abs(d.periodRemoved))}`);
+      parts.push(bits.join(', '));
+    }
+    return parts.length
+      ? parts.join(' · ')
+      : 'No single holding or fill stood out — small marks across the book.';
+  }
+
   movedHoldings(d: RobinhoodRhDailySnapshotDetailDto): RobinhoodRhDailySnapshotHoldingDto[] {
     return [...(d.holdings ?? [])]
       .filter((row) => this.showDelta(row.marketValueChange) || this.showDelta(row.quantityChange))

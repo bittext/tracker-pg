@@ -1048,15 +1048,20 @@ public class RobinhoodRhDailyTrackerService {
                     ? null
                     : RobinhoodRhHoldingValues.normalizeStoredSnapshotHoldings(
                             readJson(prior.getHoldingsJson(), new TypeReference<>() {}));
-            List<RobinhoodRhDailySnapshotHoldingDto> moves =
-                    RobinhoodRhDailySnapshotCompare.holdingsWithPriorDeltas(holdings, priorHoldings).stream()
-                            .filter(h -> h.quantityChange() != null
-                                    && h.quantityChange().abs().compareTo(new BigDecimal("0.0000005")) > 0)
-                            .toList();
+            List<RobinhoodRhDailySnapshotHoldingDto> moves = tapeHoldingMoves(
+                    RobinhoodRhDailySnapshotCompare.holdingsWithPriorDeltas(holdings, priorHoldings));
             BigDecimal valueChange = prior == null
                     ? null
                     : RobinhoodRhDailySnapshotCompare.signedMoneyDelta(
                             row.getTotalAccountValue(), prior.getTotalAccountValue());
+            BigDecimal cashChange = prior == null
+                    ? null
+                    : RobinhoodRhDailySnapshotCompare.signedMoneyDelta(
+                            row.getCashBalance(), prior.getCashBalance());
+            BigDecimal equityChange = prior == null
+                    ? null
+                    : RobinhoodRhDailySnapshotCompare.signedMoneyDelta(
+                            row.getEquityMarketValue(), prior.getEquityMarketValue());
             List<RobinhoodRhCashFlowEventDto> hourFlows =
                     readJson(row.getFlowsJson(), new TypeReference<>() {});
             boolean attachDayFlows = RobinhoodRhDailyCaptureKind.SCHEDULED.equals(row.getCaptureKind())
@@ -1072,12 +1077,33 @@ public class RobinhoodRhDailyTrackerService {
                     scaleMoney(row.getCashBalance()),
                     scaleMoney(row.getEquityMarketValue()),
                     valueChange,
+                    cashChange,
+                    equityChange,
                     hourTrades,
                     moves,
                     hourFlows == null ? List.of() : hourFlows));
             prior = row;
         }
         return out;
+    }
+
+
+    /** Holdings that explain an hour's swing: qty hops or mark moves of at least $1, largest first (cap 12). */
+    static List<RobinhoodRhDailySnapshotHoldingDto> tapeHoldingMoves(List<RobinhoodRhDailySnapshotHoldingDto> deltas) {
+        if (deltas == null || deltas.isEmpty()) {
+            return List.of();
+        }
+        BigDecimal minQty = new BigDecimal("0.0000005");
+        BigDecimal minValue = BigDecimal.ONE;
+        return deltas.stream()
+                .filter(h -> (h.quantityChange() != null && h.quantityChange().abs().compareTo(minQty) > 0)
+                        || (h.marketValueChange() != null && h.marketValueChange().abs().compareTo(minValue) >= 0))
+                .sorted(Comparator.comparing(
+                        (RobinhoodRhDailySnapshotHoldingDto h) ->
+                                h.marketValueChange() == null ? BigDecimal.ZERO : h.marketValueChange().abs(),
+                        Comparator.reverseOrder()))
+                .limit(12)
+                .toList();
     }
 
     private static boolean tradeInWindow(Instant executedAt, Instant fromExclusive, Instant toInclusive) {

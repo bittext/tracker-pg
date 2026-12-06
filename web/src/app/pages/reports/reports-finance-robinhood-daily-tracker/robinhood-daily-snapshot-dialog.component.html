@@ -108,6 +108,31 @@
                   <span [ngClass]="deltaClass(p.valueChange)">{{ signedMoney(p.valueChange) }}</span>
                 }
               </div>
+              @if (p.valueChange != null) {
+                <p class="rh-snap-dialog__tape-explain">{{ tapeExplain(p) }}</p>
+              }
+              @if (showDelta(p.cashBalanceChange) || showDelta(p.equityMarketValueChange) || showDelta(tapeOptionsChange(p))) {
+                <ul class="rh-snap-dialog__tape-mix" aria-label="Hour mix">
+                  @if (showDelta(p.cashBalanceChange)) {
+                    <li>
+                      <span>Cash</span>
+                      <em [ngClass]="deltaClass(p.cashBalanceChange)">{{ signedMoney(p.cashBalanceChange) }}</em>
+                    </li>
+                  }
+                  @if (showDelta(p.equityMarketValueChange)) {
+                    <li>
+                      <span>Stocks</span>
+                      <em [ngClass]="deltaClass(p.equityMarketValueChange)">{{ signedMoney(p.equityMarketValueChange) }}</em>
+                    </li>
+                  }
+                  @if (showDelta(tapeOptionsChange(p))) {
+                    <li>
+                      <span>Options</span>
+                      <em [ngClass]="deltaClass(tapeOptionsChange(p))">{{ signedMoney(tapeOptionsChange(p)) }}</em>
+                    </li>
+                  }
+                </ul>
+              }
               @if (p.cashBalance > 0 && p.equityMarketValue === 0) {
                 <p class="muted rh-snap-dialog__tape-note">All cash</p>
               }
@@ -139,15 +164,30 @@
                   }
                 </ul>
               }
-              @if (p.holdingMoves.length && !p.trades.length) {
-                <ul class="rh-snap-dialog__tape-fills">
-                  @for (row of p.holdingMoves; track holdingTrack(row)) {
+              @if (tapeMovers(p).length) {
+                <ul class="rh-snap-dialog__tape-fills" aria-label="Holdings that moved">
+                  @for (row of tapeMovers(p); track holdingTrack(row)) {
                     <li>
-                      <span [ngClass]="deltaClass(row.quantityChange)">{{
-                        (row.quantityChange ?? 0) < 0 ? 'Out' : 'In'
-                      }}</span>
+                      @if (showDelta(row.quantityChange)) {
+                        <span [ngClass]="deltaClass(row.quantityChange)">{{
+                          (row.quantityChange ?? 0) < 0 ? 'Out' : 'In'
+                        }}</span>
+                      } @else {
+                        <span class="muted">Mark</span>
+                      }
                       <strong>{{ row.holding.symbol }}</strong>
-                      <span>{{ signedQty(row.quantityChange) }}</span>
+                      @if (row.holding.positionType) {
+                        <span class="muted">{{ row.holding.positionType }}</span>
+                      }
+                      @if (showDelta(row.quantityChange)) {
+                        <span>{{ signedQty(row.quantityChange) }}</span>
+                      }
+                      @if (showDelta(row.marketValueChange)) {
+                        <span [ngClass]="deltaClass(row.marketValueChange)">{{ signedMoney(row.marketValueChange) }}</span>
+                      }
+                      @if (showDelta(row.currentUnitPriceChange)) {
+                        <span class="muted">price {{ signedMoney(row.currentUnitPriceChange) }}</span>
+                      }
                     </li>
                   }
                 </ul>
@@ -161,6 +201,7 @@
     @if (showDelta(d.totalAccountValueChange)) {
       <section class="rh-snap-dialog__moved" aria-label="What moved">
         <h3 class="rh-snap-dialog__section">What moved</h3>
+        <p class="rh-snap-dialog__moved-explain">{{ movementExplain(d) }}</p>
         <p class="muted rh-snap-dialog__moved-lead">
           Total change is stocks + options + cash vs the prior pull
           @if (d.priorSnapshotAt) {
