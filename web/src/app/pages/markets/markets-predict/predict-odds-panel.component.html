@@ -1,0 +1,131 @@
+<section class="odds" aria-label="BTC price at 5 PM ET odds">
+  <header class="odds__head">
+    <div>
+      <h2 class="odds__title">BTC at 5 PM ET · odds</h2>
+      <p class="odds__caption">
+        Add the contracts you see on Predict and their Yes price. The model prices each one from recent volatility and
+        says whether the price is worth taking. Read-only; it never places an order.
+      </p>
+    </div>
+    <button mat-flat-button color="primary" type="button" (click)="run()" [disabled]="loading || !canRun">
+      <mat-icon>calculate</mat-icon>
+      Price contracts
+    </button>
+  </header>
+
+  @if (loading) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+
+  <div class="odds__settings">
+    <label>
+      Bankroll ($)
+      <input type="number" min="0" step="any" [(ngModel)]="settings.bankroll" placeholder="optional" />
+    </label>
+    <label>
+      Fee per contract (¢)
+      <input type="number" min="0" step="any" [(ngModel)]="settings.feeCents" />
+    </label>
+    <label>
+      Minimum edge (¢)
+      <input type="number" min="0" step="any" [(ngModel)]="settings.minEdgeCents" />
+    </label>
+  </div>
+
+  <div class="odds__rows" role="list">
+    @for (row of rows; track trackRow($index, row)) {
+      <div class="odds__row" role="listitem">
+        <select [(ngModel)]="row.kind" aria-label="Contract type">
+          @for (kind of kinds; track kind.id) {
+            <option [ngValue]="kind.id">{{ kind.label }}</option>
+          }
+        </select>
+        @if (row.kind === 'between') {
+          <input type="number" min="0" step="any" [(ngModel)]="row.low" placeholder="Low $" aria-label="Low price" />
+          <input type="number" min="0" step="any" [(ngModel)]="row.high" placeholder="High $" aria-label="High price" />
+        } @else {
+          <input type="number" min="0" step="any" [(ngModel)]="row.strike" placeholder="Strike $" aria-label="Strike price" />
+        }
+        <input
+          type="number"
+          min="1"
+          max="99"
+          step="any"
+          [(ngModel)]="row.yes"
+          placeholder="Yes ¢"
+          aria-label="Market price of Yes in cents"
+          [class.odds__bad]="priceError(row)"
+        />
+        <button type="button" class="odds__remove" (click)="removeRow(row.id)" aria-label="Remove contract">
+          <mat-icon>close</mat-icon>
+        </button>
+        @if (priceError(row); as problem) {
+          <p class="odds__row-error">{{ problem }}</p>
+        }
+      </div>
+    }
+    <button mat-stroked-button type="button" (click)="addRow()" [disabled]="!canAdd">
+      <mat-icon>add</mat-icon>
+      Add contract
+    </button>
+  </div>
+
+  @if (error) {
+    <p class="odds__error" role="alert">{{ error }}</p>
+  }
+
+  @if (result; as odds) {
+    <p class="odds__summary">
+      BTC <strong>{{ odds.spot | currency: 'USD' : 'symbol' : '1.0-0' }}</strong>
+      · settles {{ settleLabel }} ({{ odds.hoursToSettle | number: '1.1-1' }} h)
+      · typical move ±{{ odds.oneSigmaMoveUsd | currency: 'USD' : 'symbol' : '1.0-0' }}
+    </p>
+
+    <div class="odds__table" role="table" aria-label="Contract odds">
+      <div class="odds__table-head" role="row">
+        <span role="columnheader">Contract</span>
+        <span role="columnheader">Market Yes</span>
+        <span role="columnheader">Model Yes</span>
+        <span role="columnheader">Edge</span>
+        <span role="columnheader">Verdict</span>
+        <span role="columnheader">Stake</span>
+      </div>
+      @for (c of odds.contracts; track $index) {
+        <div class="odds__table-row" role="row">
+          <span role="cell" class="odds__name">{{ describe(c) }}</span>
+          <span role="cell">{{ c.yesPriceCents == null ? '—' : (c.yesPriceCents | number: '1.0-1') + '¢' }}</span>
+          <span
+            role="cell"
+            [title]="
+              'Normal ' + (c.pNormal * 100 | number: '1.0-1') + '%' +
+              (c.pEmpirical == null ? '' : ' · Recent history ' + (c.pEmpirical * 100 | number: '1.0-1') + '%')
+            "
+          >
+            {{ c.fairYesCents | number: '1.0-1' }}¢
+          </span>
+          <span role="cell" [class.gain]="(edge(c) ?? 0) > 0" [class.loss]="(edge(c) ?? 0) < 0">
+            @if (edge(c) != null) {
+              {{ (edge(c) ?? 0) > 0 ? '+' : '' }}{{ edge(c) | number: '1.0-1' }}¢
+            } @else {
+              —
+            }
+          </span>
+          <span role="cell">
+            <span class="odds__verdict" [class]="verdictClass(c.verdict)">{{ label(c.verdict) }}</span>
+          </span>
+          <span role="cell">
+            @if (c.suggestedStake != null) {
+              {{ c.suggestedStake | currency: 'USD' : 'symbol' : '1.2-2' }}
+              <span class="odds__sub">{{ c.suggestedContracts }} contracts</span>
+            } @else {
+              —
+            }
+          </span>
+        </div>
+      }
+    </div>
+    <p class="odds__caption">
+      {{ odds.note }} Stake is a quarter of the Kelly size, capped at 2% of the bankroll. Hover Model Yes for the two estimates.
+    </p>
+  }
+</section>

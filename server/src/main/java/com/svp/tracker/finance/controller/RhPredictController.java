@@ -8,17 +8,23 @@ import com.svp.tracker.finance.dto.RhPredictDailyDto;
 import com.svp.tracker.finance.dto.RhPredictDeskDto;
 import com.svp.tracker.finance.dto.RhPredictNoteWriteRequest;
 import com.svp.tracker.finance.dto.RhPredictNotesDeskDto;
+import com.svp.tracker.finance.dto.RhPredictOddsDto;
+import com.svp.tracker.finance.dto.RhPredictOddsRequest;
 import com.svp.tracker.finance.dto.RhPredictOpenCostRequest;
 import com.svp.tracker.finance.dto.RhPredictRowNoteRequest;
 import com.svp.tracker.finance.service.Btc15Service;
 import com.svp.tracker.finance.service.RhPredictNoteService;
+import com.svp.tracker.finance.service.RhPredictOddsService;
 import com.svp.tracker.finance.service.RhPredictRowNoteService;
 import com.svp.tracker.finance.service.RhPredictService;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,6 +45,7 @@ public class RhPredictController {
     private final Btc15Service btc15Service;
     private final RhPredictNoteService noteService;
     private final RhPredictRowNoteService rowNoteService;
+    private final RhPredictOddsService oddsService;
 
     @GetMapping
     public RhPredictDeskDto load() {
@@ -49,6 +56,33 @@ public class RhPredictController {
     @GetMapping("/daily")
     public List<RhPredictDailyDto> daily() {
         return predictService.listDailyForCurrentUser();
+    }
+
+    /**
+     * Odds for BTC "price at 5 PM ET" contracts. Read-only GET so a calculation is not audited as a trade.
+     * {@code c} repeats: {@code above:48000:30}, {@code below:46500:15}, {@code between:46800-48000:35}
+     * (price in cents is optional).
+     */
+    @GetMapping("/odds")
+    public RhPredictOddsDto odds(
+            @RequestParam(name = "c", required = false) List<String> contracts,
+            @RequestParam(name = "date", required = false) LocalDate settleDate,
+            @RequestParam(name = "hour", defaultValue = "17") int settleHourEt,
+            @RequestParam(name = "fee", defaultValue = "0") double feeCents,
+            @RequestParam(name = "minEdge", defaultValue = "5") double minEdgeCents,
+            @RequestParam(name = "bankroll", required = false) Double bankroll,
+            @RequestParam(name = "maxFraction", defaultValue = "0.02") double maxFraction,
+            @RequestParam(name = "vol", defaultValue = "1") double volMultiplier) {
+        List<RhPredictOddsRequest.Contract> parsed = new ArrayList<>();
+        try {
+            for (String text : contracts == null ? List.<String>of() : contracts) {
+                parsed.add(RhPredictOddsRequest.parseContract(text));
+            }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+        }
+        return oddsService.load(new RhPredictOddsRequest(
+                parsed, settleDate, settleHourEt, feeCents, minEdgeCents, bankroll, maxFraction, volMultiplier));
     }
 
     @GetMapping("/btc-15")

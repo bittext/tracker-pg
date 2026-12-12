@@ -157,3 +157,37 @@ export interface RhPredictDailyDto {
   openCost: number | null;
   official: boolean;
 }
+
+/** One priced BTC "price at 5 PM ET" contract. Edge and sizing are null until a market price is given. */
+export interface RhPredictOddsContractDto {
+  kind: 'above' | 'below' | 'between';
+  strike: number | null;
+  low: number | null;
+  high: number | null;
+  pYes: number;
+  pNormal: number;
+  pEmpirical: number | null;
+  fairYesCents: number;
+  fairNoCents: number;
+  yesPriceCents: number | null;
+  noPriceCents: number | null;
+  evYes: number | null;
+  evNo: number | null;
+  verdict: 'BUY_YES' | 'BUY_NO' | 'SKIP' | null;
+  bestEv: number | null;
+  kellyQuarterFraction: number | null;
+  suggestedStake: number | null;
+  suggestedContracts: number | null;
+}
+
+/** Odds from recent volatility for contracts that settle on the BTC price at a set ET time. */
+export interface RhPredictOddsDto {
+  spot: number;
+  settleTimeEt: string;
+  hoursToSettle: number;
+  sigmaHourPct: number;
+  oneSigmaMoveUsd: number;
+  samplesEmpirical: number;
+  contracts: RhPredictOddsContractDto[];
+  note: string;
+}

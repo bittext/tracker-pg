@@ -29,6 +29,7 @@ import {
   PredictYearRollup,
   rollupPredictCloses,
 } from './rh-predict-rollups';
+import { PredictOddsPanelComponent } from './predict-odds-panel.component';
 
 interface PredictReturnChart {
   width: number;
@@ -75,6 +76,7 @@ const WINDOW_STAKE_KEY = 'predict-window-stake-v1';
     MatProgressBarModule,
     MatSnackBarModule,
     MatTableModule,
+    PredictOddsPanelComponent,
     RouterLink,
   ],
   templateUrl: './markets-predict.component.html',

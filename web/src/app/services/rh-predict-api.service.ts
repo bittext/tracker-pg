@@ -7,6 +7,7 @@ import {
   RhPredictDailyDto,
   RhPredictDeskDto,
   RhPredictNotesDeskDto,
+  RhPredictOddsDto,
 } from '../models/rh-predict.models';
 
 @Injectable({ providedIn: 'root' })
@@ -16,6 +17,11 @@ export class RhPredictApiService {
 
   load() {
     return this.http.get<RhPredictDeskDto>(this.root);
+  }
+
+  /** BTC "price at 5 PM ET" odds. `c` repeats, one per contract, e.g. `above:48000:30`. */
+  odds(params: Record<string, string | string[]>) {
+    return this.http.get<RhPredictOddsDto>(`${this.root}/odds`, { params });
   }
 
   daily() {
