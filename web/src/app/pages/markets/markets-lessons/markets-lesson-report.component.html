@@ -541,6 +541,311 @@
       }
     </ul>
   </ng-template>
+} @else if (isMarket()) {
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+  <app-page-header
+    eyebrow="Lessons"
+    title="Individual (3370): the market against what was held"
+    subtitle="Jun 28 to Dec 13 2026. Realized stock and option results week by week and stock by stock, set against the S&P 500, Nasdaq and semiconductor index, with the margin cushion and the timing of every large sale."
+  />
+
+  <div class="rep__stats">
+    <div class="rep__stat rep__stat--pos">
+      <strong>+0.8%</strong><span>Semiconductor index in the 11 profit weeks (+$416k)</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>-3.0%</strong><span>Semiconductor index in the 10 loss weeks (-$325k)</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>{{ mhLossSummary.higherLoss | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Of {{ mhLossSummary.loss | currency: 'USD' : 'symbol' : '1.0-0' }} in loss sales came before a bounce</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>30%</strong><span>Lowest equity as a share of the MRVL position (Nov 14)</span>
+    </div>
+  </div>
+
+  <p class="rep__summary">
+    Four questions: how was the market when you made money and when you lost it, how did each stock behave while you held it, were the
+    sales forced by margin or cuts of losses, and did you hold on when a stock was up. Short answers: you made money in rising or steady
+    markets and lost it in sharp semiconductor sell-offs, but September shows the market is not the whole story. Most big losses were
+    sold near the low of a dip. The MRVL sales in November were driven by a thin margin cushion. And MRVL was never sold while it was up.
+  </p>
+
+  <section class="rep__section">
+    <h2>1. The market in profit weeks and loss weeks</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Group of weeks</th><th>Weeks</th><th>Your net</th><th>S&amp;P 500 avg</th><th>Semis avg</th></tr>
+        </thead>
+        <tbody>
+          @for (g of mhGroups; track g.label) {
+            <tr>
+              <td>{{ g.label }}</td>
+              <td>{{ g.weeks }}</td>
+              <td [ngClass]="tone(g.net)">{{ g.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(g.spy)">{{ g.spy | number: '1.1-1' }}%</td>
+              <td [ngClass]="tone(g.smh)">{{ g.smh | number: '1.1-1' }}%</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">Averages are of the weekly percent moves, Friday close against the prior Friday. Semis is SMH.</p>
+
+    <h3 class="rep__sub">Week by week</h3>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Week of</th><th>Stocks</th><th>Options</th><th>Total</th><th class="rep__barcol"></th><th>S&amp;P 500</th><th>Nasdaq 100</th><th>Semis</th></tr>
+        </thead>
+        <tbody>
+          @for (w of mhWeeks; track w.week) {
+            <tr [class.rep__row--bad]="w.total <= -30000" [class.rep__row--good]="w.total >= 30000">
+              <td>{{ w.week }}</td>
+              <td [ngClass]="tone(w.stocks)">{{ w.stocks | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(w.options)">{{ w.options ? (w.options | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(w.total)"><strong>{{ w.total | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+              <td class="rep__barcol">
+                <span class="rep__minibar"><span class="rep__minibar-fill" [style.width.%]="mhWidth(w.total, mhMaxWeek)" [style.background]="w.total >= 0 ? '#15803d' : '#b91c1c'"></span></span>
+              </td>
+              <td [ngClass]="tone(w.spy)">{{ w.spy | number: '1.1-1' }}%</td>
+              <td [ngClass]="tone(w.qqq)">{{ w.qqq | number: '1.1-1' }}%</td>
+              <td [ngClass]="tone(w.smh)">{{ w.smh | number: '1.1-1' }}%</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">Red rows lost $30,000 or more in the week; green rows made $30,000 or more. Weeks with no closed trades (Oct 5, Oct 12 and Nov 9) are not listed.</p>
+
+    <h3 class="rep__sub">Month by month</h3>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Month</th><th>Stocks</th><th>Options</th><th>Total</th><th>S&amp;P 500</th><th>Nasdaq 100</th><th>Semis</th><th>What happened</th></tr>
+        </thead>
+        <tbody>
+          @for (m of mhMonths; track m.month) {
+            <tr>
+              <td>{{ m.month }}</td>
+              <td [ngClass]="tone(m.stocks)">{{ m.stocks | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(m.options)">{{ m.options | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(m.total)"><strong>{{ m.total | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+              <td [ngClass]="tone(m.spy)">{{ m.spy | number: '1.1-1' }}%</td>
+              <td [ngClass]="tone(m.qqq)">{{ m.qqq | number: '1.1-1' }}%</td>
+              <td [ngClass]="tone(m.smh)">{{ m.smh | number: '1.1-1' }}%</td>
+              <td class="rep__left rep__wrap">{{ m.note }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rep__days rep__days--top">
+      @for (b of mhMarketAnswer; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>2. Stock by stock against the market</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr>
+            <th>Stock</th><th>Held (first to last fill)</th><th>Peak shares</th><th>Peak value</th><th>Stock moved</th><th>S&amp;P 500</th><th>Semis</th>
+            <th>Stock trades</th><th>Options</th><th>Total</th><th>Read</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of mhStocks; track r.symbol) {
+            <tr>
+              <td>{{ r.symbol }}</td>
+              <td class="rep__left">{{ r.window }}</td>
+              <td>{{ r.peakShares ? (r.peakShares | number) : '-' }}</td>
+              <td>{{ r.peakValue ? (r.peakValue | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(r.move)">{{ r.peakShares ? (r.move | number: '1.1-1') + '%' : '-' }}</td>
+              <td [ngClass]="tone(r.spy)">{{ r.peakShares ? (r.spy | number: '1.1-1') + '%' : '-' }}</td>
+              <td [ngClass]="tone(r.smh)">{{ r.peakShares ? (r.smh | number: '1.1-1') + '%' : '-' }}</td>
+              <td [ngClass]="tone(r.stockNet)">{{ r.stockNet | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [ngClass]="tone(r.optionNet)">{{ r.optionNet ? (r.optionNet | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [ngClass]="tone(r.total)"><strong>{{ r.total | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+              <td class="rep__left rep__wrap">{{ r.verdict }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">Moves are the price change from the close before the first fill to the close on the last fill day.</p>
+    <ul class="rep__bars">
+      @for (r of mhStocks; track r.symbol) {
+        <li>
+          <span class="rep__bar-label">{{ r.symbol }}</span>
+          <span class="rep__bar-track"><span class="rep__bar-fill" [style.width.%]="mhWidth(r.total, mhMaxStock)" [style.background]="r.total >= 0 ? '#15803d' : '#b91c1c'"></span></span>
+          <span class="rep__bar-value" [ngClass]="tone(r.total)">{{ r.total | currency: 'USD' : 'symbol' : '1.0-0' }}</span>
+        </li>
+      }
+    </ul>
+    <p class="muted rep__cap">Chart: stock plus option realized result for each name.</p>
+  </section>
+
+  <section class="rep__section">
+    <h2>3. Margin call, or cutting the loss?</h2>
+    <p class="muted rep__cap">
+      Account equity as a percent of the value of the MRVL shares, at each nightly close. Below about 30% to 35% there is little room for
+      another fall. The line is the 30% mark.
+    </p>
+    <svg class="rep__chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" role="img" aria-label="Equity as a percent of the MRVL position at each close from Oct 26 to Nov 19">
+      @for (t of mhChart.yTicks; track t.label) {
+        <line [attr.x1]="62" [attr.x2]="chartW - 14" [attr.y1]="t.y" [attr.y2]="t.y" class="rep__grid" />
+        <text [attr.x]="56" [attr.y]="t.y + 4" text-anchor="end" class="rep__axis">{{ t.label }}</text>
+      }
+      @for (t of mhChart.xTicks; track t.label) {
+        <text [attr.x]="t.x" [attr.y]="chartH - 6" text-anchor="middle" class="rep__axis">{{ t.label }}</text>
+      }
+      <line [attr.x1]="62" [attr.x2]="chartW - 14" [attr.y1]="mhChart.line30" [attr.y2]="mhChart.line30" class="rep__danger" />
+      <polyline [attr.points]="mhChart.points" class="rep__line" />
+      @for (d of mhChart.dots; track $index) {
+        <circle [attr.cx]="d.x" [attr.cy]="d.y" r="3.5" [attr.fill]="d.low ? '#b91c1c' : '#1a5f4a'" />
+      }
+    </svg>
+    <p class="muted rep__cap">Horizontal axis: date (month-day, 2026). Vertical axis: equity divided by MRVL position value. Red dots are 36% or lower.</p>
+
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Close</th><th>Account equity</th><th>MRVL position</th><th>Borrowed</th><th>Equity / MRVL</th></tr>
+        </thead>
+        <tbody>
+          @for (m of mhMargin; track m.date) {
+            <tr [class.rep__row--bad]="m.ratio <= 36">
+              <td>{{ m.date }}</td>
+              <td>{{ m.equity | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td>{{ m.mrvlValue | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td>{{ m.borrowed | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td [class.neg]="m.ratio <= 36">{{ m.ratio }}%</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">Red rows: equity was 36% or less of the MRVL position. The Nov 5 sale of 745 shares cut the loan from $149.9k to $44.7k.</p>
+
+    <div class="rep__days rep__days--top">
+      @for (b of mhForcedAnswer; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>4. When you sold: the low or the high?</h2>
+    <p class="muted rep__cap">
+      The {{ mhLossSummary.days }} days with a stock loss of $2,000 or more lost {{ mhLossSummary.loss | currency: 'USD' : 'symbol' : '1.0-0' }}.
+      {{ mhLossSummary.higherDays }} of them were followed by a higher close 10 trading days later; {{ mhLossSummary.lowerDays }} kept falling.
+      {{ mhLossSummary.bouncedFivePct }} of the {{ mhLossSummary.days }} traded at least 5% above the sale price within 10 days.
+    </p>
+    <ul class="rep__bars">
+      @for (b of mhLossBars; track b.label) {
+        <li>
+          <span class="rep__bar-label">{{ b.label }}</span>
+          <span class="rep__bar-track"><span class="rep__bar-fill" [style.width.%]="signedWidth(mhLossBars, b.value)"></span></span>
+          <span class="rep__bar-value neg">{{ b.value | currency: 'USD' : 'symbol' : '1.0-0' }}</span>
+        </li>
+      }
+    </ul>
+    <p class="muted rep__cap">Chart: dollars lost on sales that were followed by a bounce, against sales that were followed by further falls.</p>
+
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Stock</th><th>Sold</th><th>Loss</th><th>Sale price</th><th>High in 10 days</th><th>Close after 10 days</th><th>Read</th></tr>
+        </thead>
+        <tbody>
+          @for (r of mhLossSales; track r.symbol + r.date) {
+            <tr>
+              <td>{{ r.symbol }}</td>
+              <td>{{ r.date }}</td>
+              <td class="neg">{{ r.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td>{{ r.sell | currency }}</td>
+              <td [ngClass]="tone(r.high10)">{{ r.high10 | number: '1.1-1' }}%</td>
+              <td [ngClass]="tone(r.close10)">{{ r.close10 | number: '1.1-1' }}%</td>
+              <td class="rep__left rep__wrap">{{ r.read }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">High and close are percent against the sale price. A later rise does not mean holding would have been right: the stock dipped further in between on several of these.</p>
+  </section>
+
+  <section class="rep__section">
+    <h2>5. Entries and holds: was a winner left to run, a loser left to fall?</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Trade</th><th>Buy</th><th>Sell</th><th>P&amp;L</th><th>Buy vs 20-day high</th><th>Run before buying (5 days)</th><th>Best during</th><th>Worst during</th><th>Read</th></tr>
+        </thead>
+        <tbody>
+          @for (e of mhEntries; track e.trade) {
+            <tr>
+              <td class="rep__left">{{ e.trade }}</td>
+              <td>{{ e.buy | currency }}</td>
+              <td>{{ e.sell | currency }}</td>
+              <td [ngClass]="tone(e.pnl)"><strong>{{ e.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+              <td>{{ e.fromHigh ? (e.fromHigh | number: '1.1-1') + '%' : '-' }}</td>
+              <td [ngClass]="tone(e.priorRun)">{{ e.priorRun ? (e.priorRun | number: '1.1-1') + '%' : '-' }}</td>
+              <td class="pos">{{ e.peak | number: '1.1-1' }}%</td>
+              <td class="neg">{{ e.trough | number: '1.1-1' }}%</td>
+              <td class="rep__left rep__wrap">{{ e.read }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">
+      Winning sales: {{ mhWinSummary.days }} days made {{ mhWinSummary.gain | currency: 'USD' : 'symbol' : '1.0-0' }}; {{ mhWinSummary.higherDays }} closed
+      higher 10 days later, and the average 10-day high was {{ mhWinSummary.avgHigh10 }}% above the sale price.
+    </p>
+    <div class="rep__days rep__days--top">
+      @for (b of mhHeldAnswer; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Key steps to take</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead><tr><th>#</th><th>Do this</th><th>Why</th></tr></thead>
+        <tbody>
+          @for (s of mhSteps; track s.step) {
+            <tr>
+              <td>{{ s.step }}</td>
+              <td class="rep__left rep__wrap"><strong>{{ s.rule }}</strong></td>
+              <td class="rep__left rep__wrap">{{ s.why }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">
+      Check the size, name and month breakdowns weekly on the Robinhood Performance report, Trade analysis section. The earlier lesson
+      <a routerLink="/markets/lessons/report/account-fall-review">why the account fell</a> has the full result by kind of trade.
+    </p>
+  </section>
+
+  <section class="rep__note">
+    <strong>Limits.</strong>
+    <ul class="rep__list">
+      @for (t of mhLimits; track $index) {
+        <li>{{ t }}</li>
+      }
+    </ul>
+  </section>
 } @else if (!known()) {
   <app-page-header eyebrow="Lessons" title="Review not found" subtitle="This lesson has no detail page." />
   <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>

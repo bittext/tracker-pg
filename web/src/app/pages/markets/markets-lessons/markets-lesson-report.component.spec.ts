@@ -16,7 +16,7 @@ describe('MarketsLessonReportComponent', () => {
     return fixture;
   }
 
-  for (const key of ['individual-deep-dive', 'ytd-vs-realized', 'trading-review', 'margin-buying-power', 'account-fall-review']) {
+  for (const key of ['individual-deep-dive', 'ytd-vs-realized', 'trading-review', 'margin-buying-power', 'account-fall-review', 'market-vs-holdings']) {
     it(`renders the ${key} review without errors`, () => {
       const el: HTMLElement = render(key).nativeElement;
       expect(el.textContent?.length ?? 0).toBeGreaterThan(200);

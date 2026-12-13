@@ -53,7 +53,7 @@ export const AF_SIZE_BARS: AfBar[] = [
 export const AF_BIG_LOSSES: { date: string; symbol: string; pnl: number; size: string; note: string }[] = [
   { date: 'Sep 2', symbol: 'MRVL', pnl: -78399, size: 'about 2,366 shares, about $487k', note: 'The position was larger than the account had ever been worth at its peak.' },
   { date: 'Oct 22', symbol: 'MRNA', pnl: -77663, size: 'about $322k', note: 'Three days after a large MRNA win, the same name was sized up and reversed.' },
-  { date: 'Whole period', symbol: 'HOOD', pnl: -39102, size: 'repeated trades', note: 'A high win rate with a few large losers.' },
+  { date: 'Sep 10', symbol: 'HOOD', pnl: -55109, size: '5,312 shares in two sales', note: 'Bought after a 16% one-day spike and sold 8.5% lower six days later.' },
 ];
 
 /** Prediction markets: the win rate needed to break even given the average win and loss. */
@@ -99,7 +99,7 @@ export interface AfPoint {
 export const AF_WHAT_WENT_WRONG: AfPoint[] = [
   {
     title: 'Two stock positions were too big',
-    text: 'MRVL on Sep 2 lost $78,399 on roughly $487k of stock, more than the account had ever been worth. MRNA on Oct 22 lost $77,663 on roughly $322k. Together with HOOD (-$39,102) they are more than the whole stock loss of $85,796.',
+    text: 'MRVL on Sep 2 lost $78,399 on roughly $487k of stock, more than the account had ever been worth. MRNA on Oct 22 lost $77,663 on roughly $322k. Together with HOOD (-$55,109 on Sep 10) they are more than the whole stock loss of $85,796.',
   },
   {
     title: 'Size, not accuracy, decided the result',
@@ -145,7 +145,7 @@ export const AF_STEPS: AfStep[] = [
   { step: '1', rule: 'Cap any single stock position near $5,000.', why: 'Both big losers were $300k to $490k positions. A cap this size makes a -20% move cost about $1,000.' },
   { step: '2', rule: 'Risk 1% to 2% of the account on a trade, with a stop set before you buy.', why: 'Decide the exit first. Do not let a stock decide it for you.' },
   { step: '3', rule: 'No margin for stock positions.', why: 'Borrowed money made the large positions possible and turned drops into account-size events.' },
-  { step: '4', rule: 'Two losses on one name and you are out of it for a month.', why: 'MRVL cost $153.2k and HOOD $39.1k through repeated trades on a name that had already hurt.' },
+  { step: '4', rule: 'Two losses on one name and you are out of it for a month.', why: 'MRVL cost $153.2k and HOOD $46.1k through repeated trades on a name that had already hurt.' },
   { step: '5', rule: 'Keep options small and defined-risk, and take partial profit at about 2x.', why: 'Options are the edge, but six trades carried it. Locking in part of a win turns that into a steadier result.' },
   { step: '6', rule: 'Pause prediction markets, or cap them at a small fixed amount per week.', why: 'The edge is negative at the current win rate and size. Trading 762 times makes it worse, not better.' },
   { step: '7', rule: 'Set a weekly loss limit of 5% of the account; stop trading for the week if you hit it.', why: 'Stops a bad run from becoming a big loss.' },

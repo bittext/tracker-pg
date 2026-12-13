@@ -285,3 +285,38 @@
     grid-template-columns: 8rem minmax(0, 1fr) 5rem;
   }
 }
+
+.rep__sub {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+.rep__days--top {
+  margin-top: 1rem;
+}
+
+.rep__barcol {
+  width: 9rem;
+  min-width: 6rem;
+}
+
+.rep__minibar {
+  display: block;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-border, #cbd5e1) 60%, transparent);
+}
+
+.rep__minibar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.rep__danger {
+  stroke: #b91c1c;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}

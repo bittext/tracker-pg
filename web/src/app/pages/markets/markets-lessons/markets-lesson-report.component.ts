@@ -34,6 +34,22 @@ import {
   AfBar,
 } from './account-fall-review.data';
 import {
+  MH_ENTRIES,
+  MH_FORCED_ANSWER,
+  MH_GROUPS,
+  MH_HELD_ANSWER,
+  MH_LIMITS,
+  MH_LOSS_SALES,
+  MH_LOSS_SALE_SUMMARY,
+  MH_MARGIN,
+  MH_MARKET_ANSWER,
+  MH_MONTHS,
+  MH_STEPS,
+  MH_STOCKS,
+  MH_WEEKS,
+  MH_WIN_SALE_SUMMARY,
+} from './market-vs-holdings.data';
+import {
   BP_CASH_STEPS,
   BP_EXCESS,
   BP_BUYING_POWER,
@@ -90,7 +106,49 @@ export class MarketsLessonReportComponent {
   readonly isTrading = computed(() => this.key().get('key') === 'trading-review');
   readonly isBuyingPower = computed(() => this.key().get('key') === 'margin-buying-power');
   readonly isFall = computed(() => this.key().get('key') === 'account-fall-review');
+  readonly isMarket = computed(() => this.key().get('key') === 'market-vs-holdings');
   readonly known = computed(() => this.key().get('key') === 'individual-deep-dive');
+
+  readonly mhWeeks = MH_WEEKS;
+  readonly mhGroups = MH_GROUPS;
+  readonly mhMonths = MH_MONTHS;
+  readonly mhStocks = MH_STOCKS;
+  readonly mhLossSales = MH_LOSS_SALES;
+  readonly mhLossSummary = MH_LOSS_SALE_SUMMARY;
+  readonly mhWinSummary = MH_WIN_SALE_SUMMARY;
+  readonly mhMargin = MH_MARGIN;
+  readonly mhEntries = MH_ENTRIES;
+  readonly mhMarketAnswer = MH_MARKET_ANSWER;
+  readonly mhForcedAnswer = MH_FORCED_ANSWER;
+  readonly mhHeldAnswer = MH_HELD_ANSWER;
+  readonly mhSteps = MH_STEPS;
+  readonly mhLimits = MH_LIMITS;
+  readonly mhMaxWeek = Math.max(...MH_WEEKS.map((w) => Math.abs(w.total)));
+  readonly mhMaxStock = Math.max(...MH_STOCKS.map((r) => Math.abs(r.total)));
+  readonly mhLossBars: AfBar[] = [
+    { label: 'Sold, then it bounced (9 days)', value: MH_LOSS_SALE_SUMMARY.higherLoss },
+    { label: 'Sold, then it kept falling (14 days)', value: MH_LOSS_SALE_SUMMARY.lowerLoss },
+  ];
+
+  /** Equity as a percent of the MRVL position, night by night, with the 30% line. */
+  readonly mhChart = (() => {
+    const w = CHART_W;
+    const h = CHART_H;
+    const max = 70;
+    const x = (i: number) => PAD_L + (i * (w - PAD_L - PAD_R)) / (MH_MARGIN.length - 1);
+    const y = (v: number) => PAD_T + (1 - v / max) * (h - PAD_T - PAD_B);
+    return {
+      points: MH_MARGIN.map((m, i) => `${x(i).toFixed(1)},${y(m.ratio).toFixed(1)}`).join(' '),
+      dots: MH_MARGIN.map((m, i) => ({ x: x(i), y: y(m.ratio), low: m.ratio <= 36 })),
+      xTicks: MH_MARGIN.map((m, i) => ({ label: m.date, x: x(i) })).filter((_, i) => i % 3 === 0 || i === MH_MARGIN.length - 1),
+      yTicks: [0, 10, 20, 30, 40, 50, 60, 70].map((v) => ({ y: y(v), label: v + '%' })),
+      line30: y(30),
+    };
+  })();
+
+  mhWidth(v: number, max: number): number {
+    return (Math.abs(v) / max) * 100;
+  }
 
   readonly afWindow = AF_WINDOW;
   readonly afPeak = AF_PEAK;
