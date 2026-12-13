@@ -35,6 +35,7 @@ import {
   RobinhoodPerformanceDetailDialogComponent,
 } from './robinhood-performance-detail-dialog.component';
 import { RhAccountPipe } from '../../../util/robinhood-account.pipe';
+import { RhTradeDiagnosticsComponent } from './rh-trade-diagnostics.component';
 
 interface LiveAccountRow {
   suffix: string;
@@ -60,7 +61,7 @@ interface SymbolPnlRow {
 @Component({
   selector: 'app-reports-finance-robinhood-performance',
   standalone: true,
-  imports: [RhAccountPipe, 
+  imports: [RhAccountPipe, RhTradeDiagnosticsComponent,
     CommonModule,
     FormsModule,
     MatButtonModule,

@@ -1,0 +1,290 @@
+<section class="dx" aria-labelledby="dx-heading">
+  <div class="dx__head">
+    <div>
+      <h3 id="dx-heading" class="dx__title">Trade analysis</h3>
+      <p class="dx__lead muted">
+        Every closed trade in {{ year }}, stocks and options from Robinhood's realized closings and prediction markets from the Predict
+        desk. Use it to see what actually pays and what keeps losing.
+      </p>
+    </div>
+    @if (accounts.length > 1) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="dx__account">
+        <mat-label>Account</mat-label>
+        <mat-select [(ngModel)]="account" (selectionChange)="onAccount()">
+          <mat-option value="">All accounts</mat-option>
+          @for (a of accounts; track a) {
+            <mat-option [value]="a">{{ a | rhAccount }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+  </div>
+
+  @if (empty) {
+    <p class="muted">No closed trades in {{ year }} yet.</p>
+  } @else {
+    @if (predictState === 'unavailable') {
+      <p class="dx__warn">Prediction-market closes could not be loaded, so only stocks and options are shown.</p>
+    }
+
+    @if (insightList.length) {
+      <ul class="dx__insights">
+        @for (i of insightList; track i.text) {
+          <li [class]="'dx__insight dx__insight--' + i.tone">{{ i.text }}</li>
+        }
+      </ul>
+    }
+
+    <h4 class="dx__sub">By kind of trade</h4>
+    <div class="dx__wrap">
+      <table class="dx__table">
+        <thead>
+          <tr>
+            <th>Kind</th>
+            <th class="dx__num">Closes</th>
+            <th class="dx__num">Net</th>
+            <th class="dx__num">Win rate</th>
+            <th class="dx__num">Break-even rate</th>
+            <th class="dx__num">Avg win</th>
+            <th class="dx__num">Avg loss</th>
+            <th class="dx__num">Gains / losses</th>
+            <th class="dx__num">Best</th>
+            <th class="dx__num">Worst</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of classes; track r.cls) {
+            <tr>
+              <th scope="row">{{ r.label }}</th>
+              <td class="dx__num">{{ r.n }}</td>
+              <td class="dx__num" [ngClass]="tone(r.net)">{{ r.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="dx__num">{{ r.winRate !== null ? (r.winRate | number: '1.0-0') + '%' : '—' }}</td>
+              <td class="dx__num" [class.neg]="r.winRate !== null && r.breakEvenWinRate !== null && r.winRate < r.breakEvenWinRate">
+                {{ r.breakEvenWinRate !== null ? (r.breakEvenWinRate | number: '1.0-0') + '%' : '—' }}
+              </td>
+              <td class="dx__num pos">{{ r.avgWin !== null ? (r.avgWin | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td>
+              <td class="dx__num neg">{{ r.avgLoss !== null ? (r.avgLoss | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td>
+              <td class="dx__num" [class.neg]="r.profitFactor !== null && r.profitFactor < 1">
+                {{ r.profitFactor !== null ? (r.profitFactor | number: '1.2-2') : '—' }}
+              </td>
+              <td class="dx__num pos">{{ r.best !== null ? (r.best | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td>
+              <td class="dx__num neg">{{ r.worst !== null ? (r.worst | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted dx__cap">
+      Break-even rate is the win rate at which the average win and average loss cancel out. When the win rate is below it (red), more trades lose
+      money. Gains / losses under 1.00 means the losers outweigh the winners.
+    </p>
+
+    <div class="dx__grid">
+      @if (stockConc; as c) {
+        <div>
+          <h4 class="dx__sub">Stocks: biggest losers and winners</h4>
+          <p class="muted dx__cap">
+            The 5 worst stock closes are {{ c.worstShareOfLosses !== null ? (c.worstShareOfLosses | number: '1.0-0') + '% of all stock losses' : 'the losses' }};
+            without them stocks would net {{ c.netWithoutWorst | currency: 'USD' : 'symbol' : '1.0-0' }}.
+          </p>
+          <table class="dx__table">
+            <thead><tr><th>Date</th><th>Symbol</th><th class="dx__num">P&amp;L</th></tr></thead>
+            <tbody>
+              @for (t of c.worst; track t.at + t.symbol) {
+                <tr><td>{{ t.day }}</td><th scope="row">{{ t.symbol }}</th><td class="dx__num neg">{{ t.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</td></tr>
+              }
+              @for (t of c.best; track t.at + t.symbol) {
+                <tr><td>{{ t.day }}</td><th scope="row">{{ t.symbol }}</th><td class="dx__num pos">{{ t.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (optionConc; as c) {
+        <div>
+          <h4 class="dx__sub">Options: biggest losers and winners</h4>
+          <p class="muted dx__cap">
+            The 5 best option closes are {{ c.bestShareOfGains !== null ? (c.bestShareOfGains | number: '1.0-0') + '% of all option gains' : 'the gains' }}.
+          </p>
+          <table class="dx__table">
+            <thead><tr><th>Date</th><th>Symbol</th><th class="dx__num">P&amp;L</th></tr></thead>
+            <tbody>
+              @for (t of c.worst; track t.at + t.symbol) {
+                <tr><td>{{ t.day }}</td><th scope="row">{{ t.symbol }}</th><td class="dx__num neg">{{ t.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</td></tr>
+              }
+              @for (t of c.best; track t.at + t.symbol) {
+                <tr><td>{{ t.day }}</td><th scope="row">{{ t.symbol }}</th><td class="dx__num pos">{{ t.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <h4 class="dx__sub">By size of the close</h4>
+    <p class="muted dx__cap">
+      Size is the cash value the position closed at. Stocks are cut at $10k, $30k and $60k; options by premium at $2.5k, $10k and $30k.
+    </p>
+    <div class="dx__grid">
+      @if (stockBuckets.length) {
+        <ng-container *ngTemplateOutlet="buckets; context: { title: 'Stocks', rows: stockBuckets }" />
+      }
+      @if (optionBuckets.length) {
+        <ng-container *ngTemplateOutlet="buckets; context: { title: 'Options', rows: optionBuckets }" />
+      }
+    </div>
+
+    @if (symbols.length) {
+      <h4 class="dx__sub">By symbol</h4>
+      <p class="muted dx__cap">
+        Stocks and options on the same name are added together. A flag means a net loss with three losses in a row now or five in a row at any time:
+        stop trading that name for a while.
+      </p>
+      <div class="dx__grid">
+        <div>
+          <table class="dx__table">
+            <thead>
+              <tr>
+                <th>Worst names</th>
+                <th class="dx__num">Closes</th>
+                <th class="dx__num">Win rate</th>
+                <th class="dx__num">Longest loss run</th>
+                <th class="dx__num">Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of worstSymbols(); track s.symbol) {
+                <tr [class.dx__row--flag]="s.flagged">
+                  <th scope="row">{{ s.symbol }}@if (s.flagged) { <span class="dx__flag">repeat loser</span> }</th>
+                  <td class="dx__num">{{ s.n }}</td>
+                  <td class="dx__num">{{ s.winRate !== null ? (s.winRate | number: '1.0-0') + '%' : '—' }}</td>
+                  <td class="dx__num">{{ s.maxLossStreak }}</td>
+                  <td class="dx__num" [ngClass]="tone(s.net)">{{ s.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <table class="dx__table">
+            <thead>
+              <tr>
+                <th>Best names</th>
+                <th class="dx__num">Closes</th>
+                <th class="dx__num">Win rate</th>
+                <th class="dx__num">Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of bestSymbols(); track s.symbol) {
+                <tr>
+                  <th scope="row">{{ s.symbol }}</th>
+                  <td class="dx__num">{{ s.n }}</td>
+                  <td class="dx__num">{{ s.winRate !== null ? (s.winRate | number: '1.0-0') + '%' : '—' }}</td>
+                  <td class="dx__num pos">{{ s.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+
+    <h4 class="dx__sub">By month</h4>
+    <div class="dx__wrap">
+      <table class="dx__table">
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th class="dx__num">Closes</th>
+            <th class="dx__num">Stocks</th>
+            <th class="dx__num">Options</th>
+            <th class="dx__num">Prediction</th>
+            <th class="dx__num">Stock win rate</th>
+            <th class="dx__num">Total</th>
+            <th class="dx__bar-col"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of months; track m.month) {
+            <tr>
+              <th scope="row">{{ m.month }}</th>
+              <td class="dx__num">{{ m.n }}</td>
+              <td class="dx__num" [ngClass]="tone(m.stock)">{{ m.stock | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="dx__num" [ngClass]="tone(m.option)">{{ m.option | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="dx__num" [ngClass]="tone(m.predict)">{{ m.predict | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="dx__num">{{ m.stockWinRate !== null ? (m.stockWinRate | number: '1.0-0') + '%' : '—' }}</td>
+              <td class="dx__num" [ngClass]="tone(m.total)"><strong>{{ m.total | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+              <td class="dx__bar-col">
+                <span class="dx__bar"><span class="dx__bar-fill" [class.dx__bar-fill--neg]="m.total < 0" [style.width.%]="barWidth(m.total)"></span></span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (predict; as p) {
+      <h4 class="dx__sub">Prediction markets</h4>
+      <p class="muted dx__cap">
+        {{ p.stats.n }} closes on {{ p.activeDays }} days, about {{ p.tradesPerDay | number: '1.0-1' }} a day.
+        @if (p.busiestDay) { Busiest day {{ p.busiestDay.day }} with {{ p.busiestDay.n }} closes. }
+        @if (p.worstDay) { Worst day {{ p.worstDay.day }}: {{ p.worstDay.net | currency: 'USD' : 'symbol' : '1.0-0' }}. }
+        These figures are before fees.
+      </p>
+      <div class="dx__grid">
+        <table class="dx__table">
+          <thead><tr><th>How it ended</th><th class="dx__num">Closes</th><th class="dx__num">Net</th></tr></thead>
+          <tbody>
+            @for (e of p.exits; track e.key) {
+              <tr>
+                <th scope="row">{{ e.label }}</th>
+                <td class="dx__num">{{ e.n }}</td>
+                <td class="dx__num" [ngClass]="tone(e.net)">{{ e.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <table class="dx__table">
+          <tbody>
+            <tr><th scope="row">Net</th><td class="dx__num" [ngClass]="tone(p.stats.net)">{{ p.stats.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td></tr>
+            <tr><th scope="row">Win rate</th><td class="dx__num">{{ p.stats.winRate !== null ? (p.stats.winRate | number: '1.0-0') + '%' : '—' }}</td></tr>
+            <tr>
+              <th scope="row">Break-even win rate</th>
+              <td class="dx__num" [class.neg]="p.stats.winRate !== null && p.stats.breakEvenWinRate !== null && p.stats.winRate < p.stats.breakEvenWinRate">
+                {{ p.stats.breakEvenWinRate !== null ? (p.stats.breakEvenWinRate | number: '1.0-0') + '%' : '—' }}
+              </td>
+            </tr>
+            <tr><th scope="row">Average win</th><td class="dx__num pos">{{ p.stats.avgWin !== null ? (p.stats.avgWin | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td></tr>
+            <tr><th scope="row">Average loss</th><td class="dx__num neg">{{ p.stats.avgLoss !== null ? (p.stats.avgLoss | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  <ng-template #buckets let-title="title" let-rows="rows">
+    <table class="dx__table">
+      <thead>
+        <tr>
+          <th>{{ title }}</th>
+          <th class="dx__num">Closes</th>
+          <th class="dx__num">Win rate</th>
+          <th class="dx__num">Avg loss</th>
+          <th class="dx__num">Net</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of rows; track b.label) {
+          <tr>
+            <th scope="row">{{ b.label }}</th>
+            <td class="dx__num">{{ b.n }}</td>
+            <td class="dx__num">{{ b.winRate !== null ? (b.winRate | number: '1.0-0') + '%' : '—' }}</td>
+            <td class="dx__num neg">{{ b.avgLoss !== null ? (b.avgLoss | currency: 'USD' : 'symbol' : '1.0-0') : '—' }}</td>
+            <td class="dx__num" [ngClass]="tone(b.net)">{{ b.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ng-template>
+</section>

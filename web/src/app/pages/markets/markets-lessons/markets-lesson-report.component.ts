@@ -13,6 +13,27 @@ import {
   DEEP_DIVE_START_VALUE,
 } from './individual-deep-dive.data';
 import {
+  AF_BETTER,
+  AF_BIG_LOSSES,
+  AF_CASH,
+  AF_CASH_BARS,
+  AF_CAVEATS,
+  AF_CLASSES,
+  AF_CLASS_BARS,
+  AF_NET,
+  AF_NOW,
+  AF_PEAK,
+  AF_PEAK_DATE,
+  AF_PREDICT,
+  AF_PREDICT_BARS,
+  AF_RESEARCH,
+  AF_SIZE_BARS,
+  AF_STEPS,
+  AF_WHAT_WENT_WRONG,
+  AF_WINDOW,
+  AfBar,
+} from './account-fall-review.data';
+import {
   BP_CASH_STEPS,
   BP_EXCESS,
   BP_BUYING_POWER,
@@ -68,7 +89,33 @@ export class MarketsLessonReportComponent {
   readonly isYtd = computed(() => this.key().get('key') === 'ytd-vs-realized');
   readonly isTrading = computed(() => this.key().get('key') === 'trading-review');
   readonly isBuyingPower = computed(() => this.key().get('key') === 'margin-buying-power');
+  readonly isFall = computed(() => this.key().get('key') === 'account-fall-review');
   readonly known = computed(() => this.key().get('key') === 'individual-deep-dive');
+
+  readonly afWindow = AF_WINDOW;
+  readonly afPeak = AF_PEAK;
+  readonly afPeakDate = AF_PEAK_DATE;
+  readonly afNow = AF_NOW;
+  readonly afNet = AF_NET;
+  readonly afClasses = AF_CLASSES;
+  readonly afClassBars = AF_CLASS_BARS;
+  readonly afSizeBars = AF_SIZE_BARS;
+  readonly afBigLosses = AF_BIG_LOSSES;
+  readonly afPredict = AF_PREDICT;
+  readonly afPredictBars = AF_PREDICT_BARS;
+  readonly afCash = AF_CASH;
+  readonly afCashBars = AF_CASH_BARS;
+  readonly afWrong = AF_WHAT_WENT_WRONG;
+  readonly afBetter = AF_BETTER;
+  readonly afSteps = AF_STEPS;
+  readonly afResearch = AF_RESEARCH;
+  readonly afCaveats = AF_CAVEATS;
+
+  /** Width (percent) of a signed bar against the largest bar in its chart. */
+  signedWidth(bars: AfBar[], value: number): number {
+    const max = Math.max(...bars.map((b) => Math.abs(b.value)), 1);
+    return (Math.abs(value) / max) * 100;
+  }
 
   readonly bpShot = BP_SCREENSHOT;
   readonly bpExcess = BP_EXCESS;

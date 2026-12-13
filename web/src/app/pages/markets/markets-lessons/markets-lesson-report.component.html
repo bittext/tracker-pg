@@ -338,6 +338,209 @@
       buying power and cash for each reading.
     </p>
   </section>
+} @else if (isFall()) {
+  <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
+  <app-page-header
+    eyebrow="Lessons"
+    title="Individual (3370): why the account fell from its peak, and what to change"
+    subtitle="Built Dec 13 2026 from Robinhood's per-trade realized history, {{ afWindow }}: 54 option, 195 stock and 762 prediction-market closings. Includes the other research done in the same session."
+  />
+
+  <div class="rep__stats">
+    <div class="rep__stat">
+      <strong>{{ afPeak | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Account value at the peak ({{ afPeakDate }})</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>{{ afNow | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Account value now</span>
+    </div>
+    <div class="rep__stat rep__stat--pos">
+      <strong>{{ afNet | currency: 'USD' : 'symbol' : '1.0-0' }}</strong><span>Net realized trading result</span>
+    </div>
+    <div class="rep__stat rep__stat--neg">
+      <strong>-$138,200</strong><span>Net cash taken out (approx.)</span>
+    </div>
+  </div>
+
+  <p class="rep__summary">
+    The question was: what went wrong, why did the account fall, and what should change. Trading made money overall: options earned
+    $176,776 while stocks lost $85,796 and prediction markets lost $17,185. The account still fell because two oversized stock positions
+    cost about $156k, prediction markets lost steadily, and about $138k more was taken out than was put in. The fix is mainly position size,
+    not picking better stocks.
+  </p>
+
+  <section class="rep__section">
+    <h2>Realized result by kind of trade</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Kind</th><th>Closings</th><th>Net</th><th>Win rate</th><th>Avg win</th><th>Avg loss</th><th>Gains / losses</th><th>Note</th></tr>
+        </thead>
+        <tbody>
+          @for (r of afClasses; track r.label) {
+            <tr>
+              <td>{{ r.label }}</td>
+              <td>{{ r.closings ?? '-' }}</td>
+              <td [ngClass]="tone(r.net)">{{ r.net | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td>{{ r.winRate !== null ? r.winRate + '%' : '-' }}</td>
+              <td class="pos">{{ r.avgWin !== null ? (r.avgWin | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td class="neg">{{ r.avgLoss !== null ? (r.avgLoss | currency: 'USD' : 'symbol' : '1.0-0') : '-' }}</td>
+              <td [class.neg]="r.ratio !== null && r.ratio < 1">{{ r.ratio !== null ? (r.ratio | number: '1.2-2') : '-' }}</td>
+              <td class="rep__left rep__wrap">{{ r.note }}</td>
+            </tr>
+          }
+          <tr>
+            <td><strong>Total</strong></td>
+            <td></td>
+            <td [ngClass]="tone(afNet)"><strong>{{ afNet | currency: 'USD' : 'symbol' : '1.0-0' }}</strong></td>
+            <td colspan="5"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ng-container *ngTemplateOutlet="bars; context: { rows: afClassBars, unit: '$' }" />
+    <p class="muted rep__cap">Chart: realized net in dollars by kind of trade.</p>
+  </section>
+
+  <section class="rep__section">
+    <h2>Size is what decided the stock result</h2>
+    <p class="muted rep__cap">
+      Stock closes by the cash value they closed at. Closes over $60k lost $101.8k; all smaller closes together made $16.0k.
+    </p>
+    <ng-container *ngTemplateOutlet="bars; context: { rows: afSizeBars, unit: '$' }" />
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead>
+          <tr><th>Date</th><th>Symbol</th><th>P&amp;L</th><th>Size</th><th>What happened</th></tr>
+        </thead>
+        <tbody>
+          @for (b of afBigLosses; track b.symbol + b.date) {
+            <tr>
+              <td>{{ b.date }}</td>
+              <td>{{ b.symbol }}</td>
+              <td class="neg">{{ b.pnl | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="rep__left">{{ b.size }}</td>
+              <td class="rep__left rep__wrap">{{ b.note }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Prediction markets: the odds were against you</h2>
+    <p class="muted rep__cap">
+      {{ afPredict.trades }} closings from {{ afPredict.start }}. The average win was {{ afPredict.avgWin | currency: 'USD' : 'symbol' : '1.0-0' }}
+      and the average loss {{ afPredict.avgLoss | currency: 'USD' : 'symbol' : '1.0-0' }}, so the win rate needed to break even is
+      loss / (win + loss) = 637 / (355 + 637) = {{ afPredict.breakEven }}%. The actual rate was {{ afPredict.winRate }}%, and the result was
+      {{ afPredict.net | currency: 'USD' : 'symbol' : '1.0-0' }}.
+    </p>
+    <ng-container *ngTemplateOutlet="bars; context: { rows: afPredictBars, unit: '%' }" />
+  </section>
+
+  <section class="rep__section">
+    <h2>Cash taken out versus what trading made</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead><tr><th>Item</th><th>Amount</th><th>Note</th></tr></thead>
+        <tbody>
+          @for (c of afCash; track c.label) {
+            <tr>
+              <td>{{ c.label }}</td>
+              <td [ngClass]="tone(c.amount)">{{ c.amount | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+              <td class="rep__left rep__wrap">{{ c.note }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ng-container *ngTemplateOutlet="bars; context: { rows: afCashBars, unit: '$' }" />
+    <p class="muted rep__cap">Chart: net cash taken out, Jul to Dec, against the realized trading result.</p>
+  </section>
+
+  <section class="rep__section">
+    <h2>What went wrong</h2>
+    <div class="rep__days">
+      @for (b of afWrong; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>What is better now</h2>
+    <div class="rep__days">
+      @for (b of afBetter; track b.title) {
+        <article class="rep__day"><h3>{{ b.title }}</h3><p>{{ b.text }}</p></article>
+      }
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Other research in the same session</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead><tr><th>Topic</th><th>What was found</th></tr></thead>
+        <tbody>
+          @for (r of afResearch; track r.topic) {
+            <tr>
+              <td class="rep__wrap">{{ r.topic }}</td>
+              <td class="rep__left rep__wrap">{{ r.finding }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="rep__section">
+    <h2>Key steps to take</h2>
+    <div class="rep__table-wrap">
+      <table class="rep__table">
+        <thead><tr><th>#</th><th>Do this</th><th>Why</th></tr></thead>
+        <tbody>
+          @for (s of afSteps; track s.step) {
+            <tr>
+              <td>{{ s.step }}</td>
+              <td class="rep__left rep__wrap"><strong>{{ s.rule }}</strong></td>
+              <td class="rep__left rep__wrap">{{ s.why }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="muted rep__cap">
+      Check these weekly on the Robinhood Performance report, Trade analysis section: results by size, by name and for prediction markets.
+    </p>
+  </section>
+
+  <section class="rep__note">
+    <strong>Limits.</strong>
+    <ul class="rep__list">
+      @for (t of afCaveats; track $index) {
+        <li>{{ t }}</li>
+      }
+    </ul>
+  </section>
+
+  <ng-template #bars let-rows="rows" let-unit="unit">
+    <ul class="rep__bars">
+      @for (b of rows; track b.label) {
+        <li>
+          <span class="rep__bar-label">{{ b.label }}</span>
+          <span class="rep__bar-track">
+            <span class="rep__bar-fill" [style.width.%]="signedWidth(rows, b.value)" [style.background]="b.value >= 0 ? '#15803d' : '#b91c1c'"></span>
+          </span>
+          <span class="rep__bar-value" [ngClass]="unit === '%' ? '' : tone(b.value)">
+            {{ unit === '%' ? b.value + '%' : (b.value | currency: 'USD' : 'symbol' : '1.0-0') }}
+          </span>
+          @if (b.note) {
+            <span class="muted rep__bar-note">{{ b.note }}</span>
+          }
+        </li>
+      }
+    </ul>
+  </ng-template>
 } @else if (!known()) {
   <app-page-header eyebrow="Lessons" title="Review not found" subtitle="This lesson has no detail page." />
   <a routerLink="/markets/lessons" class="rep__back"><mat-icon>arrow_back</mat-icon> Back to lessons</a>
