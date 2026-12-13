@@ -1,6 +1,7 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withNavigationErrorHandler } from '@angular/router';
+import { browserReloadDeps, isChunkLoadError, reloadForNewBuild } from './util/chunk-reload';
 import { provideAnimations } from '@angular/platform-browser/animations';
 
 import { authInterceptor } from './interceptors/auth.interceptor';
@@ -15,7 +16,16 @@ assertAppNavRegistryValid();
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideRouter(routes),
+    provideRouter(
+      routes,
+      withNavigationErrorHandler((nav) => {
+        // A tab left open across a deploy asks for lazy files that no longer exist: reload onto the new build.
+        if (isChunkLoadError(nav.error) && reloadForNewBuild(nav.url, browserReloadDeps())) {
+          return;
+        }
+        throw nav.error;
+      }),
+    ),
     provideHttpClient(withInterceptors([authInterceptor, stepUpInterceptor, managementDeskInterceptor, swrCacheInterceptor])),
     provideAnimations(),
   ],
