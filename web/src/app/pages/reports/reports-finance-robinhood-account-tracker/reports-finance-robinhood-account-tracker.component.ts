@@ -78,7 +78,7 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
 
-  private static readonly AUTO_REFRESH_MS = 60_000;
+  private static readonly AUTO_REFRESH_MS = 15 * 60_000;
 
   /** Fixed account suffix (for example the Roth IRA ••••2835). Wins over {@link accountKind}. */
   @Input() suffix = '';
