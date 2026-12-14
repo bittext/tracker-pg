@@ -61,6 +61,7 @@ public class RobinhoodAgenticService {
     private final RobinhoodAgenticTokenService tokenService;
     private final RobinhoodAccountTrackerConfigService accountTrackerConfigService;
     private final AppUserRepository appUserRepository;
+    private final org.springframework.transaction.PlatformTransactionManager transactionManager;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Transactional(readOnly = true)
@@ -178,7 +179,13 @@ public class RobinhoodAgenticService {
             RobinhoodAgenticConnection conn = connectionRepository
                     .findByOwnerUserId(ownerUserId)
                     .orElseThrow();
-            RobinhoodAgenticSyncResultDto result = runSync(conn);
+            // The Robinhood call can take seconds, so it runs before any database transaction opens; only the
+            // saving of its result holds a connection.
+            requireFeature();
+            JsonNode fetched = tokenService.syncAllAccounts(conn);
+            RobinhoodAgenticSyncResultDto result = new org.springframework.transaction.support.TransactionTemplate(
+                            transactionManager)
+                    .execute(status -> runSync(conn, fetched));
             return List.of(result.message());
         } catch (Exception e) {
             log.warn("RH Accounts Track live sync failed for user {}", ownerUserId, e);
@@ -219,13 +226,18 @@ public class RobinhoodAgenticService {
     }
 
     private RobinhoodAgenticSyncResultDto runSync(RobinhoodAgenticConnection conn) {
+        return runSync(conn, null);
+    }
+
+    /** {@code fetched} is a sync result already pulled from the sidecar; null pulls it here. */
+    private RobinhoodAgenticSyncResultDto runSync(RobinhoodAgenticConnection conn, JsonNode fetched) {
         requireFeature();
         Instant started = Instant.now();
         RobinhoodAgenticSyncLog logRow = new RobinhoodAgenticSyncLog();
         logRow.setOwnerUserId(conn.getOwnerUserId());
         logRow.setStartedAt(started);
         try {
-            JsonNode result = tokenService.syncAllAccounts(conn);
+            JsonNode result = fetched != null ? fetched : tokenService.syncAllAccounts(conn);
             if (!result.path("ok").asBoolean(false)) {
                 throw new IllegalStateException("Sidecar sync returned ok=false");
             }
