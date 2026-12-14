@@ -92,19 +92,29 @@ public interface RobinhoodRhDailySnapshotRepository extends JpaRepository<Robinh
             """)
     List<RhScheduledTotalRow> findScheduledTotalsAsc(@Param("ownerUserId") long ownerUserId);
 
-    /** Latest capture per account (hourly, manual, or 9 PM close) for open-period endings. */
+    /**
+     * Latest capture per account (hourly, manual, or 9 PM close) for open-period endings. One ordered pass over
+     * idx_rh_daily_snapshot_owner_suffix_at; a correlated MAX() per row was far slower on thousands of rows.
+     */
     @Query(
-            """
-            SELECT new com.svp.tracker.finance.dto.RhScheduledTotalRow(
-                s.snapshotDate, s.accountSuffix, s.totalAccountValue)
-            FROM RobinhoodRhDailySnapshot s
-            WHERE s.ownerUserId = :ownerUserId
-              AND s.snapshotAt = (
-                SELECT MAX(x.snapshotAt) FROM RobinhoodRhDailySnapshot x
-                WHERE x.ownerUserId = :ownerUserId AND x.accountSuffix = s.accountSuffix
-              )
-            """)
-    List<RhScheduledTotalRow> findLatestTotalsBySuffix(@Param("ownerUserId") long ownerUserId);
+            value =
+                    """
+                    SELECT DISTINCT ON (account_suffix) snapshot_date, account_suffix, total_account_value
+                    FROM robinhood_rh_daily_snapshot
+                    WHERE owner_user_id = :ownerUserId
+                    ORDER BY account_suffix, snapshot_at DESC
+                    """,
+            nativeQuery = true)
+    List<Object[]> findLatestTotalsBySuffixRaw(@Param("ownerUserId") long ownerUserId);
+
+    default List<RhScheduledTotalRow> findLatestTotalsBySuffix(long ownerUserId) {
+        return findLatestTotalsBySuffixRaw(ownerUserId).stream()
+                .map(r -> new RhScheduledTotalRow(
+                        r[0] instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) r[0],
+                        (String) r[1],
+                        r[2] instanceof java.math.BigDecimal b ? b : new java.math.BigDecimal(r[2].toString())))
+                .toList();
+    }
 
     List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndSnapshotDateAndCaptureKind(
             long ownerUserId, LocalDate snapshotDate, String captureKind);
