@@ -43,6 +43,7 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** All Robinhood accounts: CSV cash flows (individual) + synced holdings/portfolio since Apr 5 2026. */
@@ -68,17 +69,22 @@ public class RobinhoodRhAccountsTrackService {
     private final RobinhoodRhHoldingQuoteService holdingQuoteService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Transactional
+    /**
+     * The build runs without a surrounding transaction on purpose: it can sync with the Robinhood sidecar over the
+     * network, and holding a pooled database connection for that wait exhausts the pool. Each repository read and
+     * the config service calls open their own short transactions.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RobinhoodRhAccountsTrackDto build() {
         return build(true);
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RobinhoodRhAccountsTrackDto build(boolean syncLatest) {
         return buildForOwner(currentUser.requireUserId(), syncLatest);
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RobinhoodRhAccountsTrackDto buildForOwner(long ownerUserId, boolean syncLatest) {
         List<String> syncNotes = List.of();
         if (syncLatest) {

@@ -14,7 +14,10 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:tracker}
     driver-class-name: org.postgresql.Driver
     hikari:
-      maximum-pool-size: 10
+      maximum-pool-size: ${TRACKER_DB_POOL_SIZE:20}
+      # Logs a stack trace for any connection held longer than this, so a request that holds the pool
+      # (for example during a slow Robinhood sidecar call) shows up in the API log.
+      leak-detection-threshold: ${TRACKER_DB_LEAK_DETECTION_MS:30000}
   jpa:
     hibernate:
       # Never auto-create or drop schema from entities — only Flyway migrations change the DDL.

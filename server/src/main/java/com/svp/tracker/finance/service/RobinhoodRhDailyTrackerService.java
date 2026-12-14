@@ -750,18 +750,15 @@ public class RobinhoodRhDailyTrackerService {
     }
 
     /** Called by scheduled job — no HTTP user context. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RobinhoodRhDailyCaptureResultDto captureIntradaySnapshotsForOwner(long ownerUserId, Instant snapshotAt) {
         return captureForOwner(ownerUserId, snapshotAt, RobinhoodRhDailyCaptureKind.INTRADAY, false);
     }
 
     /** Called by scheduled job — no HTTP user context. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RobinhoodRhDailyCaptureResultDto captureScheduledSnapshotsForOwner(long ownerUserId, Instant snapshotAt) {
         return captureForOwner(ownerUserId, snapshotAt, RobinhoodRhDailyCaptureKind.SCHEDULED, false);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RobinhoodRhDailyCaptureResultDto captureManualSnapshotsForOwner(long ownerUserId, Instant snapshotAt) {
         return captureForOwner(ownerUserId, snapshotAt, RobinhoodRhDailyCaptureKind.MANUAL, true);
     }
@@ -775,7 +772,15 @@ public class RobinhoodRhDailyTrackerService {
                     0,
                     "Daily Tracker is not enabled for your account.");
         }
+        // Build (and sync with the Robinhood sidecar) without holding a database connection, then save in a
+        // short transaction of its own.
         RobinhoodRhAccountsTrackDto track = rhAccountsTrackService.buildForOwner(ownerUserId, syncLatest);
+        return selfProvider.getObject().saveCapture(ownerUserId, snapshotAt, captureKind, track);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public RobinhoodRhDailyCaptureResultDto saveCapture(
+            long ownerUserId, Instant snapshotAt, String captureKind, RobinhoodRhAccountsTrackDto track) {
         LocalDate snapshotDate = snapshotAt.atZone(CENTRAL).toLocalDate();
         Instant now = Instant.now();
         int captured = 0;
