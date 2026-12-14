@@ -187,6 +187,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">Options</th>
                   <th class="sum__r">Total</th>
                   <th class="sum__bar-col"></th>
+                  <th class="sum__r" title="Account change as a percent of the account value at the start of the week">Account %</th>
                   <th class="sum__r">S&amp;P 500</th>
                   <th class="sum__r">NASDAQ 100</th>
                   <th class="sum__r">Semis</th>
@@ -220,6 +221,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                         ></span>
                       </span>
                     </td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.accountChangePct)" [class.sum__neg]="isLoss(w.accountChangePct)">
+                      {{ pctText(w.accountChangePct) }}
+                    </td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.spx)" [class.sum__neg]="isLoss(w.spx)">{{ pctText(w.spx) }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.ndx)" [class.sum__neg]="isLoss(w.ndx)">{{ pctText(w.ndx) }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.smh)" [class.sum__neg]="isLoss(w.smh)">{{ pctText(w.smh) }}</td>
@@ -229,7 +233,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="9" class="muted">
+                    <td colspan="10" class="muted">
                       {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
@@ -260,6 +264,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <th class="sum__r">Stocks</th>
                     <th class="sum__r">Options</th>
                     <th class="sum__r">Total</th>
+                    <th class="sum__r" title="Account change as a percent of the account value at the start of the month">Account %</th>
                     <th class="sum__r">S&amp;P 500</th>
                     <th class="sum__r">NASDAQ 100</th>
                     <th class="sum__r">Semis</th>
@@ -278,6 +283,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       <td class="sum__r" [class.sum__pos]="isGain(m.options)" [class.sum__neg]="isLoss(m.options)">{{ money(m.options) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.total)" [class.sum__neg]="isLoss(m.total)">
                         <strong>{{ money(m.total) }}</strong>
+                      </td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.accountChangePct)" [class.sum__neg]="isLoss(m.accountChangePct)">
+                        {{ pctText(m.accountChangePct) }}
                       </td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.spx)" [class.sum__neg]="isLoss(m.spx)">{{ pctText(m.spx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.ndx)" [class.sum__neg]="isLoss(m.ndx)">{{ pctText(m.ndx) }}</td>
@@ -690,18 +698,24 @@ export class AccountsSummaryHeaderComponent implements OnInit {
 
   /** Account value change per week (after deposits and withdrawals), oldest first. */
   private accountWeeks(): AccountWeek[] {
+    return this.accountPeriods('week');
+  }
+
+  private accountPeriods(period: 'week' | 'month'): AccountWeek[] {
     const suffix = this.scopeSuffix();
-    const cache = this.weeksCache;
+    const cache = this.periodsCache[period];
     if (cache && cache.daily === this.daily && cache.suffix === suffix) {
       return cache.weeks;
     }
-    const weeks = buildAccountWeeks(this.daily, suffix);
-    this.weeksCache = { daily: this.daily, suffix, weeks };
+    const weeks = buildAccountWeeks(this.daily, suffix, period);
+    this.periodsCache[period] = { daily: this.daily, suffix, weeks };
     return weeks;
   }
 
-  private weeksCache: { daily: RobinhoodRhDailyTrackerReportDto | null; suffix: string | null; weeks: AccountWeek[] } | null =
-    null;
+  private periodsCache: Record<
+    'week' | 'month',
+    { daily: RobinhoodRhDailyTrackerReportDto | null; suffix: string | null; weeks: AccountWeek[] } | null
+  > = { week: null, month: null };
 
   /** Every week with closed trades for the chosen scope, oldest first, with the account change beside it. */
   weekRows(): RealizedRow[] {
@@ -711,8 +725,12 @@ export class AccountsSummaryHeaderComponent implements OnInit {
     if (cache && cache.progress === key && cache.daily === this.daily && cache.suffix === suffix) {
       return cache.rows;
     }
-    const changes = new Map(this.accountWeeks().map((w) => [w.weekOf, w.change]));
-    const rows = realizedRows(key?.weeks, suffix).map((r) => ({ ...r, accountChange: changes.get(r.start) ?? null }));
+    const changes = new Map(this.accountWeeks().map((w) => [w.weekOf, w]));
+    const rows = realizedRows(key?.weeks, suffix).map((r) => ({
+      ...r,
+      accountChange: changes.get(r.start)?.change ?? null,
+      accountChangePct: changes.get(r.start)?.changePct ?? null,
+    }));
     // The week in progress is always listed, even before its first closed trade.
     const latest = this.accountWeeks().at(-1);
     if (latest && !rows.some((r) => r.start === latest.weekOf)) {
@@ -726,6 +744,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         smh: null,
         partial: true,
         accountChange: latest.change,
+        accountChangePct: latest.changePct,
       });
     }
     this.rowsCache = { progress: key, daily: this.daily, suffix, rows };
@@ -740,7 +759,12 @@ export class AccountsSummaryHeaderComponent implements OnInit {
   } | null = null;
 
   monthRows(): RealizedRow[] {
-    return realizedRows(this.weeklyProgress?.months, this.scopeSuffix());
+    const changes = new Map(this.accountPeriods('month').map((m) => [m.weekOf, m]));
+    return realizedRows(this.weeklyProgress?.months, this.scopeSuffix()).map((r) => ({
+      ...r,
+      accountChange: changes.get(r.start)?.change ?? null,
+      accountChangePct: changes.get(r.start)?.changePct ?? null,
+    }));
   }
 
   /** Weeks shown in the table, newest first. */

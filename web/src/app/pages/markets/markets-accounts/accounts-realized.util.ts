@@ -12,6 +12,8 @@ export interface RealizedRow {
   partial: boolean;
   /** Account value change after deposits and withdrawals for the same week; null when not known. */
   accountChange?: number | null;
+  /** That change as a percent of the account value at the start of the period; null when unknown. */
+  accountChangePct?: number | null;
 }
 
 /**

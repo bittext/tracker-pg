@@ -3,7 +3,7 @@ import { latestForAccount } from '../../reports/reports-finance-robinhood-accoun
 
 /** One week (Monday to Sunday) of an account, or of all accounts together. */
 export interface AccountWeek {
-  /** Monday of the week, YYYY-MM-DD. */
+  /** Monday of the week (or first of the month for monthly rows), YYYY-MM-DD. */
   weekOf: string;
   /** Value at the end of the previous week; null for the first week on record. */
   start: number | null;
@@ -34,7 +34,10 @@ function mondayOf(isoDate: string): string {
 export function buildAccountWeeks(
   daily: RobinhoodRhDailyTrackerReportDto | null | undefined,
   suffix: string | null,
+  period: 'week' | 'month' = 'week',
 ): AccountWeek[] {
+  // The key of the period a date falls in: its Monday for weeks, the first of the month for months.
+  const keyOf = (isoDate: string): string => (period === 'month' ? `${isoDate.slice(0, 7)}-01` : mondayOf(isoDate));
   const closes = (daily?.days ?? [])
     .filter((d) => d.hasScheduledSnapshot)
     .map((d) => {
@@ -65,7 +68,7 @@ export function buildAccountWeeks(
 
   const byWeek = new Map<string, typeof closes>();
   for (const c of closes) {
-    const key = mondayOf(c.date);
+    const key = keyOf(c.date);
     byWeek.set(key, [...(byWeek.get(key) ?? []), c]);
   }
 
@@ -109,7 +112,7 @@ export function buildAccountWeeks(
       }
     }
     if (anyLive) {
-      const liveWeek = mondayOf(new Date(newest).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }));
+      const liveWeek = keyOf(new Date(newest).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }));
       if (liveWeek === last.weekOf) {
         last.end = liveValue;
         last.change += extra;
