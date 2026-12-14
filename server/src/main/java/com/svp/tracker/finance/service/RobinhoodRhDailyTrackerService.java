@@ -120,8 +120,21 @@ public class RobinhoodRhDailyTrackerService {
                 .orElse(false);
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Builds from every snapshot of the year (thousands of rows with holdings JSON). It deliberately runs without
+     * a surrounding transaction: each repository read is its own short one, so the minute of in-memory work does
+     * not hold a pooled database connection.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RobinhoodRhDailyTrackerReportDto buildReport(int year, List<Integer> months) {
+        try {
+            return buildReportInternal(year, months);
+        } finally {
+            priorIndexCache.remove();
+        }
+    }
+
+    private RobinhoodRhDailyTrackerReportDto buildReportInternal(int year, List<Integer> months) {
         long ownerUserId = currentUser.requireUserId();
         boolean scheduledOwner = isScheduledCaptureOwner(ownerUserId);
         LocalDate yearStart = LocalDate.of(year, 1, 1);
@@ -1397,6 +1410,69 @@ public class RobinhoodRhDailyTrackerService {
                 event.getDeltaPercent());
     }
 
+    /**
+     * Per-request index of the loaded rows: each account's rows by time (for the prior-capture lookup) and each
+     * row's holdings quantities parsed once. Without it the report scanned every row for every row and parsed
+     * the holdings JSON of both rows each time, which took tens of seconds for a year of hourly captures.
+     */
+    private static final class PriorIndex {
+        final List<RobinhoodRhDailySnapshot> source;
+        final Map<String, List<RobinhoodRhDailySnapshot>> bySuffix = new HashMap<>();
+        final Map<Long, Map<String, BigDecimal>> quantities = new HashMap<>();
+
+        PriorIndex(List<RobinhoodRhDailySnapshot> rows) {
+            this.source = rows;
+            for (RobinhoodRhDailySnapshot r : rows) {
+                if (r.getSnapshotAt() != null && r.getAccountSuffix() != null) {
+                    bySuffix.computeIfAbsent(r.getAccountSuffix(), k -> new ArrayList<>()).add(r);
+                }
+            }
+            for (List<RobinhoodRhDailySnapshot> list : bySuffix.values()) {
+                list.sort(Comparator.comparing(RobinhoodRhDailySnapshot::getSnapshotAt));
+            }
+        }
+
+        /** Newest row of the account captured strictly before {@code before}; null when none. */
+        RobinhoodRhDailySnapshot priorBefore(String suffix, Instant before) {
+            List<RobinhoodRhDailySnapshot> list = bySuffix.get(suffix);
+            if (list == null) {
+                return null;
+            }
+            int lo = 0;
+            int hi = list.size() - 1;
+            RobinhoodRhDailySnapshot found = null;
+            while (lo <= hi) {
+                int mid = (lo + hi) >>> 1;
+                if (list.get(mid).getSnapshotAt().isBefore(before)) {
+                    found = list.get(mid);
+                    lo = mid + 1;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+            return found;
+        }
+
+        Map<String, BigDecimal> quantitiesOf(RobinhoodRhDailySnapshot row) {
+            Long id = row.getId();
+            if (id == null) {
+                return RobinhoodRhDailySnapshotCompare.holdingsQuantityByPositionKey(row);
+            }
+            return quantities.computeIfAbsent(id, k -> RobinhoodRhDailySnapshotCompare.holdingsQuantityByPositionKey(row));
+        }
+    }
+
+    private final ThreadLocal<PriorIndex> priorIndexCache = new ThreadLocal<>();
+
+    private PriorIndex priorIndex(List<RobinhoodRhDailySnapshot> allRows) {
+        PriorIndex index = priorIndexCache.get();
+        if (index == null || index.source != allRows) {
+            index = new PriorIndex(allRows);
+            priorIndexCache.set(index);
+        }
+        return index;
+    }
+
     private boolean positionsChangedFromPrior(
             long ownerUserId, RobinhoodRhDailySnapshot current, List<RobinhoodRhDailySnapshot> allRows) {
         String suffix = current.getAccountSuffix();
@@ -1409,12 +1485,12 @@ public class RobinhoodRhDailyTrackerService {
         if (at == null) {
             return false;
         }
-        Optional<RobinhoodRhDailySnapshot> priorOpt =
-                RobinhoodRhDailySnapshotCompare.findPriorSnapshotInMemory(allRows, ownerUserId, suffix.trim(), at);
-        if (priorOpt.isEmpty()) {
+        PriorIndex index = priorIndex(allRows);
+        RobinhoodRhDailySnapshot prior = index.priorBefore(suffix.trim(), at);
+        if (prior == null) {
             return false;
         }
-        return RobinhoodRhDailySnapshotCompare.positionsChanged(priorOpt.get(), current);
+        return !index.quantitiesOf(prior).equals(index.quantitiesOf(current));
     }
 
     private RobinhoodRhDailyTrackerAccountCellDto buildScheduledAccountCell(
