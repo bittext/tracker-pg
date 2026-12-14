@@ -41,7 +41,9 @@
     </div>
   </header>
 
-  <app-account-cash-move [suffix]="activeSuffix()" [accountLabel]="title" />
+  @defer (on idle) {
+    <app-account-cash-move [suffix]="activeSuffix()" [accountLabel]="title" />
+  }
 
   @if (showContributions) {
     <section class="rc" aria-label="Contributions">
