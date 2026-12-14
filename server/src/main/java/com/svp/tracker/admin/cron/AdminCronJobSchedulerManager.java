@@ -76,7 +76,7 @@ public class AdminCronJobSchedulerManager {
                                 task,
                                 new CronTrigger(
                                         AdminCronJobScheduleSupport.normalizeCronExpression(job.getCronExpression()),
-                                        ZoneId.of(job.getZoneId())));
+                                        AdminCronJobScheduleSupport.zoneOf(job.getZoneId())));
                         case "FIXED_DELAY" -> taskScheduler.scheduleWithFixedDelay(
                                 task,
                                 Instant.now().plusMillis(Math.max(0L, job.getInitialDelayMs())),

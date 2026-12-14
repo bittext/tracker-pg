@@ -203,6 +203,11 @@ public class AdminCronJobService {
             if (request.zoneId() == null || request.zoneId().isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "zoneId is required for CRON jobs");
             }
+            try {
+                AdminCronJobScheduleSupport.zoneOf(request.zoneId());
+            } catch (Exception e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown time zone: " + request.zoneId());
+            }
         } else if ("FIXED_DELAY".equals(scheduleType)) {
             if (request.fixedDelayMs() == null || request.fixedDelayMs() <= 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fixedDelayMs must be > 0 for FIXED_DELAY jobs");
@@ -230,7 +235,7 @@ public class AdminCronJobService {
         if ("CRON".equals(request.scheduleType())) {
             job.setCronExpression(AdminCronJobScheduleSupport.normalizeCronExpression(request.cronExpression()));
             job.setFixedDelayMs(null);
-            job.setZoneId(request.zoneId().trim());
+            job.setZoneId(AdminCronJobScheduleSupport.zoneOf(request.zoneId()).getId());
         } else {
             job.setCronExpression(null);
             job.setFixedDelayMs(request.fixedDelayMs());

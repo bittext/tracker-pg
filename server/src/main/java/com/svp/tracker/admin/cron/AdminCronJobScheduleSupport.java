@@ -36,6 +36,11 @@ final class AdminCronJobScheduleSupport {
         return sixField;
     }
 
+    /** A zone from its id; short names such as CST or EST are accepted and read as the matching region zone. */
+    static ZoneId zoneOf(String zoneId) {
+        return ZoneId.of(zoneId == null ? "UTC" : zoneId.trim(), ZoneId.SHORT_IDS);
+    }
+
     static Instant nextRunAt(AdminCronJob job) {
         if (!job.isEnabled()) {
             return null;
@@ -43,7 +48,7 @@ final class AdminCronJobScheduleSupport {
         if ("CRON".equals(job.getScheduleType())) {
             try {
                 CronExpression expression = CronExpression.parse(normalizeCronExpression(job.getCronExpression()));
-                ZoneId zone = ZoneId.of(job.getZoneId());
+                ZoneId zone = zoneOf(job.getZoneId());
                 ZonedDateTime next = expression.next(ZonedDateTime.now(zone));
                 return next == null ? null : next.toInstant();
             } catch (Exception ignored) {
