@@ -37,6 +37,11 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
  * All-accounts scoreboard. Each account card selects which account's full details the page shows below;
  * the page owns the selection and passes it back in.
  */
+/** Money in minus money out from outside the account for one period; null when the period is unknown. */
+function netTransfers(week: { added: number; removed: number } | undefined): number | null {
+  return week ? week.added - week.removed : null;
+}
+
 @Component({
   selector: 'app-accounts-summary-header',
   standalone: true,
@@ -193,6 +198,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">NASDAQ 100</th>
                   <th class="sum__r">Semis</th>
                   <th class="sum__r" title="How much the account value changed during the week, after deposits and withdrawals">Account value</th>
+                  <th class="sum__r" title="Money moved in minus money moved out from outside the account this week. Negative means the account was reduced by transfers.">Transfers</th>
                 </tr>
               </thead>
               <tbody>
@@ -232,10 +238,13 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <td class="sum__r" [class.sum__pos]="isGain(w.accountChange)" [class.sum__neg]="isLoss(w.accountChange)">
                       {{ w.accountChange != null ? money(w.accountChange) : '—' }}
                     </td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.accountTransfers)" [class.sum__neg]="isLoss(w.accountTransfers)">
+                      {{ w.accountTransfers != null ? money(w.accountTransfers) : '—' }}
+                    </td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="11" class="muted">
+                    <td colspan="12" class="muted">
                       {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
@@ -271,6 +280,8 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <th class="sum__r">S&amp;P 500</th>
                     <th class="sum__r">NASDAQ 100</th>
                     <th class="sum__r">Semis</th>
+                    <th class="sum__r" title="How much the account value changed during the month, after deposits and withdrawals">Account value</th>
+                    <th class="sum__r" title="Money moved in minus money moved out from outside the account this month. Negative means the account was reduced by transfers.">Transfers</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -294,6 +305,12 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       <td class="sum__r" [class.sum__pos]="isGain(m.spx)" [class.sum__neg]="isLoss(m.spx)">{{ pctText(m.spx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.ndx)" [class.sum__neg]="isLoss(m.ndx)">{{ pctText(m.ndx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.smh)" [class.sum__neg]="isLoss(m.smh)">{{ pctText(m.smh) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.accountChange)" [class.sum__neg]="isLoss(m.accountChange)">
+                        {{ m.accountChange != null ? money(m.accountChange) : '—' }}
+                      </td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.accountTransfers)" [class.sum__neg]="isLoss(m.accountTransfers)">
+                        {{ m.accountTransfers != null ? money(m.accountTransfers) : '—' }}
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -737,6 +754,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       accountChange: changes.get(r.start)?.change ?? null,
       accountChangePct: changes.get(r.start)?.changePct ?? null,
       accountStart: changes.get(r.start)?.start ?? null,
+      accountTransfers: netTransfers(changes.get(r.start)),
     }));
     // The week in progress is always listed, even before its first closed trade.
     const latest = this.accountWeeks().at(-1);
@@ -753,6 +771,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         accountChange: latest.change,
         accountChangePct: latest.changePct,
         accountStart: latest.start,
+        accountTransfers: netTransfers(latest),
       });
     }
     this.rowsCache = { progress: key, daily: this.daily, suffix, rows };
@@ -773,6 +792,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       accountChange: changes.get(r.start)?.change ?? null,
       accountChangePct: changes.get(r.start)?.changePct ?? null,
       accountStart: changes.get(r.start)?.start ?? null,
+      accountTransfers: netTransfers(changes.get(r.start)),
     }));
   }
 
