@@ -1,14 +1,13 @@
 import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { catchError, interval, of } from 'rxjs';
+import { interval } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import {
-  RobinhoodRhDailySnapshotDetailDto,
   RobinhoodRhDailyTrackerReportDto,
   RobinhoodRhPeriodAccountFigureDto,
   RobinhoodRhPeriodBalancesDto,
@@ -23,17 +22,17 @@ interface SummaryRow {
   value: number | null;
   sinceClose: number | null;
   yearChange: number | null;
-  added: number;
-  removed: number;
   at: string | null;
   kind: 'CLOSE' | 'LIVE' | null;
-  snapshotId: number;
 }
 
 /** Display order of the account cards; any account not listed follows in report order. */
-const ACCOUNT_ORDER = ['3370', '2835', '3550', '8696', '4123'];
+const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
 
-/** All-accounts scoreboard shown above the per-account tabs. */
+/**
+ * All-accounts scoreboard. Each account card selects which account's full details the page shows below;
+ * the page owns the selection and passes it back in.
+ */
 @Component({
   selector: 'app-accounts-summary-header',
   standalone: true,
@@ -112,8 +111,8 @@ const ACCOUNT_ORDER = ['3370', '2835', '3550', '8696', '4123'];
                 type="button"
                 class="sum__acct"
                 [class.sum__acct--open]="selected === r.suffix"
-                [attr.aria-expanded]="selected === r.suffix"
-                (click)="toggle(r.suffix)"
+                [attr.aria-pressed]="selected === r.suffix"
+                (click)="select(r.suffix)"
               >
                 <span class="sum__acct-name">
                   {{ r.label }} <span class="muted">••••{{ r.suffix }}</span>
@@ -139,92 +138,6 @@ const ACCOUNT_ORDER = ['3370', '2835', '3550', '8696', '4123'];
             </li>
           }
         </ul>
-
-        @if (selectedRow(); as s) {
-          <section class="sum__detail" [attr.aria-label]="s.label + ' details'">
-            <header class="sum__detail-head">
-              <h3 class="sum__detail-title">
-                {{ s.label }} <span class="muted">••••{{ s.suffix }}</span>
-              </h3>
-              <button mat-icon-button type="button" aria-label="Close details" (click)="selected = null">
-                <mat-icon>close</mat-icon>
-              </button>
-            </header>
-            <dl class="sum__facts">
-              <div>
-                <dt>Value</dt>
-                <dd>{{ s.value != null ? (s.value | currency) : '—' }}</dd>
-              </div>
-              <div>
-                <dt>Invested</dt>
-                <dd>{{ detail ? (detail.equityMarketValue | currency) : '—' }}</dd>
-              </div>
-              <div>
-                <dt>Cash</dt>
-                <dd>{{ detail ? (detail.cashBalance | currency) : '—' }}</dd>
-              </div>
-              <div>
-                <dt>Since last close</dt>
-                <dd [class.sum__pos]="isGain(s.sinceClose)" [class.sum__neg]="isLoss(s.sinceClose)">
-                  {{ s.sinceClose != null ? (s.sinceClose | currency) : '—' }}
-                </dd>
-              </div>
-              <div>
-                <dt>Year {{ year }} after cash</dt>
-                <dd [class.sum__pos]="isGain(s.yearChange)" [class.sum__neg]="isLoss(s.yearChange)">
-                  {{ s.yearChange != null ? (s.yearChange | currency) : '—' }}
-                </dd>
-              </div>
-              <div>
-                <dt>Added / taken out</dt>
-                <dd>{{ s.added | currency }} / {{ s.removed | currency }}</dd>
-              </div>
-            </dl>
-            @if (detailLoading) {
-              <p class="muted sum__empty">Loading holdings…</p>
-            } @else if (holdings().length) {
-              <div class="sum__scroll">
-                <table class="sum__table">
-                  <thead>
-                    <tr>
-                      <th>Holding</th>
-                      <th class="sum__r">Quantity</th>
-                      <th class="sum__r">Value</th>
-                      <th class="sum__r">Change</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (h of holdings(); track h.symbol + h.type) {
-                      <tr [class.sum__exited]="h.exited">
-                        <td>
-                          {{ h.symbol }}
-                          @if (h.type && h.type !== 'long') {
-                            <span class="muted">{{ h.type }}</span>
-                          }
-                          @if (h.exited) {
-                            <span class="muted">sold</span>
-                          }
-                        </td>
-                        <td class="sum__r">{{ h.quantity | number: '1.0-4' }}</td>
-                        <td class="sum__r">{{ h.value | currency }}</td>
-                        <td
-                          class="sum__r"
-                          [class.sum__pos]="isGain(h.change)"
-                          [class.sum__neg]="isLoss(h.change)"
-                        >
-                          {{ h.change != null ? (h.change | currency) : '—' }}
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="muted sum__empty">No holdings in the latest capture.</p>
-            }
-            <p class="muted sum__empty">Open the account's tab below for the full change log.</p>
-          </section>
-        }
       } @else if (!loading) {
         <p class="muted sum__empty">No account captures yet. Use Pull live to take the first one.</p>
       }
@@ -318,72 +231,6 @@ const ACCOUNT_ORDER = ['3370', '2835', '3550', '8696', '4123'];
       border-color: var(--mat-sys-primary, #1a5f4a);
       background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 8%, var(--app-surface, #fff));
     }
-    .sum__detail {
-      margin-top: 0.7rem;
-      padding: 0.75rem 0.85rem 0.6rem;
-      border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
-      border-radius: 12px;
-      background: var(--app-surface, #fff);
-    }
-    .sum__detail-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-    }
-    .sum__detail-title {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 650;
-    }
-    .sum__facts {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-      gap: 0.6rem 1rem;
-      margin: 0.5rem 0 0.2rem;
-    }
-    .sum__facts dt {
-      font-size: 0.68rem;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--app-text-muted, #64748b);
-    }
-    .sum__facts dd {
-      margin: 0.1rem 0 0;
-      font-size: 0.95rem;
-      font-weight: 650;
-      font-variant-numeric: tabular-nums;
-    }
-    .sum__scroll {
-      max-height: 18rem;
-      margin-top: 0.5rem;
-      overflow: auto;
-    }
-    .sum__table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.82rem;
-    }
-    .sum__table th,
-    .sum__table td {
-      padding: 0.35rem 0.5rem;
-      border-bottom: 1px solid var(--app-border, rgba(15, 23, 42, 0.08));
-      text-align: left;
-    }
-    .sum__table th {
-      font-size: 0.68rem;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      color: var(--app-text-muted, #64748b);
-    }
-    .sum__table .sum__r {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    .sum__exited {
-      opacity: 0.6;
-    }
     .sum__acct-name {
       grid-column: 1;
       font-size: 0.8rem;
@@ -440,17 +287,16 @@ export class AccountsSummaryHeaderComponent implements OnInit {
 
   private static readonly AUTO_REFRESH_MS = 60_000;
 
+  /** Suffix of the card whose details the page is showing. */
+  @Input() selected: string | null = null;
+  @Output() selectedChange = new EventEmitter<string>();
+
   readonly year = new Date().getFullYear();
   loading = false;
   capturing = false;
 
   daily: RobinhoodRhDailyTrackerReportDto | null = null;
   balances: RobinhoodRhPeriodBalancesDto | null = null;
-
-  /** Suffix of the card whose details are open, or null when none is. */
-  selected: string | null = null;
-  detail: RobinhoodRhDailySnapshotDetailDto | null = null;
-  detailLoading = false;
 
   ngOnInit(): void {
     // Paint the last known numbers straight away, then refresh quietly behind them.
@@ -476,10 +322,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       }
     };
     this.data.refreshDaily(this.year).subscribe({
-      next: (daily) => {
-        this.daily = daily;
-        this.loadDetail();
-      },
+      next: (daily) => (this.daily = daily),
       error: settle,
       complete: settle,
     });
@@ -488,6 +331,11 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       error: settle,
       complete: settle,
     });
+  }
+
+  select(suffix: string): void {
+    this.selected = suffix;
+    this.selectedChange.emit(suffix);
   }
 
   captureLive(): void {
@@ -507,57 +355,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
     });
   }
 
-  /** Opens or closes the details under the cards for one account. */
-  toggle(suffix: string): void {
-    this.selected = this.selected === suffix ? null : suffix;
-    this.detail = null;
-    this.loadDetail();
-  }
-
-  selectedRow(): SummaryRow | null {
-    return this.selected ? (this.rows().find((r) => r.suffix === this.selected) ?? null) : null;
-  }
-
-  /** Holdings in the latest capture of the open account, largest first. */
-  holdings(): { symbol: string; type: string; quantity: number; value: number; change: number | null; exited: boolean }[] {
-    return (this.detail?.holdings ?? [])
-      .map((h) => ({
-        symbol: h.holding.symbol,
-        type: h.holding.positionType,
-        quantity: h.holding.quantity,
-        value: h.holding.marketValue,
-        change: h.marketValueChange,
-        exited: h.exited,
-      }))
-      .sort((a, b) => b.value - a.value);
-  }
-
-  private loadDetail(): void {
-    const id = this.selectedRow()?.snapshotId ?? 0;
-    if (id <= 0) {
-      this.detail = null;
-      this.detailLoading = false;
-      return;
-    }
-    const cached = this.data.detailCached(id);
-    if (cached) {
-      this.detail = cached;
-      this.detailLoading = false;
-      return;
-    }
-    this.detailLoading = true;
-    this.data
-      .snapshotDetail(id)
-      .pipe(catchError(() => of(null)))
-      .subscribe((row) => {
-        if (this.selectedRow()?.snapshotId === id) {
-          this.detail = row;
-          this.detailLoading = false;
-        }
-      });
-  }
-
-  /** One row per account the Daily Tracker follows, Individual, Roth IRA, Agentic, Ammu's, then the rest. */
+  /** One row per account the Daily Tracker follows: Individual, Agentic, Ammu's, Managed, Roth IRA, then the rest. */
   rows(): SummaryRow[] {
     const figures = this.balances?.yearBalance?.accounts ?? [];
     const columns = [...(this.daily?.accounts ?? [])];
@@ -578,11 +376,8 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         value: latest?.value ?? figure?.end ?? null,
         sinceClose: latest && latest.priorClose != null ? latest.value - latest.priorClose : null,
         yearChange: figure ? (figure.marketChange ?? figure.change ?? null) : null,
-        added: figure?.added ?? 0,
-        removed: figure?.removed ?? 0,
         at: latest?.at ?? null,
         kind: latest?.kind ?? null,
-        snapshotId: latest?.snapshotId ?? 0,
       };
     });
   }
