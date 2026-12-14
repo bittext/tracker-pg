@@ -303,6 +303,87 @@
                       </div>
                     }
 
+                    @if (weeks().length) {
+                      <div class="journey__weeks" aria-label="Weekly progress">
+                        <h2 class="journey__section-title">Weekly progress</h2>
+                        <p class="muted">
+                          Net across all accounts at each week's last close · the bar shows how far the week moved
+                          toward the milestone. Includes deposits and withdrawals.
+                        </p>
+                        <div class="journey__table-wrap">
+                          <table class="journey__table journey__weeks-table">
+                            <thead>
+                              <tr>
+                                <th>Week of</th>
+                                <th class="journey__num">Start</th>
+                                <th class="journey__num">End</th>
+                                <th class="journey__num">Change</th>
+                                <th class="journey__weeks-bar-col">Move</th>
+                                <th class="journey__weeks-prog-col">Toward milestone</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (w of visibleWeeks(); track w.weekOf) {
+                                <tr>
+                                  <td>{{ w.weekOf | date: 'MMM d, y' }}</td>
+                                  <td class="journey__num">
+                                    {{ w.start != null ? (w.start | currency: 'USD':'symbol':'1.0-0') : '—' }}
+                                  </td>
+                                  <td class="journey__num">
+                                    <strong>{{ w.end | currency: 'USD':'symbol':'1.0-0' }}</strong>
+                                  </td>
+                                  <td class="journey__num" [class]="changeClass(w.change)">
+                                    {{ w.change != null ? (w.change | currency: 'USD':'symbol':'1.0-0') : '—' }}
+                                  </td>
+                                  <td class="journey__weeks-bar-col">
+                                    @if (w.change != null) {
+                                      <span class="journey__minibar" aria-hidden="true">
+                                        <span
+                                          class="journey__minibar-fill"
+                                          [class.journey__minibar-fill--down]="w.change < 0"
+                                          [style.width.%]="weekBarWidth(w.change)"
+                                        ></span>
+                                      </span>
+                                    }
+                                  </td>
+                                  <td class="journey__weeks-prog-col">
+                                    <span
+                                      class="journey__weeks-prog"
+                                      [title]="(w.endPct | number: '1.0-1') + '% of the milestone'"
+                                    >
+                                      <span
+                                        class="journey__weeks-prog-base"
+                                        [style.width.%]="w.change != null && w.change < 0 ? w.endPct : w.startPct"
+                                      ></span>
+                                      <span
+                                        class="journey__weeks-prog-move"
+                                        [class.journey__weeks-prog-move--down]="w.change != null && w.change < 0"
+                                        [style.width.%]="
+                                          w.change == null
+                                            ? 0
+                                            : (w.endPct > w.startPct ? w.endPct - w.startPct : w.startPct - w.endPct)
+                                        "
+                                      ></span>
+                                    </span>
+                                    <span class="journey__weeks-pct">{{ w.endPct | number: '1.1-1' }}%</span>
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                        @if (hiddenWeekCount() > 0) {
+                          <button type="button" class="journey__weeks-more" (click)="showAllWeeks.set(true)">
+                            Show all weeks ({{ hiddenWeekCount() }} more)
+                          </button>
+                        } @else if (showAllWeeks() && weeks().length > 12) {
+                          <button type="button" class="journey__weeks-more" (click)="showAllWeeks.set(false)">
+                            Show recent weeks only
+                          </button>
+                        }
+                      </div>
+                    }
+
                     @if (j.entries.length) {
                       <div class="journey__runway" aria-label="Period runway">
                         <div class="journey__runway-line" aria-hidden="true"></div>
@@ -346,6 +427,15 @@
                                 [attr.y2]="milestoneY()"
                               />
                             }
+                            @if (monthActualY() != null) {
+                              <line
+                                class="journey__month-actual"
+                                x1="0"
+                                [attr.y1]="monthActualY()"
+                                x2="100"
+                                [attr.y2]="monthActualY()"
+                              />
+                            }
                             @if (targetPath()) {
                               <path class="journey__target-line" [attr.d]="targetPath()" fill="none" />
                             }
@@ -353,6 +443,22 @@
                               <path [class]="segmentClass(seg.direction)" [attr.d]="seg.d" fill="none" />
                             }
                           </svg>
+                          @if (monthActualY() != null && monthActual(); as m) {
+                            <span
+                              class="journey__month-label"
+                              [class.journey__month-label--low]="monthActualY()! > 80"
+                              [style.top.%]="monthActualY()"
+                            >
+                              {{ m.month + '-01' | date: 'MMM' }} actual
+                              {{ m.value | currency: 'USD':'symbol':'1.0-0' }}
+                              @if (m.change != null) {
+                                <em [class]="changeClass(m.change)">
+                                  ({{ m.change >= 0 ? '+' : '' }}{{ m.change | currency: 'USD':'symbol':'1.0-0' }}
+                                  this month)
+                                </em>
+                              }
+                            </span>
+                          }
                           <div class="journey__chart-dots">
                             @for (p of chartPoints(); track p.entry.periodDate + '-' + p.entry.id) {
                               @if (p.targetY != null) {
@@ -400,6 +506,9 @@
                           <span><i class="journey__swatch journey__swatch--above"></i> Actual above</span>
                           <span><i class="journey__swatch journey__swatch--below"></i> Actual below</span>
                           <span><i class="journey__swatch journey__swatch--milestone"></i> Milestone</span>
+                          @if (monthActualY() != null) {
+                            <span><i class="journey__swatch journey__swatch--month"></i> Month actual</span>
+                          }
                         </div>
                       }
                     </div>

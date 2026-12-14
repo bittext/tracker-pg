@@ -734,3 +734,122 @@
   line-height: 1.45;
   color: var(--app-text, #0f172a);
 }
+
+/* Month actual: horizontal line across the progress chart */
+.journey__month-actual {
+  stroke: #1565c0;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.journey__month-label {
+  position: absolute;
+  right: 0.5rem;
+  transform: translateY(-115%);
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1565c0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+
+  em {
+    font-style: normal;
+    font-weight: 500;
+  }
+}
+
+.journey__month-label--low {
+  transform: translateY(-115%);
+}
+
+.journey__swatch--month {
+  background: #1565c0;
+}
+
+/* Weekly progress */
+.journey__weeks {
+  margin: 1rem 0;
+}
+
+.journey__weeks-table {
+  .journey__num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+.journey__weeks-bar-col {
+  min-width: 7rem;
+}
+
+.journey__weeks-prog-col {
+  min-width: 11rem;
+  white-space: nowrap;
+}
+
+.journey__minibar {
+  display: block;
+  width: 100%;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--app-border, rgba(15, 23, 42, 0.08));
+  overflow: hidden;
+}
+
+.journey__minibar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #15803d;
+
+  &--down {
+    background: #b91c1c;
+  }
+}
+
+.journey__weeks-prog {
+  display: inline-flex;
+  width: 7rem;
+  height: 0.55rem;
+  margin-right: 0.5rem;
+  border-radius: 999px;
+  background: #dbeafe;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.journey__weeks-prog-base {
+  display: block;
+  height: 100%;
+  background: #64b5f6;
+}
+
+.journey__weeks-prog-move {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: #0d47a1;
+
+  &--down {
+    background: #b91c1c;
+  }
+}
+
+.journey__weeks-pct {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.journey__weeks-more {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1565c0;
+  font-size: 0.82rem;
+  cursor: pointer;
+}

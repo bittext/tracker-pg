@@ -103,6 +103,35 @@ export function roadmapMilestoneY(j: MarketsJourneyDto | null | undefined, pts: 
   return 100 - pad - ((m - min) / span) * (100 - pad * 2);
 }
 
+/**
+ * Chart height (0-100, top is 0) of a dollar value on the same scale as the plotted points and the milestone line.
+ * Clamped so a value outside the plotted range still sits on the chart edge.
+ */
+export function roadmapValueY(
+  j: MarketsJourneyDto | null | undefined,
+  pts: RoadmapChartPoint[],
+  value: number | null | undefined,
+): number | null {
+  if (!j || !pts.length || value == null) {
+    return null;
+  }
+  const values: number[] = [0, Number(j.milestoneAmount) || 0];
+  for (const e of j.entries ?? []) {
+    if (e.targetAmount != null) {
+      values.push(Number(e.targetAmount));
+    }
+    if (e.actualAmount != null) {
+      values.push(Number(e.actualAmount));
+    }
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const pad = 6;
+  const y = 100 - pad - ((Number(value) - min) / span) * (100 - pad * 2);
+  return Math.max(0, Math.min(100, y));
+}
+
 /** Prefer lowest sortOrder, then first in list. */
 export function pickPrimaryJourney(rows: MarketsJourneyDto[]): MarketsJourneyDto | null {
   if (!rows.length) {

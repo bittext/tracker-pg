@@ -23,7 +23,9 @@ import {
   roadmapActualSegments,
   roadmapMilestoneY,
   roadmapTargetPath,
+  roadmapValueY,
 } from '../../../util/markets-roadmap-chart.util';
+import { buildRoadmapWeeks } from '../../../util/markets-roadmap-weekly.util';
 import { MarketsRoadmapSlapPanelComponent } from '../markets-roadmap-slap-panel/markets-roadmap-slap-panel.component';
 
 @Component({
@@ -81,6 +83,58 @@ export class MarketsJourneyComponent implements OnInit {
     const p = j?.liveNet?.progressPct ?? j?.progressPct;
     return p == null ? null : Math.max(0, Math.min(100, Number(p)));
   });
+
+  /** Number of recent weeks listed before "Show all weeks". */
+  private static readonly RECENT_WEEKS = 12;
+  readonly showAllWeeks = signal(false);
+
+  /** Every week on record up to the viewed close, oldest first. */
+  readonly weeks = computed(() => {
+    const j = this.journey();
+    return buildRoadmapWeeks(j?.liveNet?.history, Number(j?.milestoneAmount) || 0, j?.liveNet?.asOfDate);
+  });
+
+  /** Weeks shown in the table, newest first. */
+  readonly visibleWeeks = computed(() => {
+    const newestFirst = [...this.weeks()].reverse();
+    return this.showAllWeeks() ? newestFirst : newestFirst.slice(0, MarketsJourneyComponent.RECENT_WEEKS);
+  });
+
+  readonly hiddenWeekCount = computed(() => Math.max(0, this.weeks().length - this.visibleWeeks().length));
+
+  private readonly maxWeekMove = computed(() =>
+    Math.max(0, ...this.weeks().map((w) => (w.change == null ? 0 : Math.abs(w.change)))),
+  );
+
+  /** Width (percent) of a week's gain/loss bar against the biggest week. */
+  weekBarWidth(change: number | null): number {
+    const max = this.maxWeekMove();
+    return change == null || !max ? 0 : Math.max(2, Math.min(100, (Math.abs(change) / max) * 100));
+  }
+
+  /**
+   * The month being viewed: its actual net at the latest close in it, and how far it has moved since the last
+   * close of the month before.
+   */
+  readonly monthActual = computed(() => {
+    const live = this.journey()?.liveNet;
+    if (!live) {
+      return null;
+    }
+    const month = live.asOfDate.slice(0, 7);
+    const before = [...(live.history ?? [])].filter((p) => p.date.slice(0, 7) < month).pop();
+    const value = Number(live.total);
+    return {
+      month,
+      value,
+      change: before ? value - Number(before.total) : null,
+    };
+  });
+
+  /** Chart height of the month's actual, drawn as a horizontal line. */
+  readonly monthActualY = computed(() =>
+    roadmapValueY(this.journey(), this.chartPoints(), this.monthActual()?.value),
+  );
 
   readonly displayActual = computed(() => {
     const j = this.journey();
