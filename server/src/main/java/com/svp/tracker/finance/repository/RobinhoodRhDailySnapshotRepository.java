@@ -66,6 +66,28 @@ public interface RobinhoodRhDailySnapshotRepository extends JpaRepository<Robinh
             @Param("from") LocalDate from,
             @Param("to") LocalDate to);
 
+    /** Scheduled closes with their holdings, for working out how open positions' paper gains moved. */
+    @Query(
+            """
+            SELECT s.snapshotDate AS snapshotDate, s.accountSuffix AS accountSuffix, s.holdingsJson AS holdingsJson
+            FROM RobinhoodRhDailySnapshot s
+            WHERE s.ownerUserId = :ownerUserId
+              AND s.snapshotDate BETWEEN :from AND :to
+              AND s.captureKind = 'SCHEDULED'
+            ORDER BY s.snapshotDate ASC
+            """)
+    List<HoldingsRow> findScheduledHoldingsBetween(
+            @Param("ownerUserId") long ownerUserId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** One scheduled close's holdings. */
+    interface HoldingsRow {
+        LocalDate getSnapshotDate();
+
+        String getAccountSuffix();
+
+        String getHoldingsJson();
+    }
+
     /** Scheduled close totals for one account suffix, ascending by date (slap-point series). */
     @Query(
             """

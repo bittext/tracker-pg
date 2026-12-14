@@ -10,6 +10,10 @@ export interface RealizedRow {
   ndx: number | null;
   smh: number | null;
   partial: boolean;
+  /** Realized prediction-market contracts closed in the period. */
+  predictions?: number;
+  /** How much the paper gain or loss on open positions moved; null when unknown. */
+  openChange?: number | null;
   /** Account value change after deposits and withdrawals for the same week; null when not known. */
   accountChange?: number | null;
   /** That change as a percent of the account value at the start of the period; null when unknown. */
@@ -34,8 +38,12 @@ export function realizedRows(periods: RobinhoodWeeklyPeriodDto[] | null | undefi
     const picked = suffix ? p.accounts.filter((a) => a.accountSuffix === suffix) : p.accounts;
     const stocks = picked.reduce((sum, a) => sum + a.stocks, 0);
     const options = picked.reduce((sum, a) => sum + a.options, 0);
+    const predictions = picked.reduce((sum, a) => sum + (a.predictions ?? 0), 0);
+    const known = picked.filter((a) => a.openChange != null);
     rows.push({
       start: p.start,
+      predictions,
+      openChange: known.length ? known.reduce((sum, a) => sum + (a.openChange ?? 0), 0) : null,
       stocks,
       options,
       total: stocks + options,

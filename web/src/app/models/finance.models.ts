@@ -3179,6 +3179,10 @@ export interface RobinhoodWeeklyAccountPnlDto {
   accountSuffix: string;
   stocks: number;
   options: number;
+  /** Realized prediction-market contracts closed in the period. */
+  predictions: number;
+  /** How much the paper gain or loss on open positions moved; null when there is no earlier close to compare. */
+  openChange: number | null;
 }
 
 /** A week (start is its Monday) or month (start is its first day) of realized trades beside market moves. */

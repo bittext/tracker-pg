@@ -192,7 +192,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">S&amp;P 500</th>
                   <th class="sum__r">NASDAQ 100</th>
                   <th class="sum__r">Semis</th>
-                  <th class="sum__r" title="Part of the account value change that is not in Stocks or Options: prediction markets, open positions moving in value, dividends and fees">Other</th>
+                  <th class="sum__r" title="Prediction-market contracts closed this week. Robinhood leaves these out of its stock and option P&L.">Prediction mkts</th>
+                  <th class="sum__r" title="How much the paper gain or loss on positions you still hold moved this week. Selling a stock that was up on paper removes that gain from here.">Open positions</th>
+                  <th class="sum__r" title="What is left of the account value change after stocks, options, prediction markets and open positions: dividends, interest, fees and anything not matched">Other</th>
                   <th class="sum__r" title="How much the account value changed during the week, after deposits and withdrawals">Account value</th>
                   <th class="sum__r" title="Money moved into the account from outside this week">Added</th>
                   <th class="sum__r" title="Money moved out of the account to outside this week">Removed</th>
@@ -234,6 +236,8 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <td class="sum__r" [class.sum__pos]="isGain(w.spx)" [class.sum__neg]="isLoss(w.spx)">{{ pctText(w.spx) }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.ndx)" [class.sum__neg]="isLoss(w.ndx)">{{ pctText(w.ndx) }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.smh)" [class.sum__neg]="isLoss(w.smh)">{{ pctText(w.smh) }}</td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.predictions)" [class.sum__neg]="isLoss(w.predictions)">{{ w.predictions ? money(w.predictions) : '—' }}</td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.openChange)" [class.sum__neg]="isLoss(w.openChange)">{{ w.openChange != null ? money(w.openChange) : '—' }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(otherChange(w))" [class.sum__neg]="isLoss(otherChange(w))">
                       {{ otherChange(w) != null ? money(otherChange(w)!) : '—' }}
                     </td>
@@ -253,7 +257,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="16" class="muted">
+                    <td colspan="18" class="muted">
                       {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
@@ -289,7 +293,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <th class="sum__r">S&amp;P 500</th>
                     <th class="sum__r">NASDAQ 100</th>
                     <th class="sum__r">Semis</th>
-                    <th class="sum__r" title="Part of the account value change that is not in Stocks or Options: prediction markets, open positions moving in value, dividends and fees">Other</th>
+                    <th class="sum__r" title="Prediction-market contracts closed this month. Robinhood leaves these out of its stock and option P&L.">Prediction mkts</th>
+                    <th class="sum__r" title="How much the paper gain or loss on positions you still hold moved this month. Selling a stock that was up on paper removes that gain from here.">Open positions</th>
+                    <th class="sum__r" title="What is left of the account value change after stocks, options, prediction markets and open positions: dividends, interest, fees and anything not matched">Other</th>
                     <th class="sum__r" title="How much the account value changed during the month, after deposits and withdrawals">Account value</th>
                     <th class="sum__r" title="Money moved into the account from outside this month">Added</th>
                     <th class="sum__r" title="Money moved out of the account to outside this month">Removed</th>
@@ -318,6 +324,8 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       <td class="sum__r" [class.sum__pos]="isGain(m.spx)" [class.sum__neg]="isLoss(m.spx)">{{ pctText(m.spx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.ndx)" [class.sum__neg]="isLoss(m.ndx)">{{ pctText(m.ndx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.smh)" [class.sum__neg]="isLoss(m.smh)">{{ pctText(m.smh) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.predictions)" [class.sum__neg]="isLoss(m.predictions)">{{ m.predictions ? money(m.predictions) : '—' }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.openChange)" [class.sum__neg]="isLoss(m.openChange)">{{ m.openChange != null ? money(m.openChange) : '—' }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(otherChange(m))" [class.sum__neg]="isLoss(otherChange(m))">
                         {{ otherChange(m) != null ? money(otherChange(m)!) : '—' }}
                       </td>
@@ -793,6 +801,8 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         ndx: null,
         smh: null,
         partial: true,
+        predictions: 0,
+        openChange: null,
         accountChange: latest.change,
         accountChangePct: latest.changePct,
         accountStart: latest.start,
@@ -905,9 +915,11 @@ export class AccountsSummaryHeaderComponent implements OnInit {
     return `${newest.kind === 'CLOSE' ? 'Official close' : 'Live'} · ${when}`;
   }
 
-  /** Part of the account value change that is not in the closed stock and option trades; null when unknown. */
+  /** What is left of the account value change after closed stocks and options, prediction markets and open positions; null when unknown. */
   otherChange(row: RealizedRow): number | null {
-    return row.accountChange != null ? row.accountChange - row.total : null;
+    return row.accountChange != null
+      ? row.accountChange - row.total - (row.predictions ?? 0) - (row.openChange ?? 0)
+      : null;
   }
 
   /** Money added minus money removed for a period; null when unknown. */

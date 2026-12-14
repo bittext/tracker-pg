@@ -23,6 +23,11 @@ public record RobinhoodWeeklyProgressDto(
             boolean partial,
             List<AccountPnl> accounts) {}
 
-    /** Realized profit or loss that closed in the period for one account. */
-    public record AccountPnl(String accountSuffix, BigDecimal stocks, BigDecimal options) {}
+    /**
+     * What happened in the period for one account: realized stocks and options, realized prediction-market
+     * contracts, and how much the paper gain or loss on open positions moved ({@code openChange}; null when
+     * there was no earlier close to compare with).
+     */
+    public record AccountPnl(
+            String accountSuffix, BigDecimal stocks, BigDecimal options, BigDecimal predictions, BigDecimal openChange) {}
 }
