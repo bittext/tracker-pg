@@ -7,6 +7,8 @@ export interface AccountLatestValue {
   kind: 'CLOSE' | 'LIVE';
   /** Value at the last official 9 PM CT close before this reading; null when there is none yet. */
   priorClose: number | null;
+  /** Snapshot this reading came from, for opening its holdings detail. */
+  snapshotId: number;
 }
 
 /**
@@ -32,6 +34,7 @@ export function latestForAccount(
         value: cell.totalAccountValue,
         kind: 'CLOSE',
         priorClose: day.hasPreviousScheduledSnapshot ? cell.totalAccountValue - cell.totalChangeFromPrevious : priorClose,
+        snapshotId: cell.snapshotId,
       });
     }
     for (const cap of [...(day.intradayCaptures ?? []), ...(day.manualCaptures ?? [])]) {
@@ -46,6 +49,7 @@ export function latestForAccount(
         value: acct.totalAccountValue,
         kind: 'LIVE',
         priorClose: afterClose && cell ? cell.totalAccountValue : priorClose,
+        snapshotId: acct.snapshotId,
       });
     }
   }

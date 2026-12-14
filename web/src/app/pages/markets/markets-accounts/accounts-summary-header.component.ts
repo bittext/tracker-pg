@@ -5,9 +5,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { interval } from 'rxjs';
+import { catchError, interval, of } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import {
+  RobinhoodRhDailySnapshotDetailDto,
   RobinhoodRhDailyTrackerReportDto,
   RobinhoodRhPeriodAccountFigureDto,
   RobinhoodRhPeriodBalancesDto,
@@ -22,9 +23,15 @@ interface SummaryRow {
   value: number | null;
   sinceClose: number | null;
   yearChange: number | null;
+  added: number;
+  removed: number;
   at: string | null;
   kind: 'CLOSE' | 'LIVE' | null;
+  snapshotId: number;
 }
+
+/** Display order of the account cards; any account not listed follows in report order. */
+const ACCOUNT_ORDER = ['3370', '2835', '3550', '8696', '4123'];
 
 /** All-accounts scoreboard shown above the per-account tabs. */
 @Component({
@@ -100,30 +107,124 @@ interface SummaryRow {
       @if (rows().length) {
         <ul class="sum__accounts">
           @for (r of rows(); track r.suffix) {
-            <li class="sum__acct">
-              <span class="sum__acct-name">
-                {{ r.label }} <span class="muted">••••{{ r.suffix }}</span>
-              </span>
-              <strong class="sum__acct-value">{{ r.value != null ? (r.value | currency) : '—' }}</strong>
-              <span
-                class="sum__acct-change"
-                [class.sum__pos]="isGain(r.sinceClose)"
-                [class.sum__neg]="isLoss(r.sinceClose)"
-                title="Since last close"
+            <li>
+              <button
+                type="button"
+                class="sum__acct"
+                [class.sum__acct--open]="selected === r.suffix"
+                [attr.aria-expanded]="selected === r.suffix"
+                (click)="toggle(r.suffix)"
               >
-                {{ r.sinceClose != null ? (r.sinceClose | currency) : '—' }}
-              </span>
-              <span
-                class="sum__acct-year muted"
-                [class.sum__pos]="isGain(r.yearChange)"
-                [class.sum__neg]="isLoss(r.yearChange)"
-                title="Year to date, after cash"
-              >
-                YTD {{ r.yearChange != null ? (r.yearChange | currency) : '—' }}
-              </span>
+                <span class="sum__acct-name">
+                  {{ r.label }} <span class="muted">••••{{ r.suffix }}</span>
+                </span>
+                <strong class="sum__acct-value">{{ r.value != null ? (r.value | currency) : '—' }}</strong>
+                <span
+                  class="sum__acct-year muted"
+                  [class.sum__pos]="isGain(r.yearChange)"
+                  [class.sum__neg]="isLoss(r.yearChange)"
+                  title="Year to date, after cash"
+                >
+                  YTD {{ r.yearChange != null ? (r.yearChange | currency) : '—' }}
+                </span>
+                <span
+                  class="sum__acct-change"
+                  [class.sum__pos]="isGain(r.sinceClose)"
+                  [class.sum__neg]="isLoss(r.sinceClose)"
+                  title="Since last close"
+                >
+                  {{ r.sinceClose != null ? (r.sinceClose | currency) : '—' }}
+                </span>
+              </button>
             </li>
           }
         </ul>
+
+        @if (selectedRow(); as s) {
+          <section class="sum__detail" [attr.aria-label]="s.label + ' details'">
+            <header class="sum__detail-head">
+              <h3 class="sum__detail-title">
+                {{ s.label }} <span class="muted">••••{{ s.suffix }}</span>
+              </h3>
+              <button mat-icon-button type="button" aria-label="Close details" (click)="selected = null">
+                <mat-icon>close</mat-icon>
+              </button>
+            </header>
+            <dl class="sum__facts">
+              <div>
+                <dt>Value</dt>
+                <dd>{{ s.value != null ? (s.value | currency) : '—' }}</dd>
+              </div>
+              <div>
+                <dt>Invested</dt>
+                <dd>{{ detail ? (detail.equityMarketValue | currency) : '—' }}</dd>
+              </div>
+              <div>
+                <dt>Cash</dt>
+                <dd>{{ detail ? (detail.cashBalance | currency) : '—' }}</dd>
+              </div>
+              <div>
+                <dt>Since last close</dt>
+                <dd [class.sum__pos]="isGain(s.sinceClose)" [class.sum__neg]="isLoss(s.sinceClose)">
+                  {{ s.sinceClose != null ? (s.sinceClose | currency) : '—' }}
+                </dd>
+              </div>
+              <div>
+                <dt>Year {{ year }} after cash</dt>
+                <dd [class.sum__pos]="isGain(s.yearChange)" [class.sum__neg]="isLoss(s.yearChange)">
+                  {{ s.yearChange != null ? (s.yearChange | currency) : '—' }}
+                </dd>
+              </div>
+              <div>
+                <dt>Added / taken out</dt>
+                <dd>{{ s.added | currency }} / {{ s.removed | currency }}</dd>
+              </div>
+            </dl>
+            @if (detailLoading) {
+              <p class="muted sum__empty">Loading holdings…</p>
+            } @else if (holdings().length) {
+              <div class="sum__scroll">
+                <table class="sum__table">
+                  <thead>
+                    <tr>
+                      <th>Holding</th>
+                      <th class="sum__r">Quantity</th>
+                      <th class="sum__r">Value</th>
+                      <th class="sum__r">Change</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (h of holdings(); track h.symbol + h.type) {
+                      <tr [class.sum__exited]="h.exited">
+                        <td>
+                          {{ h.symbol }}
+                          @if (h.type && h.type !== 'long') {
+                            <span class="muted">{{ h.type }}</span>
+                          }
+                          @if (h.exited) {
+                            <span class="muted">sold</span>
+                          }
+                        </td>
+                        <td class="sum__r">{{ h.quantity | number: '1.0-4' }}</td>
+                        <td class="sum__r">{{ h.value | currency }}</td>
+                        <td
+                          class="sum__r"
+                          [class.sum__pos]="isGain(h.change)"
+                          [class.sum__neg]="isLoss(h.change)"
+                        >
+                          {{ h.change != null ? (h.change | currency) : '—' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="muted sum__empty">No holdings in the latest capture.</p>
+            }
+            <p class="muted sum__empty">Open the account's tab below for the full change log.</p>
+          </section>
+        }
       } @else if (!loading) {
         <p class="muted sum__empty">No account captures yet. Use Pull live to take the first one.</p>
       }
@@ -198,10 +299,90 @@ interface SummaryRow {
       display: grid;
       grid-template-columns: 1fr auto;
       gap: 0.1rem 0.6rem;
+      width: 100%;
       padding: 0.5rem 0.65rem;
       border: 1px solid var(--app-border, rgba(15, 23, 42, 0.1));
       border-radius: 10px;
       background: var(--app-surface, #fff);
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .sum__acct:hover,
+    .sum__acct:focus-visible {
+      outline: none;
+      border-color: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 45%, transparent);
+    }
+    .sum__acct--open {
+      border-color: var(--mat-sys-primary, #1a5f4a);
+      background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 8%, var(--app-surface, #fff));
+    }
+    .sum__detail {
+      margin-top: 0.7rem;
+      padding: 0.75rem 0.85rem 0.6rem;
+      border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+      border-radius: 12px;
+      background: var(--app-surface, #fff);
+    }
+    .sum__detail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .sum__detail-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+    }
+    .sum__facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+      gap: 0.6rem 1rem;
+      margin: 0.5rem 0 0.2rem;
+    }
+    .sum__facts dt {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--app-text-muted, #64748b);
+    }
+    .sum__facts dd {
+      margin: 0.1rem 0 0;
+      font-size: 0.95rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .sum__scroll {
+      max-height: 18rem;
+      margin-top: 0.5rem;
+      overflow: auto;
+    }
+    .sum__table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .sum__table th,
+    .sum__table td {
+      padding: 0.35rem 0.5rem;
+      border-bottom: 1px solid var(--app-border, rgba(15, 23, 42, 0.08));
+      text-align: left;
+    }
+    .sum__table th {
+      font-size: 0.68rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--app-text-muted, #64748b);
+    }
+    .sum__table .sum__r {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .sum__exited {
+      opacity: 0.6;
     }
     .sum__acct-name {
       grid-column: 1;
@@ -266,6 +447,11 @@ export class AccountsSummaryHeaderComponent implements OnInit {
   daily: RobinhoodRhDailyTrackerReportDto | null = null;
   balances: RobinhoodRhPeriodBalancesDto | null = null;
 
+  /** Suffix of the card whose details are open, or null when none is. */
+  selected: string | null = null;
+  detail: RobinhoodRhDailySnapshotDetailDto | null = null;
+  detailLoading = false;
+
   ngOnInit(): void {
     // Paint the last known numbers straight away, then refresh quietly behind them.
     this.daily = this.data.dailyCached(this.year);
@@ -290,7 +476,10 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       }
     };
     this.data.refreshDaily(this.year).subscribe({
-      next: (daily) => (this.daily = daily),
+      next: (daily) => {
+        this.daily = daily;
+        this.loadDetail();
+      },
       error: settle,
       complete: settle,
     });
@@ -318,10 +507,67 @@ export class AccountsSummaryHeaderComponent implements OnInit {
     });
   }
 
-  /** One row per account the Daily Tracker follows, in the report's column order. */
+  /** Opens or closes the details under the cards for one account. */
+  toggle(suffix: string): void {
+    this.selected = this.selected === suffix ? null : suffix;
+    this.detail = null;
+    this.loadDetail();
+  }
+
+  selectedRow(): SummaryRow | null {
+    return this.selected ? (this.rows().find((r) => r.suffix === this.selected) ?? null) : null;
+  }
+
+  /** Holdings in the latest capture of the open account, largest first. */
+  holdings(): { symbol: string; type: string; quantity: number; value: number; change: number | null; exited: boolean }[] {
+    return (this.detail?.holdings ?? [])
+      .map((h) => ({
+        symbol: h.holding.symbol,
+        type: h.holding.positionType,
+        quantity: h.holding.quantity,
+        value: h.holding.marketValue,
+        change: h.marketValueChange,
+        exited: h.exited,
+      }))
+      .sort((a, b) => b.value - a.value);
+  }
+
+  private loadDetail(): void {
+    const id = this.selectedRow()?.snapshotId ?? 0;
+    if (id <= 0) {
+      this.detail = null;
+      this.detailLoading = false;
+      return;
+    }
+    const cached = this.data.detailCached(id);
+    if (cached) {
+      this.detail = cached;
+      this.detailLoading = false;
+      return;
+    }
+    this.detailLoading = true;
+    this.data
+      .snapshotDetail(id)
+      .pipe(catchError(() => of(null)))
+      .subscribe((row) => {
+        if (this.selectedRow()?.snapshotId === id) {
+          this.detail = row;
+          this.detailLoading = false;
+        }
+      });
+  }
+
+  /** One row per account the Daily Tracker follows, Individual, Roth IRA, Agentic, Ammu's, then the rest. */
   rows(): SummaryRow[] {
     const figures = this.balances?.yearBalance?.accounts ?? [];
-    return (this.daily?.accounts ?? []).map((col) => {
+    const columns = [...(this.daily?.accounts ?? [])];
+    const rank = (suffix: string): number => {
+      const i = ACCOUNT_ORDER.indexOf(suffix);
+      return i < 0 ? ACCOUNT_ORDER.length : i;
+    };
+    // Array.prototype.sort is stable, so accounts outside the list keep their report order.
+    columns.sort((a, b) => rank(a.accountSuffix) - rank(b.accountSuffix));
+    return columns.map((col) => {
       const latest = latestForAccount(this.daily, col.accountSuffix);
       const figure: RobinhoodRhPeriodAccountFigureDto | undefined = figures.find(
         (f) => f.accountSuffix === col.accountSuffix,
@@ -332,8 +578,11 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         value: latest?.value ?? figure?.end ?? null,
         sinceClose: latest && latest.priorClose != null ? latest.value - latest.priorClose : null,
         yearChange: figure ? (figure.marketChange ?? figure.change ?? null) : null,
+        added: figure?.added ?? 0,
+        removed: figure?.removed ?? 0,
         at: latest?.at ?? null,
         kind: latest?.kind ?? null,
+        snapshotId: latest?.snapshotId ?? 0,
       };
     });
   }
