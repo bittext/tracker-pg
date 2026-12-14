@@ -1,4 +1,4 @@
-import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,6 +15,7 @@ import {
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
 import { latestForAccount } from '../../reports/reports-finance-robinhood-account-tracker/robinhood-account-latest.util';
+import { AccountWeek, buildAccountWeeks } from './accounts-weekly.util';
 
 interface SummaryRow {
   suffix: string;
@@ -43,6 +44,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
     MatProgressSpinnerModule,
     MatSnackBarModule,
     CurrencyPipe,
+    DatePipe,
     DecimalPipe,
   ],
   template: `
@@ -140,6 +142,91 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
         </ul>
       } @else if (!loading) {
         <p class="muted sum__empty">No account captures yet. Use Pull live to take the first one.</p>
+      }
+
+      @if (weeks().length) {
+        <div class="sum__weeks" aria-label="Weekly progress">
+          <div class="sum__weeks-head">
+            <h3>Weekly progress</h3>
+            <div class="sum__weeks-scope" role="group" aria-label="Weekly progress scope">
+              <button
+                type="button"
+                [class.sum__scope--on]="weeklyScope === 'all'"
+                (click)="weeklyScope = 'all'"
+              >
+                All accounts
+              </button>
+              @if (selectedLabel(); as name) {
+                <button
+                  type="button"
+                  [class.sum__scope--on]="weeklyScope === 'selected'"
+                  (click)="weeklyScope = 'selected'"
+                >
+                  {{ name }}
+                </button>
+              }
+            </div>
+          </div>
+          <p class="muted sum__weeks-note">
+            Week's market gain or loss after deposits and withdrawals, from the 9:00 PM CT closes
+            (the current week includes the latest live capture).
+          </p>
+          <div class="sum__weeks-wrap">
+            <table class="sum__weeks-table">
+              <thead>
+                <tr>
+                  <th>Week of</th>
+                  <th class="sum__r">Start</th>
+                  <th class="sum__r">End</th>
+                  <th class="sum__r">Added / out</th>
+                  <th class="sum__r">Change</th>
+                  <th class="sum__bar-col">Move</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (w of visibleWeeks(); track w.weekOf) {
+                  <tr>
+                    <td>
+                      {{ w.weekOf | date: 'MMM d, y' }}
+                      @if (w.live) {
+                        <span class="sum__live">live</span>
+                      }
+                    </td>
+                    <td class="sum__r">{{ w.start != null ? (w.start | currency: 'USD':'symbol':'1.0-0') : '—' }}</td>
+                    <td class="sum__r">
+                      <strong>{{ w.end | currency: 'USD':'symbol':'1.0-0' }}</strong>
+                    </td>
+                    <td class="sum__r muted">
+                      {{ w.added | currency: 'USD':'symbol':'1.0-0' }} / {{ w.removed | currency: 'USD':'symbol':'1.0-0' }}
+                    </td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.change)" [class.sum__neg]="isLoss(w.change)">
+                      {{ w.change | currency: 'USD':'symbol':'1.0-0' }}
+                      @if (w.changePct != null) {
+                        <em>{{ w.changePct | number: '1.2-2' }}%</em>
+                      }
+                    </td>
+                    <td class="sum__bar-col">
+                      <span class="sum__minibar" aria-hidden="true">
+                        <span
+                          class="sum__minibar-fill"
+                          [class.sum__minibar-fill--down]="w.change < 0"
+                          [style.width.%]="barWidth(w.change)"
+                        ></span>
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (hiddenWeeks() > 0) {
+            <button type="button" class="sum__more" (click)="showAllWeeks = true">
+              Show all weeks ({{ hiddenWeeks() }} more)
+            </button>
+          } @else if (showAllWeeks && weeks().length > recentWeeks) {
+            <button type="button" class="sum__more" (click)="showAllWeeks = false">Show recent weeks only</button>
+          }
+        </div>
       }
     </section>
   `,
@@ -260,6 +347,116 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
     .sum__empty {
       margin: 0.7rem 0 0;
     }
+    .sum__weeks {
+      margin-top: 0.9rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--app-border, rgba(15, 23, 42, 0.1));
+    }
+    .sum__weeks-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .sum__weeks-head h3 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 650;
+    }
+    .sum__weeks-scope {
+      display: inline-flex;
+      border: 1px solid var(--app-border, rgba(15, 23, 42, 0.15));
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .sum__weeks-scope button {
+      padding: 0.2rem 0.7rem;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .sum__weeks-scope .sum__scope--on {
+      background: var(--mat-sys-primary, #1a5f4a);
+      color: #fff;
+    }
+    .sum__weeks-note {
+      margin: 0.3rem 0 0.5rem;
+      font-size: 0.74rem;
+    }
+    .sum__weeks-wrap {
+      overflow: auto;
+    }
+    .sum__weeks-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .sum__weeks-table th,
+    .sum__weeks-table td {
+      padding: 0.4rem 0.5rem;
+      border-bottom: 1px solid var(--app-border, rgba(15, 23, 42, 0.08));
+      text-align: left;
+      white-space: nowrap;
+    }
+    .sum__weeks-table th {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--app-text-muted, #64748b);
+    }
+    .sum__weeks-table .sum__r {
+      text-align: right;
+    }
+    .sum__weeks-table em {
+      margin-left: 0.3rem;
+      font-style: normal;
+      font-size: 0.74rem;
+    }
+    .sum__bar-col {
+      width: 9rem;
+      min-width: 7rem;
+    }
+    .sum__minibar {
+      display: block;
+      height: 0.55rem;
+      border-radius: 999px;
+      background: var(--app-border, rgba(15, 23, 42, 0.08));
+      overflow: hidden;
+    }
+    .sum__minibar-fill {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: #15803d;
+    }
+    .sum__minibar-fill--down {
+      background: #b91c1c;
+    }
+    .sum__live {
+      margin-left: 0.3rem;
+      padding: 0 0.35rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 15%, transparent);
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .sum__more {
+      margin-top: 0.4rem;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--mat-sys-primary, #1a5f4a);
+      font: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
     .sum__pos {
       color: #047857;
     }
@@ -292,6 +489,9 @@ export class AccountsSummaryHeaderComponent implements OnInit {
   @Output() selectedChange = new EventEmitter<string>();
 
   readonly year = new Date().getFullYear();
+  readonly recentWeeks = 8;
+  weeklyScope: 'all' | 'selected' = 'all';
+  showAllWeeks = false;
   loading = false;
   capturing = false;
 
@@ -380,6 +580,43 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         kind: latest?.kind ?? null,
       };
     });
+  }
+
+  /** Name of the selected account card, for the weekly progress scope switch. */
+  selectedLabel(): string | null {
+    const col = (this.daily?.accounts ?? []).find((a) => a.accountSuffix === this.selected);
+    return col ? col.label : null;
+  }
+
+  /** Every week on record for the chosen scope, oldest first. */
+  weeks(): AccountWeek[] {
+    const suffix = this.weeklyScope === 'selected' && this.selectedLabel() ? this.selected : null;
+    const cache = this.weeksCache;
+    if (cache && cache.daily === this.daily && cache.suffix === suffix) {
+      return cache.weeks;
+    }
+    const weeks = buildAccountWeeks(this.daily, suffix);
+    this.weeksCache = { daily: this.daily, suffix, weeks };
+    return weeks;
+  }
+
+  private weeksCache: { daily: RobinhoodRhDailyTrackerReportDto | null; suffix: string | null; weeks: AccountWeek[] } | null =
+    null;
+
+  /** Weeks shown in the table, newest first. */
+  visibleWeeks(): AccountWeek[] {
+    const newestFirst = [...this.weeks()].reverse();
+    return this.showAllWeeks ? newestFirst : newestFirst.slice(0, this.recentWeeks);
+  }
+
+  hiddenWeeks(): number {
+    return Math.max(0, this.weeks().length - this.visibleWeeks().length);
+  }
+
+  /** Width (percent) of a week's gain/loss bar against the biggest week shown. */
+  barWidth(change: number): number {
+    const max = Math.max(0, ...this.weeks().map((w) => Math.abs(w.change)));
+    return !max ? 0 : Math.max(2, Math.min(100, (Math.abs(change) / max) * 100));
   }
 
   hasData(): boolean {
