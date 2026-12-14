@@ -42,6 +42,7 @@ public class RobinhoodCashIoImportService {
     private final RobinhoodAccountCashIoRepository repository;
     private final RobinhoodCashIoService cashIoService;
     private final RobinhoodCashIoDailyService cashIoDailyService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public RobinhoodCashIoImportDto preview(RobinhoodCashIoImportRequestDto body) {
@@ -164,6 +165,7 @@ public class RobinhoodCashIoImportService {
         }
         if (commit) {
             earliestByAccount.forEach((account, date) -> cashIoDailyService.rebuildAfterLedgerChange(uid, account, date));
+            events.publishEvent(new RobinhoodReportDataChangedEvent(uid));
         }
         List<RobinhoodCashIoImportDto.Skipped> skipped = parsed.skipped().stream()
                 .map(s -> new RobinhoodCashIoImportDto.Skipped(s.source(), s.reason()))

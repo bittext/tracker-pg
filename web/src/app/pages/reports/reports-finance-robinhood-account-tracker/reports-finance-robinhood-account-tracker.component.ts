@@ -20,6 +20,7 @@ import {
   RobinhoodRhPeriodBalancesDto,
   RobinhoodRothContributionsDto,
 } from '../../../models/finance.models';
+import { AccountCashMoveComponent } from './account-cash-move.component';
 import { RobinhoodCashIoApiService } from '../../../services/robinhood-cash-io-api.service';
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
@@ -64,6 +65,7 @@ interface AccountLatest {
     MatProgressSpinnerModule,
     MatSelectModule,
     MatSnackBarModule,
+    AccountCashMoveComponent,
     CurrencyPipe,
     DatePipe,
     DecimalPipe,

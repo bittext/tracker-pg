@@ -174,6 +174,12 @@ public class RobinhoodRhDailyTrackerService {
         }
     }
 
+    /** A logged deposit or withdrawal changes the flows a report shows, so cached reports are dropped. */
+    @org.springframework.transaction.event.TransactionalEventListener(fallbackExecution = true)
+    public void onReportDataChanged(RobinhoodReportDataChangedEvent event) {
+        reportCache.clear();
+    }
+
     /** Drops cached reports once the surrounding transaction commits, so none is rebuilt from old data. */
     private void invalidateReportCache() {
         if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {

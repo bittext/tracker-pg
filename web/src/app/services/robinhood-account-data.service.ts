@@ -33,6 +33,11 @@ export class RobinhoodAccountDataService {
   /** Fires after a live capture is saved, so every open account view can reload. */
   readonly changed$ = this.changedSubject.asObservable();
 
+  /** Tells every open account view to reload, for example after a deposit or withdrawal is logged. */
+  notifyChanged(): void {
+    this.changedSubject.next();
+  }
+
   /** Pulls the latest data from Robinhood and saves it as a manual capture for every account. */
   captureLive(): Observable<RobinhoodRhDailyCaptureResultDto> {
     return this.api.robinhoodDailyTrackerCapture(true).pipe(

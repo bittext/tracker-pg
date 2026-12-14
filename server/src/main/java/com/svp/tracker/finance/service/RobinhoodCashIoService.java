@@ -45,6 +45,7 @@ public class RobinhoodCashIoService {
     private final RobinhoodAccountCashIoRepository repository;
     private final RobinhoodAccountTrackerConfigService accountTrackerConfigService;
     private final RobinhoodCashIoDailyService cashIoDailyService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public List<RobinhoodCashIoAccountDto> listAccounts() {
@@ -146,6 +147,7 @@ public class RobinhoodCashIoService {
         row.setUpdatedAt(now);
         RobinhoodCashIoEntryDto saved = toEntryDto(repository.save(row), accountLabelMap(uid));
         cashIoDailyService.rebuildAfterLedgerChange(uid, req.suffix(), req.date());
+        events.publishEvent(new RobinhoodReportDataChangedEvent(uid));
         return saved;
     }
 
@@ -168,6 +170,7 @@ public class RobinhoodCashIoService {
         if (!Objects.equals(previousSuffix, req.suffix()) || previousDate.getYear() != req.date().getYear()) {
             cashIoDailyService.rebuildAfterLedgerChange(uid, previousSuffix, previousDate);
         }
+        events.publishEvent(new RobinhoodReportDataChangedEvent(uid));
         return saved;
     }
 
@@ -179,6 +182,7 @@ public class RobinhoodCashIoService {
         LocalDate date = row.getActivityDate();
         repository.delete(row);
         cashIoDailyService.rebuildAfterLedgerChange(uid, suffix, date);
+        events.publishEvent(new RobinhoodReportDataChangedEvent(uid));
     }
 
     private RobinhoodAccountCashIo requireOwned(long id, long uid) {
