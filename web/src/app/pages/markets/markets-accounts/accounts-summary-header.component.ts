@@ -174,8 +174,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
           }
           <p class="muted sum__weeks-note">
             <strong>Stocks, Options and Total</strong> are the profit or loss locked in by trades closed that week,
-            measured against what you paid, so they follow Robinhood's realized P&amp;L. <strong>Account value
-            change</strong> is how the account's value moved during the week after deposits and withdrawals. They
+            measured against what you paid, so they follow Robinhood's realized P&amp;L. <strong>Account change</strong> is how the account's value moved during the week after deposits and withdrawals. They
             differ when you sell something that was already down: the loss is counted in the week of the sale here,
             but it had already reduced the account value in earlier weeks.
           </p>
@@ -191,7 +190,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">S&amp;P 500</th>
                   <th class="sum__r">NASDAQ 100</th>
                   <th class="sum__r">Semis</th>
-                  <th class="sum__r" title="How the account value moved during the week, after deposits and withdrawals">Account value change</th>
+                  <th class="sum__r" title="Account value change after deposits and withdrawals">Account change</th>
                 </tr>
               </thead>
               <tbody>
