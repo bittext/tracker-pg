@@ -24,15 +24,12 @@ export interface RealizedRow {
 
 /**
  * Realized stocks and options per period for one account, or for all accounts when `suffix` is null.
- * Periods with no closing trades for the chosen scope are left out.
+ * Periods with no closing trades for the chosen scope stay in with zeros, because the account still moved.
  */
 export function realizedRows(periods: RobinhoodWeeklyPeriodDto[] | null | undefined, suffix: string | null): RealizedRow[] {
   const rows: RealizedRow[] = [];
   for (const p of periods ?? []) {
     const picked = suffix ? p.accounts.filter((a) => a.accountSuffix === suffix) : p.accounts;
-    if (!picked.length) {
-      continue;
-    }
     const stocks = picked.reduce((sum, a) => sum + a.stocks, 0);
     const options = picked.reduce((sum, a) => sum + a.options, 0);
     rows.push({

@@ -54,12 +54,25 @@ public class RobinhoodWeeklyProgressService {
             add(weeks, day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), close, option);
             add(months, day.withDayOfMonth(1), close, option);
         }
+        // Weeks and months with no closing trades still moved the account, so they stay in the list.
+        fillGaps(weeks, today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)), s -> s.plusWeeks(1));
+        fillGaps(months, today.withDayOfMonth(1), s -> s.plusMonths(1));
         return new RobinhoodWeeklyProgressDto(
                 true,
                 year,
                 broker.warnings(),
                 periods(weeks, today, true),
                 periods(months, today, false));
+    }
+
+    private static void fillGaps(
+            TreeMap<LocalDate, Map<String, BigDecimal[]>> byStart, LocalDate current, Function<LocalDate, LocalDate> next) {
+        if (byStart.isEmpty()) {
+            return;
+        }
+        for (LocalDate s = byStart.firstKey(); !s.isAfter(current); s = next.apply(s)) {
+            byStart.computeIfAbsent(s, k -> new LinkedHashMap<>());
+        }
     }
 
     private static void add(
