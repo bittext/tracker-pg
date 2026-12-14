@@ -564,7 +564,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
-  private static readonly AUTO_REFRESH_MS = 15 * 60_000;
+  private static readonly AUTO_REFRESH_MS = 5 * 60_000;
 
   /** Suffix of the card whose details the page is showing. */
   @Input() selected: string | null = null;
