@@ -172,6 +172,13 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
               {{ weeklyProgress.warnings[0] }}
             </p>
           }
+          <p class="muted sum__weeks-note">
+            <strong>Stocks, Options and Total</strong> are the profit or loss locked in by trades closed that week,
+            measured against what you paid, so they follow Robinhood's realized P&amp;L. <strong>Account value
+            change</strong> is how the account's value moved during the week after deposits and withdrawals. They
+            differ when you sell something that was already down: the loss is counted in the week of the sale here,
+            but it had already reduced the account value in earlier weeks.
+          </p>
           <div class="sum__weeks-wrap">
             <table class="sum__weeks-table">
               <thead>
@@ -184,7 +191,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">S&amp;P 500</th>
                   <th class="sum__r">NASDAQ 100</th>
                   <th class="sum__r">Semis</th>
-                  <th class="sum__r" title="Account value change after deposits and withdrawals">Account change</th>
+                  <th class="sum__r" title="How the account value moved during the week, after deposits and withdrawals">Account value change</th>
                 </tr>
               </thead>
               <tbody>
@@ -239,10 +246,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
             <button type="button" class="sum__more" (click)="showAllWeeks = false">Show recent weeks only</button>
           }
           <p class="muted sum__weeks-note">
-            Realized results from Robinhood closing trades; open positions are not included. Market figures are the
-            weekly percent move, Friday close against the prior Friday. Red rows lost {{ bigWeek | currency: 'USD':'symbol':'1.0-0' }}
-            or more in the week; green rows made that much or more. Weeks with no closed trades are not listed.
-            Account change is the week's market gain or loss after deposits and withdrawals.
+            Market figures are the weekly percent move, Friday close against the prior Friday. Red rows lost
+            {{ bigWeek | currency: 'USD':'symbol':'1.0-0' }} or more in the week; green rows made that much or more.
+            Weeks with no closed trades are not listed.
           </p>
 
           @if (monthRows().length) {
