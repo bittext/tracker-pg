@@ -195,6 +195,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r" title="How much the account value changed during the week, after deposits and withdrawals">Account value</th>
                   <th class="sum__r" title="Money moved into the account from outside this week">Added</th>
                   <th class="sum__r" title="Money moved out of the account to outside this week">Removed</th>
+                  <th class="sum__r" title="Added minus removed this week. Negative means transfers reduced the account.">Net transfers</th>
                 </tr>
               </thead>
               <tbody>
@@ -240,10 +241,13 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <td class="sum__r" [class.sum__neg]="isGain(w.accountRemoved)">
                       {{ w.accountRemoved != null ? (isGain(w.accountRemoved) ? '-' : '') + money(w.accountRemoved) : '—' }}
                     </td>
+                    <td class="sum__r" [class.sum__pos]="isGain(netTransfer(w))" [class.sum__neg]="isLoss(netTransfer(w))">
+                      {{ netTransfer(w) != null ? money(netTransfer(w)!) : '—' }}
+                    </td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="13" class="muted">
+                    <td colspan="14" class="muted">
                       {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
@@ -282,6 +286,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <th class="sum__r" title="How much the account value changed during the month, after deposits and withdrawals">Account value</th>
                     <th class="sum__r" title="Money moved into the account from outside this month">Added</th>
                     <th class="sum__r" title="Money moved out of the account to outside this month">Removed</th>
+                    <th class="sum__r" title="Added minus removed this month. Negative means transfers reduced the account.">Net transfers</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -313,6 +318,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       </td>
                       <td class="sum__r" [class.sum__neg]="isGain(m.accountRemoved)">
                         {{ m.accountRemoved != null ? (isGain(m.accountRemoved) ? '-' : '') + money(m.accountRemoved) : '—' }}
+                      </td>
+                      <td class="sum__r" [class.sum__pos]="isGain(netTransfer(m))" [class.sum__neg]="isLoss(netTransfer(m))">
+                        {{ netTransfer(m) != null ? money(netTransfer(m)!) : '—' }}
                       </td>
                     </tr>
                   }
@@ -880,6 +888,11 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       minute: '2-digit',
     })} CT`;
     return `${newest.kind === 'CLOSE' ? 'Official close' : 'Live'} · ${when}`;
+  }
+
+  /** Money added minus money removed for a period; null when unknown. */
+  netTransfer(row: RealizedRow): number | null {
+    return row.accountAdded != null && row.accountRemoved != null ? row.accountAdded - row.accountRemoved : null;
   }
 
   isGain(value: number | null | undefined): boolean {
