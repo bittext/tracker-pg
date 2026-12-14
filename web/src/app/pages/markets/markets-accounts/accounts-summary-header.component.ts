@@ -192,10 +192,12 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">S&amp;P 500</th>
                   <th class="sum__r">NASDAQ 100</th>
                   <th class="sum__r">Semis</th>
+                  <th class="sum__r" title="Part of the account value change that is not in Stocks or Options: prediction markets, open positions moving in value, dividends and fees">Other</th>
                   <th class="sum__r" title="How much the account value changed during the week, after deposits and withdrawals">Account value</th>
                   <th class="sum__r" title="Money moved into the account from outside this week">Added</th>
                   <th class="sum__r" title="Money moved out of the account to outside this week">Removed</th>
                   <th class="sum__r" title="Added minus removed this week. Negative means transfers reduced the account.">Net transfers</th>
+                  <th class="sum__r" title="Start value plus account value plus net transfers. This is the next week's start value.">End value</th>
                 </tr>
               </thead>
               <tbody>
@@ -232,6 +234,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <td class="sum__r" [class.sum__pos]="isGain(w.spx)" [class.sum__neg]="isLoss(w.spx)">{{ pctText(w.spx) }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.ndx)" [class.sum__neg]="isLoss(w.ndx)">{{ pctText(w.ndx) }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.smh)" [class.sum__neg]="isLoss(w.smh)">{{ pctText(w.smh) }}</td>
+                    <td class="sum__r" [class.sum__pos]="isGain(otherChange(w))" [class.sum__neg]="isLoss(otherChange(w))">
+                      {{ otherChange(w) != null ? money(otherChange(w)!) : '—' }}
+                    </td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.accountChange)" [class.sum__neg]="isLoss(w.accountChange)">
                       {{ w.accountChange != null ? money(w.accountChange) : '—' }}
                     </td>
@@ -244,10 +249,11 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <td class="sum__r" [class.sum__pos]="isGain(netTransfer(w))" [class.sum__neg]="isLoss(netTransfer(w))">
                       {{ netTransfer(w) != null ? money(netTransfer(w)!) : '—' }}
                     </td>
+                    <td class="sum__r">{{ w.accountEnd != null ? money(w.accountEnd) : '—' }}</td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="14" class="muted">
+                    <td colspan="16" class="muted">
                       {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
@@ -283,10 +289,12 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <th class="sum__r">S&amp;P 500</th>
                     <th class="sum__r">NASDAQ 100</th>
                     <th class="sum__r">Semis</th>
+                    <th class="sum__r" title="Part of the account value change that is not in Stocks or Options: prediction markets, open positions moving in value, dividends and fees">Other</th>
                     <th class="sum__r" title="How much the account value changed during the month, after deposits and withdrawals">Account value</th>
                     <th class="sum__r" title="Money moved into the account from outside this month">Added</th>
                     <th class="sum__r" title="Money moved out of the account to outside this month">Removed</th>
                     <th class="sum__r" title="Added minus removed this month. Negative means transfers reduced the account.">Net transfers</th>
+                    <th class="sum__r" title="Start value plus account value plus net transfers. This is the next month's start value.">End value</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -310,6 +318,9 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       <td class="sum__r" [class.sum__pos]="isGain(m.spx)" [class.sum__neg]="isLoss(m.spx)">{{ pctText(m.spx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.ndx)" [class.sum__neg]="isLoss(m.ndx)">{{ pctText(m.ndx) }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.smh)" [class.sum__neg]="isLoss(m.smh)">{{ pctText(m.smh) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(otherChange(m))" [class.sum__neg]="isLoss(otherChange(m))">
+                        {{ otherChange(m) != null ? money(otherChange(m)!) : '—' }}
+                      </td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.accountChange)" [class.sum__neg]="isLoss(m.accountChange)">
                         {{ m.accountChange != null ? money(m.accountChange) : '—' }}
                       </td>
@@ -322,6 +333,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       <td class="sum__r" [class.sum__pos]="isGain(netTransfer(m))" [class.sum__neg]="isLoss(netTransfer(m))">
                         {{ netTransfer(m) != null ? money(netTransfer(m)!) : '—' }}
                       </td>
+                      <td class="sum__r">{{ m.accountEnd != null ? money(m.accountEnd) : '—' }}</td>
                     </tr>
                   }
                 </tbody>
@@ -765,6 +777,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       accountChange: changes.get(r.start)?.change ?? null,
       accountChangePct: changes.get(r.start)?.changePct ?? null,
       accountStart: changes.get(r.start)?.start ?? null,
+      accountEnd: changes.get(r.start)?.end ?? null,
       accountAdded: changes.get(r.start)?.added ?? null,
       accountRemoved: changes.get(r.start)?.removed ?? null,
     }));
@@ -783,6 +796,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         accountChange: latest.change,
         accountChangePct: latest.changePct,
         accountStart: latest.start,
+        accountEnd: latest.end,
         accountAdded: latest.added,
         accountRemoved: latest.removed,
       });
@@ -805,6 +819,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       accountChange: changes.get(r.start)?.change ?? null,
       accountChangePct: changes.get(r.start)?.changePct ?? null,
       accountStart: changes.get(r.start)?.start ?? null,
+      accountEnd: changes.get(r.start)?.end ?? null,
       accountAdded: changes.get(r.start)?.added ?? null,
       accountRemoved: changes.get(r.start)?.removed ?? null,
     }));
@@ -888,6 +903,11 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       minute: '2-digit',
     })} CT`;
     return `${newest.kind === 'CLOSE' ? 'Official close' : 'Live'} · ${when}`;
+  }
+
+  /** Part of the account value change that is not in the closed stock and option trades; null when unknown. */
+  otherChange(row: RealizedRow): number | null {
+    return row.accountChange != null ? row.accountChange - row.total : null;
   }
 
   /** Money added minus money removed for a period; null when unknown. */
