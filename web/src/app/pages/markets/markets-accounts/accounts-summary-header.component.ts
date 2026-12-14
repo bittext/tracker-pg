@@ -187,6 +187,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   <th class="sum__r">Options</th>
                   <th class="sum__r">Total</th>
                   <th class="sum__bar-col"></th>
+                  <th class="sum__r" title="Account value at the start of the week (the previous close)">Start value</th>
                   <th class="sum__r" title="Account change as a percent of the account value at the start of the week">Account %</th>
                   <th class="sum__r">S&amp;P 500</th>
                   <th class="sum__r">NASDAQ 100</th>
@@ -221,6 +222,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                         ></span>
                       </span>
                     </td>
+                    <td class="sum__r">{{ w.accountStart != null ? money(w.accountStart) : '—' }}</td>
                     <td class="sum__r" [class.sum__pos]="isGain(w.accountChangePct)" [class.sum__neg]="isLoss(w.accountChangePct)">
                       {{ pctText(w.accountChangePct) }}
                     </td>
@@ -233,7 +235,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="10" class="muted">
+                    <td colspan="11" class="muted">
                       {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
@@ -264,6 +266,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                     <th class="sum__r">Stocks</th>
                     <th class="sum__r">Options</th>
                     <th class="sum__r">Total</th>
+                    <th class="sum__r" title="Account value at the start of the month (the previous close)">Start value</th>
                     <th class="sum__r" title="Account change as a percent of the account value at the start of the month">Account %</th>
                     <th class="sum__r">S&amp;P 500</th>
                     <th class="sum__r">NASDAQ 100</th>
@@ -284,6 +287,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
                       <td class="sum__r" [class.sum__pos]="isGain(m.total)" [class.sum__neg]="isLoss(m.total)">
                         <strong>{{ money(m.total) }}</strong>
                       </td>
+                      <td class="sum__r">{{ m.accountStart != null ? money(m.accountStart) : '—' }}</td>
                       <td class="sum__r" [class.sum__pos]="isGain(m.accountChangePct)" [class.sum__neg]="isLoss(m.accountChangePct)">
                         {{ pctText(m.accountChangePct) }}
                       </td>
@@ -732,6 +736,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       ...r,
       accountChange: changes.get(r.start)?.change ?? null,
       accountChangePct: changes.get(r.start)?.changePct ?? null,
+      accountStart: changes.get(r.start)?.start ?? null,
     }));
     // The week in progress is always listed, even before its first closed trade.
     const latest = this.accountWeeks().at(-1);
@@ -747,6 +752,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
         partial: true,
         accountChange: latest.change,
         accountChangePct: latest.changePct,
+        accountStart: latest.start,
       });
     }
     this.rowsCache = { progress: key, daily: this.daily, suffix, rows };
@@ -766,6 +772,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       ...r,
       accountChange: changes.get(r.start)?.change ?? null,
       accountChangePct: changes.get(r.start)?.changePct ?? null,
+      accountStart: changes.get(r.start)?.start ?? null,
     }));
   }
 

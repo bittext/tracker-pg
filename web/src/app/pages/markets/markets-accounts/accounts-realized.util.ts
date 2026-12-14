@@ -14,6 +14,8 @@ export interface RealizedRow {
   accountChange?: number | null;
   /** That change as a percent of the account value at the start of the period; null when unknown. */
   accountChangePct?: number | null;
+  /** Account value at the start of the period (the previous close). */
+  accountStart?: number | null;
 }
 
 /**
