@@ -39,6 +39,7 @@ import {
   RobinhoodRhDailyTrackerReportDto,
   RobinhoodRhDailyTrackerRefreshHintDto,
   RobinhoodExecutedTradesDto,
+  RobinhoodWeeklyProgressDto,
   RobinhoodRhPeriodBalancesDto,
   RobinhoodOwnershipHistoryDto,
   RhDailyTrackerAiInsightDto,
@@ -203,6 +204,15 @@ export class FinanceApiService {
       params['refresh'] = 'true';
     }
     return this.http.get<RobinhoodExecutedTradesDto>(`${this.root}/executed-trades`, { params });
+  }
+
+  /** Realized stocks/options by week and month beside S&P 500, NASDAQ 100 and semiconductor moves. */
+  robinhoodWeeklyProgress(year: number, refresh = false) {
+    const params: Record<string, string> = { year: String(year) };
+    if (refresh) {
+      params['refresh'] = 'true';
+    }
+    return this.http.get<RobinhoodWeeklyProgressDto>(`${this.root}/weekly-progress`, { params });
   }
 
   robinhoodDailyTrackerRefreshHint() {

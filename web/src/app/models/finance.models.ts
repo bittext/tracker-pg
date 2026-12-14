@@ -3173,3 +3173,30 @@ export interface RobinhoodMarginUtilizationDayDto {
   /** ROBINHOOD when a typed-in reading sits within hours of the capture; otherwise ESTIMATED. */
   source: 'ROBINHOOD' | 'ESTIMATED';
 }
+
+/** Realized profit or loss that closed in one week or month for one account. */
+export interface RobinhoodWeeklyAccountPnlDto {
+  accountSuffix: string;
+  stocks: number;
+  options: number;
+}
+
+/** A week (start is its Monday) or month (start is its first day) of realized trades beside market moves. */
+export interface RobinhoodWeeklyPeriodDto {
+  start: string;
+  /** Percent moves; null when the market did not trade. */
+  spx: number | null;
+  ndx: number | null;
+  smh: number | null;
+  /** True while the week or month is still running. */
+  partial: boolean;
+  accounts: RobinhoodWeeklyAccountPnlDto[];
+}
+
+export interface RobinhoodWeeklyProgressDto {
+  available: boolean;
+  year: number;
+  warnings: string[];
+  weeks: RobinhoodWeeklyPeriodDto[];
+  months: RobinhoodWeeklyPeriodDto[];
+}

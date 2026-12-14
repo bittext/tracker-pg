@@ -26,6 +26,8 @@ import com.svp.tracker.finance.service.FinanceCrawlService;
 import com.svp.tracker.finance.service.MarketOverviewService;
 import com.svp.tracker.finance.service.OptionsBacktestService;
 import com.svp.tracker.finance.dto.RobinhoodRhAccountsTrackDto;
+import com.svp.tracker.finance.dto.RobinhoodWeeklyProgressDto;
+import com.svp.tracker.finance.service.RobinhoodWeeklyProgressService;
 import com.svp.tracker.finance.service.RobinhoodAccountTrackerService;
 import com.svp.tracker.finance.service.RobinhoodRhAccountsTrackService;
 import com.svp.tracker.finance.dto.RobinhoodOwnershipHistoryDto;
@@ -104,6 +106,7 @@ public class FinanceController {
     private final RobinhoodRhPeriodBalancesService rhPeriodBalancesService;
     private final RobinhoodQuarterlyStatementsService rhQuarterlyStatementsService;
     private final RobinhoodExecutedTradesService rhExecutedTradesService;
+    private final RobinhoodWeeklyProgressService rhWeeklyProgressService;
     private final RobinhoodAgenticService rhAgenticService;
     private final RobinhoodRhCryptoTrackerService rhCryptoTrackerService;
     private final RobinhoodOwnershipHistoryService ownershipHistoryService;
@@ -231,6 +234,16 @@ public class FinanceController {
         RobinhoodExecutedTradesDto live =
                 rhExecutedTradesService.attachBroker(rhExecutedTradesService.build(year), refresh);
         return RobinhoodExecutedTradesService.withSyncNotes(live, syncNotes);
+    }
+
+    /** Realized stocks and options by week and month beside S&P 500, NASDAQ 100 and semiconductor moves. */
+    @GetMapping("/weekly-progress")
+    public RobinhoodWeeklyProgressDto weeklyProgress(
+            @RequestParam(name = "year") int year,
+            @RequestParam(name = "refresh", required = false, defaultValue = "false") boolean refresh) {
+        validateYear(year);
+        log.info("GET /api/finance/robinhood/weekly-progress year={} refresh={}", year, refresh);
+        return rhWeeklyProgressService.build(year, refresh);
     }
 
     /** Poll for new snapshots (scheduled cron or manual capture) without loading the full report. */

@@ -11,11 +11,14 @@ import {
   RobinhoodRhDailyTrackerReportDto,
   RobinhoodRhPeriodAccountFigureDto,
   RobinhoodRhPeriodBalancesDto,
+  RobinhoodWeeklyProgressDto,
 } from '../../../models/finance.models';
+import { FinanceApiService } from '../../../services/finance-api.service';
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
 import { latestForAccount } from '../../reports/reports-finance-robinhood-account-tracker/robinhood-account-latest.util';
 import { AccountWeek, buildAccountWeeks } from './accounts-weekly.util';
+import { RealizedRow, realizedRows } from './accounts-realized.util';
 
 interface SummaryRow {
   suffix: string;
@@ -144,16 +147,12 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
         <p class="muted sum__empty">No account captures yet. Use Pull live to take the first one.</p>
       }
 
-      @if (weeks().length) {
+      @if (weekRows().length || weeklyLoading || weeklyProgress) {
         <div class="sum__weeks" aria-label="Weekly progress">
           <div class="sum__weeks-head">
-            <h3>Weekly progress</h3>
+            <h3>Week by week</h3>
             <div class="sum__weeks-scope" role="group" aria-label="Weekly progress scope">
-              <button
-                type="button"
-                [class.sum__scope--on]="weeklyScope === 'all'"
-                (click)="weeklyScope = 'all'"
-              >
+              <button type="button" [class.sum__scope--on]="weeklyScope === 'all'" (click)="weeklyScope = 'all'">
                 All accounts
               </button>
               @if (selectedLabel(); as name) {
@@ -167,52 +166,65 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
               }
             </div>
           </div>
-          <p class="muted sum__weeks-note">
-            Week's market gain or loss after deposits and withdrawals, from the 9:00 PM CT closes
-            (the current week includes the latest live capture).
-          </p>
+          @if (weeklyProgress && !weeklyProgress.available) {
+            <p class="muted sum__weeks-note">
+              Realized stocks and options could not be loaded from Robinhood.
+              {{ weeklyProgress.warnings[0] }}
+            </p>
+          }
           <div class="sum__weeks-wrap">
             <table class="sum__weeks-table">
               <thead>
                 <tr>
                   <th>Week of</th>
-                  <th class="sum__r">Start</th>
-                  <th class="sum__r">End</th>
-                  <th class="sum__r">Added / out</th>
-                  <th class="sum__r">Change</th>
-                  <th class="sum__bar-col">Move</th>
+                  <th class="sum__r">Stocks</th>
+                  <th class="sum__r">Options</th>
+                  <th class="sum__r">Total</th>
+                  <th class="sum__bar-col"></th>
+                  <th class="sum__r">S&amp;P 500</th>
+                  <th class="sum__r">NASDAQ 100</th>
+                  <th class="sum__r">Semis</th>
+                  <th class="sum__r" title="Account value change after deposits and withdrawals">Account change</th>
                 </tr>
               </thead>
               <tbody>
-                @for (w of visibleWeeks(); track w.weekOf) {
-                  <tr>
+                @for (w of visibleWeekRows(); track w.start) {
+                  <tr [class.sum__row--win]="w.total >= bigWeek" [class.sum__row--loss]="w.total <= -bigWeek">
                     <td>
-                      {{ w.weekOf | date: 'MMM d, y' }}
-                      @if (w.live) {
-                        <span class="sum__live">live</span>
+                      {{ w.start | date: 'MMM d' }}
+                      @if (w.partial) {
+                        <span class="sum__live">so far</span>
                       }
                     </td>
-                    <td class="sum__r">{{ w.start != null ? (w.start | currency: 'USD':'symbol':'1.0-0') : '—' }}</td>
-                    <td class="sum__r">
-                      <strong>{{ w.end | currency: 'USD':'symbol':'1.0-0' }}</strong>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.stocks)" [class.sum__neg]="isLoss(w.stocks)">
+                      {{ money(w.stocks) }}
                     </td>
-                    <td class="sum__r muted">
-                      {{ w.added | currency: 'USD':'symbol':'1.0-0' }} / {{ w.removed | currency: 'USD':'symbol':'1.0-0' }}
+                    <td class="sum__r" [class.sum__pos]="isGain(w.options)" [class.sum__neg]="isLoss(w.options)">
+                      {{ money(w.options) }}
                     </td>
-                    <td class="sum__r" [class.sum__pos]="isGain(w.change)" [class.sum__neg]="isLoss(w.change)">
-                      {{ w.change | currency: 'USD':'symbol':'1.0-0' }}
-                      @if (w.changePct != null) {
-                        <em>{{ w.changePct | number: '1.2-2' }}%</em>
-                      }
+                    <td class="sum__r" [class.sum__pos]="isGain(w.total)" [class.sum__neg]="isLoss(w.total)">
+                      <strong>{{ money(w.total) }}</strong>
                     </td>
                     <td class="sum__bar-col">
                       <span class="sum__minibar" aria-hidden="true">
                         <span
                           class="sum__minibar-fill"
-                          [class.sum__minibar-fill--down]="w.change < 0"
-                          [style.width.%]="barWidth(w.change)"
+                          [class.sum__minibar-fill--down]="w.total < 0"
+                          [style.width.%]="barWidth(w.total)"
                         ></span>
                       </span>
+                    </td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.spx)" [class.sum__neg]="isLoss(w.spx)">{{ pctText(w.spx) }}</td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.ndx)" [class.sum__neg]="isLoss(w.ndx)">{{ pctText(w.ndx) }}</td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.smh)" [class.sum__neg]="isLoss(w.smh)">{{ pctText(w.smh) }}</td>
+                    <td class="sum__r" [class.sum__pos]="isGain(w.accountChange)" [class.sum__neg]="isLoss(w.accountChange)">
+                      {{ w.accountChange != null ? money(w.accountChange) : '—' }}
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="9" class="muted">
+                      {{ weeklyLoading ? 'Loading realized trades…' : 'No closed trades this year for this selection.' }}
                     </td>
                   </tr>
                 }
@@ -223,8 +235,53 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
             <button type="button" class="sum__more" (click)="showAllWeeks = true">
               Show all weeks ({{ hiddenWeeks() }} more)
             </button>
-          } @else if (showAllWeeks && weeks().length > recentWeeks) {
+          } @else if (showAllWeeks && weekRows().length > recentWeeks) {
             <button type="button" class="sum__more" (click)="showAllWeeks = false">Show recent weeks only</button>
+          }
+          <p class="muted sum__weeks-note">
+            Realized results from Robinhood closing trades; open positions are not included. Market figures are the
+            weekly percent move, Friday close against the prior Friday. Red rows lost {{ bigWeek | currency: 'USD':'symbol':'1.0-0' }}
+            or more in the week; green rows made that much or more. Weeks with no closed trades are not listed.
+            Account change is the week's market gain or loss after deposits and withdrawals.
+          </p>
+
+          @if (monthRows().length) {
+            <h3 class="sum__months-title">Month by month</h3>
+            <div class="sum__weeks-wrap">
+              <table class="sum__weeks-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th class="sum__r">Stocks</th>
+                    <th class="sum__r">Options</th>
+                    <th class="sum__r">Total</th>
+                    <th class="sum__r">S&amp;P 500</th>
+                    <th class="sum__r">NASDAQ 100</th>
+                    <th class="sum__r">Semis</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of monthRows(); track m.start) {
+                    <tr>
+                      <td>
+                        {{ m.start | date: 'MMM' }}
+                        @if (m.partial) {
+                          <span class="sum__live">so far</span>
+                        }
+                      </td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.stocks)" [class.sum__neg]="isLoss(m.stocks)">{{ money(m.stocks) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.options)" [class.sum__neg]="isLoss(m.options)">{{ money(m.options) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.total)" [class.sum__neg]="isLoss(m.total)">
+                        <strong>{{ money(m.total) }}</strong>
+                      </td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.spx)" [class.sum__neg]="isLoss(m.spx)">{{ pctText(m.spx) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.ndx)" [class.sum__neg]="isLoss(m.ndx)">{{ pctText(m.ndx) }}</td>
+                      <td class="sum__r" [class.sum__pos]="isGain(m.smh)" [class.sum__neg]="isLoss(m.smh)">{{ pctText(m.smh) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
           }
         </div>
       }
@@ -447,6 +504,17 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
       font-weight: 700;
       text-transform: uppercase;
     }
+    .sum__row--win {
+      background: rgba(21, 128, 61, 0.09);
+    }
+    .sum__row--loss {
+      background: rgba(185, 28, 28, 0.08);
+    }
+    .sum__months-title {
+      margin: 1rem 0 0.4rem;
+      font-size: 0.95rem;
+      font-weight: 650;
+    }
     .sum__more {
       margin-top: 0.4rem;
       padding: 0;
@@ -479,6 +547,7 @@ const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
 })
 export class AccountsSummaryHeaderComponent implements OnInit {
   private readonly data = inject(RobinhoodAccountDataService);
+  private readonly api = inject(FinanceApiService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -490,6 +559,8 @@ export class AccountsSummaryHeaderComponent implements OnInit {
 
   readonly year = new Date().getFullYear();
   readonly recentWeeks = 8;
+  /** Realized result of a week that makes its row green or red. */
+  readonly bigWeek = 30_000;
   weeklyScope: 'all' | 'selected' = 'all';
   showAllWeeks = false;
   loading = false;
@@ -497,19 +568,25 @@ export class AccountsSummaryHeaderComponent implements OnInit {
 
   daily: RobinhoodRhDailyTrackerReportDto | null = null;
   balances: RobinhoodRhPeriodBalancesDto | null = null;
+  weeklyProgress: RobinhoodWeeklyProgressDto | null = null;
+  weeklyLoading = false;
 
   ngOnInit(): void {
     // Paint the last known numbers straight away, then refresh quietly behind them.
     this.daily = this.data.dailyCached(this.year);
     this.balances = this.data.balancesCached(this.year);
     this.load();
+    this.loadWeekly(false);
     interval(AccountsSummaryHeaderComponent.AUTO_REFRESH_MS)
       .pipe(
         filter(() => !document.hidden && !this.loading),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.load());
-    this.data.changed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load());
+    this.data.changed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.load();
+      this.loadWeekly(true);
+    });
   }
 
   load(): void {
@@ -530,6 +607,20 @@ export class AccountsSummaryHeaderComponent implements OnInit {
       next: (balances) => (this.balances = balances),
       error: settle,
       complete: settle,
+    });
+  }
+
+  /** Realized stocks and options by week and month; the server caches Robinhood's history for 15 minutes. */
+  loadWeekly(refresh: boolean): void {
+    this.weeklyLoading = true;
+    this.api.robinhoodWeeklyProgress(this.year, refresh).subscribe({
+      next: (progress) => {
+        this.weeklyProgress = progress;
+        this.weeklyLoading = false;
+      },
+      error: () => {
+        this.weeklyLoading = false;
+      },
     });
   }
 
@@ -588,9 +679,13 @@ export class AccountsSummaryHeaderComponent implements OnInit {
     return col ? col.label : null;
   }
 
-  /** Every week on record for the chosen scope, oldest first. */
-  weeks(): AccountWeek[] {
-    const suffix = this.weeklyScope === 'selected' && this.selectedLabel() ? this.selected : null;
+  private scopeSuffix(): string | null {
+    return this.weeklyScope === 'selected' && this.selectedLabel() ? this.selected : null;
+  }
+
+  /** Account value change per week (after deposits and withdrawals), oldest first. */
+  private accountWeeks(): AccountWeek[] {
+    const suffix = this.scopeSuffix();
     const cache = this.weeksCache;
     if (cache && cache.daily === this.daily && cache.suffix === suffix) {
       return cache.weeks;
@@ -603,20 +698,72 @@ export class AccountsSummaryHeaderComponent implements OnInit {
   private weeksCache: { daily: RobinhoodRhDailyTrackerReportDto | null; suffix: string | null; weeks: AccountWeek[] } | null =
     null;
 
+  /** Every week with closed trades for the chosen scope, oldest first, with the account change beside it. */
+  weekRows(): RealizedRow[] {
+    const suffix = this.scopeSuffix();
+    const key = this.weeklyProgress;
+    const cache = this.rowsCache;
+    if (cache && cache.progress === key && cache.daily === this.daily && cache.suffix === suffix) {
+      return cache.rows;
+    }
+    const changes = new Map(this.accountWeeks().map((w) => [w.weekOf, w.change]));
+    const rows = realizedRows(key?.weeks, suffix).map((r) => ({ ...r, accountChange: changes.get(r.start) ?? null }));
+    // The week in progress is always listed, even before its first closed trade.
+    const latest = this.accountWeeks().at(-1);
+    if (latest && !rows.some((r) => r.start === latest.weekOf)) {
+      rows.push({
+        start: latest.weekOf,
+        stocks: 0,
+        options: 0,
+        total: 0,
+        spx: null,
+        ndx: null,
+        smh: null,
+        partial: true,
+        accountChange: latest.change,
+      });
+    }
+    this.rowsCache = { progress: key, daily: this.daily, suffix, rows };
+    return rows;
+  }
+
+  private rowsCache: {
+    progress: RobinhoodWeeklyProgressDto | null;
+    daily: RobinhoodRhDailyTrackerReportDto | null;
+    suffix: string | null;
+    rows: RealizedRow[];
+  } | null = null;
+
+  monthRows(): RealizedRow[] {
+    return realizedRows(this.weeklyProgress?.months, this.scopeSuffix());
+  }
+
   /** Weeks shown in the table, newest first. */
-  visibleWeeks(): AccountWeek[] {
-    const newestFirst = [...this.weeks()].reverse();
+  visibleWeekRows(): RealizedRow[] {
+    const newestFirst = [...this.weekRows()].reverse();
     return this.showAllWeeks ? newestFirst : newestFirst.slice(0, this.recentWeeks);
   }
 
   hiddenWeeks(): number {
-    return Math.max(0, this.weeks().length - this.visibleWeeks().length);
+    return Math.max(0, this.weekRows().length - this.visibleWeekRows().length);
   }
 
-  /** Width (percent) of a week's gain/loss bar against the biggest week shown. */
-  barWidth(change: number): number {
-    const max = Math.max(0, ...this.weeks().map((w) => Math.abs(w.change)));
-    return !max ? 0 : Math.max(2, Math.min(100, (Math.abs(change) / max) * 100));
+  /** Width (percent) of a week's bar against the biggest week listed. */
+  barWidth(total: number): number {
+    const max = Math.max(0, ...this.weekRows().map((w) => Math.abs(w.total)));
+    return !max || !total ? 0 : Math.max(2, Math.min(100, (Math.abs(total) / max) * 100));
+  }
+
+  money(value: number): string {
+    const rounded = Math.round(value);
+    if (rounded === 0) {
+      return '—';
+    }
+    return `${rounded < 0 ? '-' : ''}$${Math.abs(rounded).toLocaleString('en-US')}`;
+  }
+
+  pctText(value: number | null | undefined): string {
+    return value == null ? '—' : `${value.toFixed(1)}%`;
   }
 
   hasData(): boolean {
