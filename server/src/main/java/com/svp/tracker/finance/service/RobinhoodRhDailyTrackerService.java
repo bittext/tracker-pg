@@ -120,17 +120,72 @@ public class RobinhoodRhDailyTrackerService {
                 .orElse(false);
     }
 
+    /** How long a built report is reused; a capture or note edit clears it sooner. */
+    private static final java.time.Duration REPORT_CACHE_TTL = java.time.Duration.ofSeconds(60);
+
+    private record CachedReport(Instant at, java.util.concurrent.CompletableFuture<RobinhoodRhDailyTrackerReportDto> result) {}
+
+    private final java.util.concurrent.ConcurrentHashMap<String, CachedReport> reportCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
-     * Builds from every snapshot of the year (thousands of rows with holdings JSON). It deliberately runs without
-     * a surrounding transaction: each repository read is its own short one, so the minute of in-memory work does
-     * not hold a pooled database connection.
+     * Builds from every snapshot of the year (thousands of rows with holdings JSON), which takes seconds of
+     * database and CPU time. Every page, account view and 60-second refresh asks for it, so identical requests
+     * share one build: a request that arrives while the same report is being built, or within
+     * {@link #REPORT_CACHE_TTL} of it, gets that result instead of starting another. Captures and note edits
+     * clear the cache. The build itself runs without a surrounding transaction, so it does not hold a pooled
+     * database connection while it works.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RobinhoodRhDailyTrackerReportDto buildReport(int year, List<Integer> months) {
+        long ownerUserId = currentUser.requireUserId();
+        String key = ownerUserId + ":" + year + ":"
+                + (months == null ? List.<Integer>of() : months.stream().sorted().toList());
+        Instant now = Instant.now();
+        boolean[] mine = {false};
+        CachedReport entry = reportCache.compute(key, (k, old) -> {
+            if (old != null
+                    && (!old.result().isDone()
+                            || (!old.result().isCompletedExceptionally()
+                                    && old.at().plus(REPORT_CACHE_TTL).isAfter(now)))) {
+                return old;
+            }
+            mine[0] = true;
+            return new CachedReport(now, new java.util.concurrent.CompletableFuture<>());
+        });
+        if (mine[0]) {
+            try {
+                entry.result().complete(buildReportInternal(year, months));
+            } catch (RuntimeException | Error e) {
+                reportCache.remove(key, entry);
+                entry.result().completeExceptionally(e);
+                throw e;
+            } finally {
+                priorIndexCache.remove();
+            }
+        }
         try {
-            return buildReportInternal(year, months);
-        } finally {
-            priorIndexCache.remove();
+            return entry.result().join();
+        } catch (java.util.concurrent.CompletionException e) {
+            if (e.getCause() instanceof RuntimeException re) {
+                throw re;
+            }
+            throw e;
+        }
+    }
+
+    /** Drops cached reports once the surrounding transaction commits, so none is rebuilt from old data. */
+    private void invalidateReportCache() {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            reportCache.clear();
+                        }
+                    });
+        } else {
+            reportCache.clear();
         }
     }
 
@@ -698,6 +753,7 @@ public class RobinhoodRhDailyTrackerService {
 
     @Transactional
     public RobinhoodRhDailyDayNoteResultDto upsertDaySummaryNote(LocalDate snapshotDate, String noteText) {
+        invalidateReportCache();
         long ownerUserId = currentUser.requireUserId();
         String trimmed = noteText == null ? "" : noteText.trim();
         Optional<RobinhoodRhDailyDayNote> existing =
@@ -721,6 +777,7 @@ public class RobinhoodRhDailyTrackerService {
 
     @Transactional
     public RobinhoodRhDailyManualCaptureDeleteResultDto deleteManualCapture(Instant capturedAt) {
+        invalidateReportCache();
         long ownerUserId = currentUser.requireUserId();
         List<RobinhoodRhDailySnapshot> rows = snapshotRepository.findByOwnerUserIdAndSnapshotAtAndCaptureKind(
                 ownerUserId, capturedAt, RobinhoodRhDailyCaptureKind.MANUAL);
@@ -794,6 +851,7 @@ public class RobinhoodRhDailyTrackerService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public RobinhoodRhDailyCaptureResultDto saveCapture(
             long ownerUserId, Instant snapshotAt, String captureKind, RobinhoodRhAccountsTrackDto track) {
+        invalidateReportCache();
         LocalDate snapshotDate = snapshotAt.atZone(CENTRAL).toLocalDate();
         Instant now = Instant.now();
         int captured = 0;
