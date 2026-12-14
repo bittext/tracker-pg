@@ -20,7 +20,6 @@ import {
   RobinhoodRhPeriodBalancesDto,
   RobinhoodRothContributionsDto,
 } from '../../../models/finance.models';
-import { FinanceApiService } from '../../../services/finance-api.service';
 import { RobinhoodCashIoApiService } from '../../../services/robinhood-cash-io-api.service';
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
@@ -75,7 +74,6 @@ interface AccountLatest {
 export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   private readonly data = inject(RobinhoodAccountDataService);
   private readonly cashIo = inject(RobinhoodCashIoApiService);
-  private readonly financeApi = inject(FinanceApiService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
@@ -114,6 +112,8 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.load({ silent: true }));
+    // A live capture saved from here or from the summary header refreshes this tab straight away.
+    this.data.changed$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.load({ silent: true }));
   }
 
   yearChoices(): number[] {
@@ -227,11 +227,10 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
       return;
     }
     this.capturing = true;
-    this.financeApi.robinhoodDailyTrackerCapture(true).subscribe({
+    this.data.captureLive().subscribe({
       next: (result) => {
         this.capturing = false;
         this.snackBar.open(result.message, 'OK', { duration: 6000 });
-        this.load({ silent: true });
       },
       error: (err) => {
         this.capturing = false;

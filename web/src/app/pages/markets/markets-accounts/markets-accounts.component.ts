@@ -2,18 +2,25 @@ import { Component } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { PageHeaderComponent } from '../../../components/page-header/page-header.component';
 import { ReportsFinanceRobinhoodAccountTrackerComponent } from '../../reports/reports-finance-robinhood-account-tracker/reports-finance-robinhood-account-tracker.component';
+import { AccountsSummaryHeaderComponent } from './accounts-summary-header.component';
 
 /** One tab per Robinhood account, each with its own value history and detailed change log. */
 @Component({
   selector: 'app-markets-accounts',
   standalone: true,
-  imports: [MatTabsModule, PageHeaderComponent, ReportsFinanceRobinhoodAccountTrackerComponent],
+  imports: [
+    MatTabsModule,
+    PageHeaderComponent,
+    ReportsFinanceRobinhoodAccountTrackerComponent,
+    AccountsSummaryHeaderComponent,
+  ],
   template: `
     <app-page-header
       eyebrow="Markets"
       title="Accounts"
       subtitle="Each account on its own — current value, what changed at every close, and what it holds."
     />
+    <app-accounts-summary-header />
     <mat-tab-group class="acct-tabs" animationDuration="180ms" mat-stretch-tabs="false">
       <mat-tab label="Individual">
         <ng-template matTabContent>

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, finalize, shareReplay, tap } from 'rxjs';
+import { Observable, Subject, finalize, shareReplay, tap } from 'rxjs';
 import {
+  RobinhoodRhDailyCaptureResultDto,
   RobinhoodRhDailySnapshotDetailDto,
   RobinhoodRhDailyTrackerReportDto,
   RobinhoodRhPeriodBalancesDto,
@@ -27,6 +28,21 @@ export class RobinhoodAccountDataService {
   private readonly balances = new Map<number, RobinhoodRhPeriodBalancesDto>();
   private readonly details = new Map<number, RobinhoodRhDailySnapshotDetailDto>();
   private readonly inflight = new Map<string, Observable<unknown>>();
+  private readonly changedSubject = new Subject<void>();
+
+  /** Fires after a live capture is saved, so every open account view can reload. */
+  readonly changed$ = this.changedSubject.asObservable();
+
+  /** Pulls the latest data from Robinhood and saves it as a manual capture for every account. */
+  captureLive(): Observable<RobinhoodRhDailyCaptureResultDto> {
+    return this.api.robinhoodDailyTrackerCapture(true).pipe(
+      tap((result) => {
+        if (result.ok) {
+          this.changedSubject.next();
+        }
+      }),
+    );
+  }
 
   dailyCached(year: number): RobinhoodRhDailyTrackerReportDto | null {
     return this.daily.get(year) ?? this.restore<RobinhoodRhDailyTrackerReportDto>('daily', year, this.daily);
