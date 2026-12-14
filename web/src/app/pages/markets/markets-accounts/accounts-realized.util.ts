@@ -16,8 +16,10 @@ export interface RealizedRow {
   accountChangePct?: number | null;
   /** Account value at the start of the period (the previous close). */
   accountStart?: number | null;
-  /** Money moved in minus money moved out from outside the account during the period. */
-  accountTransfers?: number | null;
+  /** Money moved into the account from outside during the period. */
+  accountAdded?: number | null;
+  /** Money moved out of the account to outside during the period. */
+  accountRemoved?: number | null;
 }
 
 /**
