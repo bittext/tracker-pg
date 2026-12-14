@@ -20,6 +20,7 @@ import {
   RobinhoodRhPeriodBalancesDto,
   RobinhoodRothContributionsDto,
 } from '../../../models/finance.models';
+import { FinanceApiService } from '../../../services/finance-api.service';
 import { RobinhoodCashIoApiService } from '../../../services/robinhood-cash-io-api.service';
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
@@ -74,6 +75,7 @@ interface AccountLatest {
 export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   private readonly data = inject(RobinhoodAccountDataService);
   private readonly cashIo = inject(RobinhoodCashIoApiService);
+  private readonly financeApi = inject(FinanceApiService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
@@ -92,6 +94,8 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
   @Input() showContributions = false;
   reportYear = new Date().getFullYear();
   loading = false;
+  /** True while a live pull from Robinhood is saving a new capture. */
+  capturing = false;
   error: string | null = null;
 
   daily: RobinhoodRhDailyTrackerReportDto | null = null;
@@ -212,6 +216,28 @@ export class ReportsFinanceRobinhoodAccountTrackerComponent implements OnInit {
           }
         },
       });
+  }
+
+  /**
+   * Pulls the latest balances, holdings and orders from Robinhood, saves them as a manual capture, then reloads.
+   * Refresh alone only re-reads what the hourly job already saved.
+   */
+  captureLive(): void {
+    if (this.capturing) {
+      return;
+    }
+    this.capturing = true;
+    this.financeApi.robinhoodDailyTrackerCapture(true).subscribe({
+      next: (result) => {
+        this.capturing = false;
+        this.snackBar.open(result.message, 'OK', { duration: 6000 });
+        this.load({ silent: true });
+      },
+      error: (err) => {
+        this.capturing = false;
+        this.snackBar.open(formatHttpErrorDetail(err) || 'Live pull failed', 'Dismiss', { duration: 7000 });
+      },
+    });
   }
 
   /** Width of the bar segment for the part that came from your other Robinhood accounts (percent of the limit). */

@@ -24,6 +24,20 @@
         }
         Refresh
       </button>
+      <button
+        mat-flat-button
+        type="button"
+        (click)="captureLive()"
+        [disabled]="capturing || loading"
+        title="Pull the latest balances, holdings and trades from Robinhood and save them as a new capture"
+      >
+        @if (capturing) {
+          <mat-spinner diameter="18" />
+        } @else {
+          <mat-icon>bolt</mat-icon>
+        }
+        Pull live
+      </button>
     </div>
   </header>
 
