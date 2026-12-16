@@ -42,6 +42,7 @@ import { OptionsBacktestPanelComponent } from './options-backtest-panel/options-
 import { InvestmentThenNowPanelComponent } from './investment-then-now-panel/investment-then-now-panel.component';
 import { CompanyResearchPanelComponent } from './company-research-panel/company-research-panel.component';
 import { CompanyFinancialsPanelComponent } from './company-financials-panel/company-financials-panel.component';
+import { SecFilingsPanelComponent } from './sec-filings-panel/sec-filings-panel.component';
 import { FinvizElitePanelComponent } from './finviz-elite-panel/finviz-elite-panel.component';
 import { AiTokenFactoryPanelComponent } from './ai-token-factory-panel/ai-token-factory-panel.component';
 import { LoansPanelComponent } from './loans-panel/loans-panel.component';
@@ -61,6 +62,7 @@ type TradingTabId =
   | 'interest'
   | 'watch'
   | 'financials'
+  | 'sec-filings'
   | 'news'
   | 'crawler'
   | 'screeners'
@@ -112,6 +114,7 @@ type FinanceCategory =
     InvestmentThenNowPanelComponent,
     CompanyResearchPanelComponent,
     CompanyFinancialsPanelComponent,
+    SecFilingsPanelComponent,
     FinvizElitePanelComponent,
     AiTokenFactoryPanelComponent,
     LoansPanelComponent,
@@ -335,6 +338,7 @@ export class FinanceComponent implements OnInit {
         return [
           'watch',
           'financials',
+          'sec-filings',
           'news',
           'crawler',
           'screeners',
@@ -356,6 +360,7 @@ export class FinanceComponent implements OnInit {
           'interest',
           'watch',
           'financials',
+          'sec-filings',
           'news',
           'crawler',
           'screeners',

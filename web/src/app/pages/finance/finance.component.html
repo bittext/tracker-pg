@@ -172,6 +172,16 @@
       </mat-tab>
       }
 
+      @if (showTradingTab('sec-filings')) {
+      <mat-tab label="SEC filings">
+        <div class="finance-panel">
+          @if (tradingSubTabActive('sec-filings')) {
+            <app-sec-filings-panel />
+          }
+        </div>
+      </mat-tab>
+      }
+
 
       @if (showTradingTab('news')) {
       <mat-tab label="News">

@@ -99,6 +99,51 @@ public class RobinhoodAgenticSidecarClient {
         return post("/v1/financials", body);
     }
 
+    public JsonNode fetchSecFilingIndex(
+            String accessToken, String symbol, List<String> formTypes, String since, String until, String cursor) {
+        requireConfigured();
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("access_token", accessToken);
+        body.put("symbol", symbol == null ? "" : symbol.trim().toUpperCase());
+        var forms = body.putArray("form_types");
+        if (formTypes != null) {
+            for (String form : formTypes) {
+                if (form != null && !form.isBlank()) {
+                    forms.add(form.trim());
+                }
+            }
+        }
+        if (since != null && !since.isBlank()) {
+            body.put("since", since.trim());
+        }
+        if (until != null && !until.isBlank()) {
+            body.put("until", until.trim());
+        }
+        if (cursor != null && !cursor.isBlank()) {
+            body.put("cursor", cursor.trim());
+        }
+        return postToBase(
+                stripTrailingSlash(props.serviceBaseUrl()),
+                Math.min(300_000, Math.max(props.serviceTimeoutMs(), 180_000)),
+                "/v1/sec-filing-index",
+                body);
+    }
+
+    public JsonNode fetchSecFiling(String accessToken, String filingId, String section) {
+        requireConfigured();
+        ObjectNode body = objectMapper.createObjectNode();
+        body.put("access_token", accessToken);
+        body.put("filing_id", filingId == null ? "" : filingId.trim());
+        if (section != null && !section.isBlank()) {
+            body.put("section", section.trim());
+        }
+        return postToBase(
+                stripTrailingSlash(props.serviceBaseUrl()),
+                Math.min(300_000, Math.max(props.serviceTimeoutMs(), 180_000)),
+                "/v1/sec-filing",
+                body);
+    }
+
     public JsonNode fetchRealizedPnl(
             String accessToken, String startDate, String endDate, List<String> suffixes) {
         requireConfigured();

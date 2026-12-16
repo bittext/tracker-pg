@@ -1,0 +1,162 @@
+<section class="sf" aria-labelledby="sf-heading">
+  <header class="sf__head">
+    <div>
+      <h2 id="sf-heading" class="sf__title">SEC filings</h2>
+      <p class="sf__lead muted">
+        Recent 10-K, 10-Q and 8-K filings for companies on your Watch list. Pick one to see how the stock tended to
+        move after the same kind of filing before.
+      </p>
+    </div>
+    <div class="sf__toolbar">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="sf__query">
+        <mat-label>Ticker</mat-label>
+        <input matInput [(ngModel)]="query" name="sfQuery" (keydown.enter)="search()" placeholder="MRVL" />
+      </mat-form-field>
+      <button mat-flat-button type="button" (click)="search()" [disabled]="loading">Look up</button>
+      <button mat-stroked-button type="button" (click)="loadRecent()" [disabled]="loading" title="Reload Watch list filings">
+        @if (loading) {
+          <mat-spinner diameter="18" />
+        } @else {
+          <mat-icon>refresh</mat-icon>
+        }
+        Watch list
+      </button>
+    </div>
+  </header>
+
+  <div class="sf__filters" role="group" aria-label="Form type">
+    @for (f of ['ALL', '10-K', '10-Q', '8-K']; track f) {
+      <button
+        type="button"
+        class="sf__chip"
+        [class.sf__chip--on]="formFilter === f"
+        (click)="setFormFilter($any(f))"
+      >
+        {{ f === 'ALL' ? 'All forms' : f }}
+      </button>
+    }
+  </div>
+
+  @if (watched.length) {
+    <div class="sf__watch" aria-label="Watch list">
+      @for (w of watched; track w.symbol) {
+        <button type="button" class="sf__watch-btn" (click)="pickWatch(w.symbol)" [title]="w.name">
+          {{ w.symbol }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="sf__body">
+    <div class="sf__list" role="list">
+      @if (loading) {
+        <div class="sf__empty muted"><mat-spinner diameter="28" /> Loading filings…</div>
+      } @else if (!filings.length) {
+        <div class="sf__empty muted">
+          No filings yet. Add companies on the Watch tab, or look up a ticker above.
+        </div>
+      } @else {
+        @for (f of filings; track f.filingId) {
+          <button
+            type="button"
+            class="sf__row"
+            role="listitem"
+            [class.sf__row--on]="selected?.filingId === f.filingId"
+            (click)="select(f)"
+          >
+            <span class="sf__form" [attr.data-form]="f.formType">{{ f.formType }}</span>
+            <span class="sf__sym">{{ f.symbol }}</span>
+            <span class="sf__desc">
+              <strong>{{ formLabel(f.formType) }}</strong>
+              <span class="muted">{{ f.dateFiled | date: 'MMM d, y' }}</span>
+            </span>
+          </button>
+        }
+      }
+    </div>
+
+    <aside class="sf__detail" aria-live="polite">
+      @if (!selected) {
+        <div class="sf__empty muted">Select a filing to see what it is and how similar ones played out.</div>
+      } @else {
+        <div class="sf__card">
+          <div class="sf__card-top">
+            <span class="sf__form sf__form--lg" [attr.data-form]="selected.formType">{{ selected.formType }}</span>
+            <div>
+              <h3 class="sf__card-title">{{ selected.symbol }} · {{ formLabel(selected.formType) }}</h3>
+              <p class="muted sf__card-sub">
+                Filed {{ selected.dateFiled | date: 'MMMM d, y' }} · {{ formHint(selected.formType) }}
+              </p>
+            </div>
+          </div>
+          <a class="sf__edgar" [href]="selected.edgarUrl" target="_blank" rel="noopener noreferrer">
+            Open on SEC EDGAR <mat-icon>open_in_new</mat-icon>
+          </a>
+        </div>
+
+        <div class="sf__review" [ngClass]="toneClass(impact)">
+          <header class="sf__review-head">
+            <h3>Past outcomes</h3>
+            <p class="muted">
+              Same form type for {{ selected.symbol }}. Returns are from the close on the filing date to 1, 5 and 20
+              trading sessions later.
+            </p>
+          </header>
+
+          @if (impactLoading) {
+            <div class="sf__empty muted"><mat-spinner diameter="24" /> Measuring past moves…</div>
+          } @else if (!impact?.available) {
+            <div class="sf__empty muted">
+              {{ impact?.warnings?.[0] || 'Not enough past filings to review yet.' }}
+            </div>
+          } @else {
+            <p class="sf__summary">{{ impact!.summary }}</p>
+            <div class="sf__stats">
+              <article>
+                <span class="sf__stat-label">Avg · 1 day</span>
+                <strong [class]="pctClass(impact!.avg1d)">{{ pct(impact!.avg1d) }}</strong>
+                <span class="muted">up {{ impact!.winRate1d != null ? (impact!.winRate1d | number: '1.0-0') : '—' }}% of the time</span>
+              </article>
+              <article>
+                <span class="sf__stat-label">Avg · 5 days</span>
+                <strong [class]="pctClass(impact!.avg5d)">{{ pct(impact!.avg5d) }}</strong>
+                <span class="muted">up {{ impact!.winRate5d != null ? (impact!.winRate5d | number: '1.0-0') : '—' }}% of the time</span>
+              </article>
+              <article>
+                <span class="sf__stat-label">Avg · 20 days</span>
+                <strong [class]="pctClass(impact!.avg20d)">{{ pct(impact!.avg20d) }}</strong>
+                <span class="muted">up {{ impact!.winRate20d != null ? (impact!.winRate20d | number: '1.0-0') : '—' }}% of the time</span>
+              </article>
+            </div>
+
+            <table class="sf__table">
+              <thead>
+                <tr>
+                  <th>Filed</th>
+                  <th class="sf__r">1d</th>
+                  <th class="sf__r">5d</th>
+                  <th class="sf__r">20d</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (e of impact!.events; track e.filingId) {
+                  <tr>
+                    <td>{{ e.dateFiled | date: 'MMM d, y' }}</td>
+                    <td class="sf__r" [class]="pctClass(e.ret1d)">{{ pct(e.ret1d) }}</td>
+                    <td class="sf__r" [class]="pctClass(e.ret5d)">{{ pct(e.ret5d) }}</td>
+                    <td class="sf__r" [class]="pctClass(e.ret20d)">{{ pct(e.ret20d) }}</td>
+                    <td class="sf__r">
+                      <a [href]="e.edgarUrl" target="_blank" rel="noopener noreferrer" title="Open filing">EDGAR</a>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="sf__note muted">Sample of {{ impact!.sampleSize }} past {{ impact!.formType }} filings. Not investment advice.</p>
+          }
+        </div>
+      }
+    </aside>
+  </div>
+</section>

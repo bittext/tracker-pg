@@ -101,6 +101,9 @@ import {
   CompanyResearchUpdateRequestDto,
   CompanyResearchUpsertRequestDto,
   CompanyFinancialsResponseDto,
+  SecFilingsRecentDto,
+  SecFilingsSymbolDto,
+  SecFilingImpactReviewDto,
   CompanyFinancialsSearchHistoryItemDto,
   SymbolSearchResponseDto,
   TradingJournalAiDraftDto,
@@ -1014,8 +1017,30 @@ export class FinanceApiService {
   }
 
   private readonly companyFinancialsRoot = `${environment.apiBaseUrl}/api/markets/company-financials`;
+  private readonly secFilingsRoot = `${environment.apiBaseUrl}/api/markets/sec-filings`;
 
   /** Markets → Research → Financials: ad-hoc quarterly financials + trend read for any symbol. */
+
+  secFilingsRecent(forms = '10-K,10-Q,8-K', limit = 6) {
+    return this.http.get<SecFilingsRecentDto>(`${this.secFilingsRoot}/recent`, {
+      params: { forms, limit },
+    });
+  }
+
+  secFilingsForSymbol(symbol: string, forms = '10-K,10-Q,8-K', since?: string) {
+    let params = new HttpParams().set('symbol', symbol).set('forms', forms);
+    if (since) {
+      params = params.set('since', since);
+    }
+    return this.http.get<SecFilingsSymbolDto>(`${this.secFilingsRoot}/symbol`, { params });
+  }
+
+  secFilingsImpact(symbol: string, formType: string, limit = 12) {
+    return this.http.get<SecFilingImpactReviewDto>(`${this.secFilingsRoot}/impact`, {
+      params: { symbol, formType, limit },
+    });
+  }
+
   companyFinancialsQuarters(symbol: string) {
     return this.http.get<CompanyFinancialsResponseDto>(`${this.companyFinancialsRoot}/quarters`, {
       params: { symbol: symbol.trim() },

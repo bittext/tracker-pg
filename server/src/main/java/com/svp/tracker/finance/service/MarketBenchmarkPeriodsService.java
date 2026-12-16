@@ -57,6 +57,42 @@ public class MarketBenchmarkPeriodsService {
         return pct(symbol, first, first.plusMonths(1).minusDays(1));
     }
 
+    /**
+     * Percent move from the last close on or before {@code filingDate} to the close {@code tradingDays} sessions
+     * later. Null when either close is missing.
+     */
+    public Double returnsAfter(String symbol, LocalDate filingDate, int tradingDays) {
+        if (symbol == null || symbol.isBlank() || filingDate == null || tradingDays <= 0) {
+            return null;
+        }
+        TreeMap<LocalDate, BigDecimal> closes = closesAcross(symbol, filingDate.getYear() - 1, filingDate.getYear() + 1);
+        if (closes.isEmpty()) {
+            return null;
+        }
+        Map.Entry<LocalDate, BigDecimal> start = closes.floorEntry(filingDate);
+        if (start == null || start.getValue().signum() == 0) {
+            return null;
+        }
+        Map.Entry<LocalDate, BigDecimal> cursor = start;
+        for (int i = 0; i < tradingDays; i++) {
+            Map.Entry<LocalDate, BigDecimal> next = closes.higherEntry(cursor.getKey());
+            if (next == null) {
+                return null;
+            }
+            cursor = next;
+        }
+        double move = cursor.getValue().doubleValue() / start.getValue().doubleValue() - 1.0;
+        return Math.round(move * 1000.0) / 10.0;
+    }
+
+    private TreeMap<LocalDate, BigDecimal> closesAcross(String symbol, int fromYear, int toYear) {
+        TreeMap<LocalDate, BigDecimal> all = new TreeMap<>();
+        for (int year = fromYear; year <= toYear; year++) {
+            all.putAll(closes(symbol, year));
+        }
+        return all;
+    }
+
     private Double pct(String symbol, LocalDate from, LocalDate to) {
         TreeMap<LocalDate, BigDecimal> closes = closes(symbol, from.getYear());
         if (closes.isEmpty()) {

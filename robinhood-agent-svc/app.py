@@ -12,6 +12,8 @@ Endpoints
 - POST /v1/place-crypto-order  → MCP place_crypto_order (Agentic crypto account)
 - POST /v1/quotes         → {access_token, symbols?, option_instrument_ids?}
 - POST /v1/financials     → {access_token, symbol, limit?}
+- POST /v1/sec-filing-index → {access_token, symbol, form_types?, since?, until?, cursor?}
+- POST /v1/sec-filing       → {access_token, filing_id, section?}
 - POST /v1/realized-pnl   → {access_token, start_date, end_date, suffixes?}
 - POST /v1/pnl-trades     → {access_token, year, suffixes?} per-closing-trade realized P&L (ledger)
 - POST /v1/ytd-check      → {access_token, year, as_of?} Individual ••••3370 broker YTD
@@ -46,6 +48,13 @@ except ImportError:
     _run_financials = None
 
 try:
+    from sec_filings_service import run_sec_filing as _run_sec_filing
+    from sec_filings_service import run_sec_filing_index as _run_sec_filing_index
+except ImportError:
+    _run_sec_filing = None
+    _run_sec_filing_index = None
+
+try:
     from realized_pnl_service import run_realized_pnl as _run_realized_pnl
 except ImportError:
     _run_realized_pnl = None
@@ -66,6 +75,8 @@ except ImportError:
     _run_predict_markets = None
 
 run_financials: Callable[..., dict[str, Any]] | None = _run_financials
+run_sec_filing_index: Callable[..., dict[str, Any]] | None = _run_sec_filing_index
+run_sec_filing: Callable[..., dict[str, Any]] | None = _run_sec_filing
 run_realized_pnl: Callable[..., dict[str, Any]] | None = _run_realized_pnl
 run_pnl_trades: Callable[..., dict[str, Any]] | None = _run_pnl_trades
 run_ytd_check: Callable[..., dict[str, Any]] | None = _run_ytd_check
@@ -75,6 +86,8 @@ LOGGER = logging.getLogger("robinhood-agent-svc")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s :: %(message)s")
 if run_financials is None:
     LOGGER.error("financials_service missing; /v1/financials disabled, other endpoints stay up")
+if run_sec_filing_index is None or run_sec_filing is None:
+    LOGGER.error("sec_filings_service missing; /v1/sec-filing* disabled, other endpoints stay up")
 if run_realized_pnl is None:
     LOGGER.error("realized_pnl_service missing; /v1/realized-pnl disabled, other endpoints stay up")
 if run_pnl_trades is None:
@@ -123,6 +136,21 @@ class FinancialsRequest(BaseModel):
     access_token: str = Field(min_length=10)
     symbol: str = Field(min_length=1)
     limit: int = Field(default=12, ge=1, le=40)
+
+
+class SecFilingIndexRequest(BaseModel):
+    access_token: str = Field(min_length=10)
+    symbol: str = Field(min_length=1)
+    form_types: list[str] | None = None
+    since: str | None = None
+    until: str | None = None
+    cursor: str | None = None
+
+
+class SecFilingRequest(BaseModel):
+    access_token: str = Field(min_length=10)
+    filing_id: str = Field(min_length=1)
+    section: str | None = None
 
 
 class RealizedPnlRequest(BaseModel):
@@ -284,6 +312,43 @@ def financials(body: FinancialsRequest) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         LOGGER.exception("financials failed")
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/v1/sec-filing-index")
+def sec_filing_index(body: SecFilingIndexRequest) -> dict[str, Any]:
+    if run_sec_filing_index is None:
+        raise HTTPException(status_code=503, detail="sec_filings_service is not installed in this image")
+    try:
+        return run_sec_filing_index(
+            body.access_token,
+            body.symbol,
+            form_types=body.form_types,
+            since=body.since,
+            until=body.until,
+            cursor=body.cursor,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("sec-filing-index failed")
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/v1/sec-filing")
+def sec_filing(body: SecFilingRequest) -> dict[str, Any]:
+    if run_sec_filing is None:
+        raise HTTPException(status_code=503, detail="sec_filings_service is not installed in this image")
+    try:
+        return run_sec_filing(body.access_token, body.filing_id, section=body.section)
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.exception("sec-filing failed")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 

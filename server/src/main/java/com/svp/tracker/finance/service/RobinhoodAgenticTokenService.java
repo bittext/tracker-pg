@@ -93,6 +93,21 @@ public class RobinhoodAgenticTokenService {
         return withFreshToken(conn, token -> sidecarClient.fetchFinancials(token, symbol, limit));
     }
 
+    public JsonNode fetchSecFilingIndex(
+            RobinhoodAgenticConnection conn,
+            String symbol,
+            java.util.List<String> formTypes,
+            String since,
+            String until,
+            String cursor) {
+        return withFreshToken(
+                conn, token -> sidecarClient.fetchSecFilingIndex(token, symbol, formTypes, since, until, cursor));
+    }
+
+    public JsonNode fetchSecFiling(RobinhoodAgenticConnection conn, String filingId, String section) {
+        return withFreshToken(conn, token -> sidecarClient.fetchSecFiling(token, filingId, section));
+    }
+
     /** Sidecar get_realized_pnl HTTP only — same isolation as {@link #syncAllAccounts}. */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public JsonNode fetchRealizedPnl(

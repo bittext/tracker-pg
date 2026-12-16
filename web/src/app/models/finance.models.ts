@@ -3204,3 +3204,63 @@ export interface RobinhoodWeeklyProgressDto {
   weeks: RobinhoodWeeklyPeriodDto[];
   months: RobinhoodWeeklyPeriodDto[];
 }
+
+/** US SEC filings — Research tab. */
+export interface SecFilingWatchSymbolDto {
+  symbol: string;
+  name: string;
+  status: string;
+}
+
+export interface SecFilingDto {
+  filingId: string;
+  symbol: string;
+  formType: string;
+  description: string;
+  dateFiled: string;
+  hasContent: boolean;
+  cik: string;
+  accessionNumber: string;
+  edgarUrl: string;
+}
+
+export interface SecFilingsRecentDto {
+  available: boolean;
+  watched: SecFilingWatchSymbolDto[];
+  filings: SecFilingDto[];
+  warnings: string[];
+}
+
+export interface SecFilingsSymbolDto {
+  available: boolean;
+  symbol: string;
+  filings: SecFilingDto[];
+  next: string | null;
+  warnings: string[];
+}
+
+export interface SecFilingImpactEventDto {
+  filingId: string;
+  dateFiled: string;
+  formType: string;
+  ret1d: number | null;
+  ret5d: number | null;
+  ret20d: number | null;
+  edgarUrl: string;
+}
+
+export interface SecFilingImpactReviewDto {
+  available: boolean;
+  symbol: string;
+  formType: string;
+  sampleSize: number;
+  avg1d: number | null;
+  avg5d: number | null;
+  avg20d: number | null;
+  winRate1d: number | null;
+  winRate5d: number | null;
+  winRate20d: number | null;
+  summary: string | null;
+  events: SecFilingImpactEventDto[];
+  warnings: string[];
+}
