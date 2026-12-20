@@ -884,12 +884,18 @@ public class RobinhoodRhDailyTrackerService {
                     .map(RobinhoodRhDailySnapshot::getTotalAccountValue)
                     .orElse(nullToZero(acct.startingTotalValue()));
 
-            List<RobinhoodRhCashFlowEventDto> periodFlows =
-                    flowsInPeriod(acct.cashFlowEvents(), periodStartDate, snapshotDate);
+            // First snapshot for an account has no earlier close to measure from. Treat it as a baseline:
+            // only transfers dated the snapshot day count, so lifetime history is not booked into one period.
+            boolean baseline = prevOpt.isEmpty();
+            List<RobinhoodRhCashFlowEventDto> periodFlows = flowsInPeriod(
+                    acct.cashFlowEvents(), baseline ? snapshotDate.minusDays(1) : periodStartDate, snapshotDate);
             BigDecimal periodAdded = sumFlowAmounts(periodFlows, true);
             BigDecimal periodRemoved = sumFlowAmounts(periodFlows, false);
 
             BigDecimal currentTotal = nullToZero(acct.totalAccountValue());
+            if (baseline) {
+                prevTotal = currentTotal.subtract(periodAdded).add(periodRemoved);
+            }
             BigDecimal valueChange =
                     currentTotal.subtract(prevTotal).subtract(periodAdded).add(periodRemoved);
 
