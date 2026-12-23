@@ -31,8 +31,8 @@ LOGGER = logging.getLogger(__name__)
 TRADES_TOOL = "get_pnl_trade_history"
 MAX_PAGES = 60
 SKIP_STATES = {"inactive", "closed", "disabled"}
-SKIP_TYPES = ("ira", "roth")
 RECONCILE_TOLERANCE = Decimal("0.05")
+LEDGER_LABELS = {**LABELS, "2835": "Roth IRA"}
 
 
 def parse_closes(payload: Any) -> tuple[list[dict[str, Any]], str]:
@@ -184,9 +184,6 @@ def run_pnl_trades(
                 continue
             if str(acct.get("state") or "").lower() in SKIP_STATES:
                 continue
-            btype = str(acct.get("brokerage_account_type") or "").lower()
-            if any(part in btype for part in SKIP_TYPES):
-                continue
             seen.add(number)
             targets.append((suffix, number))
         order = list(TAX_DESK_SUFFIXES)
@@ -243,7 +240,7 @@ def run_pnl_trades(
             accounts_out.append(
                 {
                     "suffix": suffix,
-                    "label": LABELS.get(suffix, suffix),
+                    "label": LEDGER_LABELS.get(suffix, suffix),
                     "realized": str(rows_total),
                     "window_total": str(window_total) if window_total is not None else None,
                     "window_closing_trades": window_trades,
