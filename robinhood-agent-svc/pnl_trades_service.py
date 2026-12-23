@@ -33,6 +33,8 @@ MAX_PAGES = 60
 SKIP_STATES = {"inactive", "closed", "disabled"}
 RECONCILE_TOLERANCE = Decimal("0.05")
 LEDGER_LABELS = {**LABELS, "2835": "Roth IRA"}
+# Event contracts are left out of Robinhood's realized total, so they are not requested at all.
+LEDGER_ASSET_CLASSES = ["equity", "option", "crypto"]
 
 
 def parse_closes(payload: Any) -> tuple[list[dict[str, Any]], str]:
@@ -144,6 +146,14 @@ def reconcile_warning(suffix: str, rows_total: Decimal, window_total: Decimal | 
     )
 
 
+def window_rate(payload: Any) -> Decimal | None:
+    """Robinhood's realized return for the window (total_rate_of_return, a fraction)."""
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+    return _decimal(data.get("total_rate_of_return")) if isinstance(data, dict) else None
+
+
 def _today_year() -> int:
     return datetime.now(ZoneInfo(TIMEZONE)).year
 
@@ -198,6 +208,8 @@ def run_pnl_trades(
                 args: dict[str, Any] = {"account_number": number, "span": span}
                 if cursor:
                     args["cursor"] = cursor
+                else:
+                    args["asset_classes"] = LEDGER_ASSET_CLASSES
                 payload = parse_tool_payload(client.call_tool(TRADES_TOOL, args))
                 if isinstance(payload, dict) and payload.get("error"):
                     warnings.append(f"{suffix}: {payload.get('error')}")
@@ -220,6 +232,7 @@ def run_pnl_trades(
 
             window_total: Decimal | None = None
             window_trades = 0
+            rate: Decimal | None = None
             raw = client.call_tool(
                 REALIZED_TOOL,
                 {
@@ -232,6 +245,7 @@ def run_pnl_trades(
             window_payload = parse_tool_payload(raw)
             if not (isinstance(window_payload, dict) and window_payload.get("error")):
                 window_total, window_trades = total_and_trades(window_payload)
+                rate = window_rate(window_payload)
 
             rows_total = sum_realized(closes)
             note = reconcile_warning(suffix, rows_total, window_total)
@@ -244,6 +258,7 @@ def run_pnl_trades(
                     "realized": str(rows_total),
                     "window_total": str(window_total) if window_total is not None else None,
                     "window_closing_trades": window_trades,
+                    "window_rate": str(rate) if rate is not None else None,
                     "reconciled": note is None and window_total is not None,
                     "closes": closes,
                 }

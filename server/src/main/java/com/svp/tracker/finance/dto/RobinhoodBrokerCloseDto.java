@@ -11,7 +11,8 @@ import java.time.Instant;
  * <p>{@code price} is Robinhood's execution price for the close (per share, or per contract in
  * dollars for options). {@code assetType} is {@code "stock"}, {@code "option"} or null when it
  * could not be told. {@code firstBuyAt}/{@code lastBuyAt} come from the matched fill's buys and are
- * null when no buy was found.
+ * null when no buy was found. {@code fillSymbol} (with strike and expiry for options) and
+ * {@code orderType} come from the matched fill and are null when there was none.
  */
 public record RobinhoodBrokerCloseDto(
         Instant executedAt,
@@ -25,4 +26,6 @@ public record RobinhoodBrokerCloseDto(
         BigDecimal price,
         String assetType,
         Instant firstBuyAt,
-        Instant lastBuyAt) {}
+        Instant lastBuyAt,
+        String fillSymbol,
+        String orderType) {}

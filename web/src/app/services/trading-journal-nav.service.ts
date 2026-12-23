@@ -8,7 +8,7 @@ export class TradingJournalNavService {
    * 0 Performance, 1 YTD, 2 Daily Tracker, 3 Trades, 4 Balances, 5 Ownership history, 6 Journal, 7 Crypto, 8 Roadmap, 9 Margin, 10 Milestones.
    */
   readonly analyticsTabIndex = signal(0);
-  /** Nested Trades tabs: 0 Ledger, 1 Tax desk. */
+  /** Nested Trades tabs: 0 Ledger, 1 Realized P&L, 2 Tax desk. */
   readonly tradesInnerTabIndex = signal(0);
   readonly requestedDate = signal<string | null>(null);
   /** Shared Insights rail — year, ticker, and account for the redesign layout. */
@@ -43,9 +43,14 @@ export class TradingJournalNavService {
     this.tradesInnerTabIndex.set(0);
   }
 
-  openTaxDesk(): void {
+  openRealizedPnl(): void {
     this.analyticsTabIndex.set(3);
     this.tradesInnerTabIndex.set(1);
+  }
+
+  openTaxDesk(): void {
+    this.analyticsTabIndex.set(3);
+    this.tradesInnerTabIndex.set(2);
   }
 
   openMarginWatch(): void {

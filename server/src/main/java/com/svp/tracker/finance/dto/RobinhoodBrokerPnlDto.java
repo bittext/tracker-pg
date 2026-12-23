@@ -15,4 +15,5 @@ public record RobinhoodBrokerPnlDto(
         int closings,
         boolean reconciled,
         List<String> warnings,
-        List<RobinhoodBrokerCloseDto> closes) {}
+        List<RobinhoodBrokerCloseDto> closes,
+        List<RobinhoodBrokerAccountPnlDto> accounts) {}

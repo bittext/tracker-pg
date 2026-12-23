@@ -32,6 +32,7 @@ import {
   summarizePredictCloses,
 } from './predict-day-dialog.component';
 import { ReportsFinanceRobinhoodTaxDeskComponent } from '../reports-finance-robinhood-tax-desk/reports-finance-robinhood-tax-desk.component';
+import { ReportsFinanceRobinhoodRealizedPnlComponent } from '../reports-finance-robinhood-realized-pnl/reports-finance-robinhood-realized-pnl.component';
 
 /** Fills, cash in and out, and realized P&L for one kind of trade (shares or options). */
 export interface AssetSummary {
@@ -109,6 +110,7 @@ interface TradeDayGroup {
     CurrencyPipe,
     DecimalPipe,
     ReportsFinanceRobinhoodTaxDeskComponent,
+    ReportsFinanceRobinhoodRealizedPnlComponent,
   ],
   templateUrl: './reports-finance-robinhood-executed-trades.component.html',
   styleUrl: './reports-finance-robinhood-executed-trades.component.scss',

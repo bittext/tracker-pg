@@ -300,7 +300,8 @@ public class RobinhoodExecutedTradesService {
                 broker.closings(),
                 broker.reconciled(),
                 broker.warnings(),
-                enriched);
+                enriched,
+                broker.accounts());
         String note = "Filled buys and sells, newest first — live synced orders plus fills frozen on each Daily "
                 + "Tracker close. Times are America/Chicago. Individual, Agentic, Ammu's, and Roth IRA accounts. "
                 + "Gains, losses and net are Robinhood's own realized P&L for stocks and options "
@@ -316,7 +317,10 @@ public class RobinhoodExecutedTradesService {
                 marked);
     }
 
-    /** Adds the buys behind a close and, when Robinhood did not say, whether it was an option. */
+    /**
+     * Adds the buys behind a close, the fill's full symbol and order type, and, when Robinhood did
+     * not say, whether it was an option.
+     */
     static RobinhoodBrokerCloseDto withFillDetail(
             RobinhoodBrokerCloseDto close, int fillIndex, List<RobinhoodExecutedTradeDto> fills) {
         if (fillIndex < 0 || fillIndex >= fills.size()) {
@@ -339,7 +343,9 @@ public class RobinhoodExecutedTradesService {
                 close.price(),
                 type,
                 fill.firstBuyAt(),
-                fill.lastBuyAt());
+                fill.lastBuyAt(),
+                fill.symbol(),
+                fill.orderType());
     }
 
     private static String unavailableNote(RobinhoodExecutedTradesDto base, RobinhoodBrokerPnlDto broker) {
@@ -416,7 +422,9 @@ public class RobinhoodExecutedTradesService {
                     close.price(),
                     close.assetType(),
                     close.firstBuyAt(),
-                    close.lastBuyAt()));
+                    close.lastBuyAt(),
+                    close.fillSymbol(),
+                    close.orderType()));
             fillByClose.add(best == null ? -1 : best.index());
         }
         return new BrokerMatch(pnlByFill, out, fillByClose);

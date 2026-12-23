@@ -25,7 +25,7 @@ class RobinhoodBrokerPnlLedgerTest {
             String suffix, String symbol, String qty, String pnl, Instant at) {
         return new RobinhoodBrokerCloseDto(
                 at, suffix, "Acct", symbol, "sell", new BigDecimal(qty), new BigDecimal(pnl), false,
-                null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     private static LedgerFill fill(int i, String suffix, String underlying, String side, String qty, Instant at) {
@@ -107,7 +107,8 @@ class RobinhoodBrokerPnlLedgerTest {
     void parsesSidecarResponseAndSumsTheClosings() throws Exception {
         var root = new ObjectMapper().readTree("""
                 {"year":2026,"warnings":[],"accounts":[
-                  {"suffix":"3370","label":"Individual","reconciled":true,"closes":[
+                  {"suffix":"3370","label":"Individual","reconciled":true,
+                   "window_total":"-9940.2","window_rate":"0.0078853355777021","window_closing_trades":2,"closes":[
                     {"timestamp":"2026-11-27T14:36:01Z","symbol":"NVDA","side":"sell","quantity":"60","realized":"-490.2"},
                     {"timestamp":"2026-09-04T20:00:00Z","symbol":"MRVL","side":"","quantity":"9","realized":"-9450"}]},
                   {"suffix":"8696","label":"Ammu","reconciled":true,"closes":[
@@ -120,6 +121,12 @@ class RobinhoodBrokerPnlLedgerTest {
         assertEquals(0, new BigDecimal("-9927.70").compareTo(dto.total()));
         // oldest first
         assertEquals("AAPL", dto.closes().get(0).symbol());
+        var individual = dto.accounts().get(0);
+        assertEquals("3370", individual.accountSuffix());
+        assertEquals(0, new BigDecimal("-9940.20").compareTo(individual.windowTotal()));
+        assertEquals(0, new BigDecimal("0.0078853355777021").compareTo(individual.windowRate()));
+        assertEquals(2, individual.windowClosings());
+        assertNull(dto.accounts().get(1).windowRate());
     }
 
     @Test
@@ -138,7 +145,7 @@ class RobinhoodBrokerPnlLedgerTest {
         var base = new RobinhoodExecutedTradesDto(2026, "n", List.of(), List.of("MRVL"), fills, null);
         var out = RobinhoodExecutedTradesService.withBroker(
                 base,
-                new RobinhoodBrokerPnlDto(false, T0, BigDecimal.ZERO, 0, false, List.of("down"), List.of()));
+                new RobinhoodBrokerPnlDto(false, T0, BigDecimal.ZERO, 0, false, List.of("down"), List.of(), List.of()));
         assertNull(out.trades().get(0).brokerRealizedPnl());
         assertEquals(0, new BigDecimal("999.99").compareTo(out.trades().get(0).realizedPnl()));
         assertFalse(out.broker().available());
@@ -153,7 +160,8 @@ class RobinhoodBrokerPnlLedgerTest {
         var base = new RobinhoodExecutedTradesDto(2026, "n", List.of(), List.of("MRVL"), fills, null);
         var broker = new RobinhoodBrokerPnlDto(
                 true, T0, new BigDecimal("-15379.64"), 1, true, List.of(),
-                List.of(close("3370", "MRVL", "756", "-15379.64", T0)));
+                List.of(close("3370", "MRVL", "756", "-15379.64", T0)),
+                List.of());
         var out = RobinhoodExecutedTradesService.withBroker(base, broker);
         assertEquals(0, new BigDecimal("1.00").compareTo(out.trades().get(0).realizedPnl()));
         assertEquals(0, new BigDecimal("-15379.64").compareTo(out.trades().get(0).brokerRealizedPnl()));
@@ -221,6 +229,8 @@ class RobinhoodBrokerPnlLedgerTest {
                 close("3370", "MRNA", "2", "300", T0), 0, fills);
         assertEquals(bought, enriched.firstBuyAt());
         assertEquals("option", enriched.assetType());
+        assertEquals("MRNA $220 CALL 2026-12-18", enriched.fillSymbol());
+        assertEquals("limit", enriched.orderType());
         var untouched = close("3370", "MRNA", "2", "300", T0);
         assertEquals(untouched, RobinhoodExecutedTradesService.withFillDetail(untouched, -1, fills));
     }

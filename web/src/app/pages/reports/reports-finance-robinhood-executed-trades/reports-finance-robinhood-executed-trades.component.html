@@ -457,9 +457,16 @@
 </section>
     </div>
   </mat-tab>
-  <mat-tab label="Tax desk">
+  <mat-tab label="Realized P&L">
     <div class="rh-ex-inner__panel">
       @if (journalNav.tradesInnerTabIndex() === 1) {
+        <app-reports-finance-robinhood-realized-pnl />
+      }
+    </div>
+  </mat-tab>
+  <mat-tab label="Tax desk">
+    <div class="rh-ex-inner__panel">
+      @if (journalNav.tradesInnerTabIndex() === 2) {
         <app-reports-finance-robinhood-tax-desk />
       }
     </div>

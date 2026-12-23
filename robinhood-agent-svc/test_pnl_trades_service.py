@@ -9,6 +9,7 @@ from pnl_trades_service import (
     reconcile_warning,
     sum_realized,
     tag_asset_types,
+    window_rate,
 )
 
 
@@ -112,3 +113,10 @@ def test_fetch_option_closes_returns_none_instead_of_raising() -> None:
 
     assert fetch_option_closes(Boom(), "799863550", "ytd", lambda p: p) is None
     assert fetch_option_closes(_FakeClient([{"error": "bad cursor"}]), "1", "ytd", lambda p: p) is None
+
+
+def test_window_rate_reads_robinhoods_realized_return() -> None:
+    payload = {"data": {"total_returns": "196509.53", "total_rate_of_return": "0.0078853355777021"}}
+    assert window_rate(payload) == Decimal("0.0078853355777021")
+    assert window_rate({"data": {"total_returns": "0"}}) is None
+    assert window_rate(None) is None

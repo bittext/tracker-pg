@@ -1,0 +1,184 @@
+<section class="rh-rpl" aria-labelledby="rh-rpl-heading">
+  <div class="rh-rpl__head">
+    <h2 id="rh-rpl-heading" class="rh-rpl__title">Realized profit &amp; loss</h2>
+    <div class="rh-rpl__toolbar">
+      <mat-form-field appearance="outline" class="rh-rpl__field" subscriptSizing="dynamic">
+        <mat-label>Account</mat-label>
+        <mat-select [ngModel]="account()" (ngModelChange)="account.set($event)">
+          @for (a of accounts(); track a.accountSuffix) {
+            <mat-option [value]="a.accountSuffix">{{ a.accountLabel }} ••••{{ a.accountSuffix }}</mat-option>
+          }
+          @if (!accounts().length) {
+            <mat-option value="3370">Individual ••••3370</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="rh-rpl__field rh-rpl__field--narrow" subscriptSizing="dynamic">
+        <mat-label>Year</mat-label>
+        <mat-select [ngModel]="year()" (ngModelChange)="onYearChange($event)">
+          @for (y of yearChoices(); track y) {
+            <mat-option [value]="y">{{ y === yearChoices()[0] ? 'YTD' : y }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="rh-rpl__field rh-rpl__field--narrow" subscriptSizing="dynamic">
+        <mat-label>Assets</mat-label>
+        <mat-select [ngModel]="asset()" (ngModelChange)="asset.set($event)">
+          <mat-option value="all">All assets</mat-option>
+          <mat-option value="stock">Stocks</mat-option>
+          <mat-option value="option">Options</mat-option>
+        </mat-select>
+      </mat-form-field>
+      <button mat-stroked-button type="button" (click)="load(true)" [disabled]="loading()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+      @if (loading()) {
+        <mat-spinner diameter="22" />
+      }
+    </div>
+  </div>
+
+  @if (broker(); as b) {
+    @if (!b.available) {
+      <p class="rh-rpl__warn">
+        Robinhood's realized P&amp;L could not be loaded{{ b.warnings.length ? ': ' + b.warnings[0] : '' }}. Refresh
+        to try again.
+      </p>
+    } @else {
+      <div class="rh-rpl__stats" role="group" aria-label="Realized profit and loss summary">
+        <div class="rh-rpl__stat">
+          <span>Realized P&amp;L</span>
+          <strong [class.rh-rpl__pos]="stats().realized >= 0" [class.rh-rpl__neg]="stats().realized < 0">
+            {{ stats().realized | currency }}
+          </strong>
+          @if (stats().returnPct != null) {
+            <em [class.rh-rpl__pos]="stats().returnPct! >= 0" [class.rh-rpl__neg]="stats().returnPct! < 0">
+              {{ stats().returnPct! >= 0 ? '▲' : '▼' }} {{ stats().returnPct! | number: '1.2-2' }}%
+            </em>
+          }
+        </div>
+        <div class="rh-rpl__stat">
+          <span>Profit rate</span>
+          <strong>{{ stats().profitRate != null ? (stats().profitRate! | number: '1.2-2') + '%' : '—' }}</strong>
+        </div>
+        <div class="rh-rpl__stat">
+          <span>Profit factor</span>
+          <strong>{{ stats().profitFactor != null ? (stats().profitFactor! | number: '1.2-2') : '—' }}</strong>
+        </div>
+        <div class="rh-rpl__stat">
+          <span>Avg profit per trade</span>
+          <strong>{{ stats().avgPerTrade != null ? (stats().avgPerTrade! | currency) : '—' }}</strong>
+        </div>
+        <div class="rh-rpl__stat">
+          <span>Total trades</span>
+          <strong>{{ stats().trades }}</strong>
+        </div>
+      </div>
+
+      @if (accountTotals(); as t) {
+        @if (mismatch() != null) {
+          <p class="rh-rpl__warn">
+            These trades add up to {{ stats().realized | currency }}, but Robinhood's total for the window is
+            {{ mismatch()! | currency }}. Refresh to pull again.
+          </p>
+        } @else if (asset() === 'all' && t.windowTotal != null) {
+          <p class="rh-rpl__note">
+            Matches Robinhood's own realized total for {{ t.accountLabel }} ({{ t.windowTotal | currency }}). Stocks,
+            options and crypto; Predict event contracts are not included, same as Robinhood. Times are your local time.
+          </p>
+        }
+      }
+      @for (w of b.warnings; track w) {
+        <p class="rh-rpl__warn">{{ w }}</p>
+      }
+
+      <div class="rh-rpl__body">
+        <figure class="rh-rpl__chart" aria-label="Realized P&amp;L by month">
+          <svg [attr.viewBox]="'0 0 ' + chartWidth + ' ' + (chartHeight + 24)" role="img" preserveAspectRatio="none">
+            <line class="rh-rpl__grid" [attr.x1]="chartLeft" [attr.x2]="chartWidth" y1="8" y2="8" />
+            <line class="rh-rpl__zero" [attr.x1]="chartLeft" [attr.x2]="chartWidth" [attr.y1]="chartHeight / 2" [attr.y2]="chartHeight / 2" />
+            <line class="rh-rpl__grid" [attr.x1]="chartLeft" [attr.x2]="chartWidth" [attr.y1]="chartHeight - 8" [attr.y2]="chartHeight - 8" />
+            <text class="rh-rpl__axis" [attr.x]="chartLeft - 6" y="12" text-anchor="end">{{ compactMoney(chartMax()) }}</text>
+            <text class="rh-rpl__axis" [attr.x]="chartLeft - 6" [attr.y]="chartHeight / 2 + 4" text-anchor="end">$0</text>
+            <text class="rh-rpl__axis" [attr.x]="chartLeft - 6" [attr.y]="chartHeight - 4" text-anchor="end">
+              {{ compactMoney(-chartMax()) }}
+            </text>
+            @for (bar of bars(); track bar.label; let i = $index) {
+              @if (bar.trades) {
+                @let r = barRect(i, bar.value);
+                <rect
+                  [class.rh-rpl__bar--pos]="bar.value >= 0"
+                  [class.rh-rpl__bar--neg]="bar.value < 0"
+                  [attr.x]="r.x"
+                  [attr.y]="r.y"
+                  [attr.width]="r.width"
+                  [attr.height]="r.height || 1"
+                >
+                  <title>{{ bar.label }}: {{ bar.value | currency }} ({{ bar.trades }} trades)</title>
+                </rect>
+              }
+              <text class="rh-rpl__axis" [attr.x]="barLabelX(i)" [attr.y]="chartHeight + 18" text-anchor="middle">
+                {{ bar.label }}
+              </text>
+            }
+          </svg>
+        </figure>
+
+        <div class="rh-rpl__table-wrap">
+          <h3 class="rh-rpl__table-title">Trades</h3>
+          @if (!rows().length) {
+            <p class="rh-rpl__note">No closing trades for this account and filter.</p>
+          } @else {
+            <table class="rh-rpl__table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Type</th>
+                  <th class="num">Qty</th>
+                  <th>
+                    <button type="button" class="rh-rpl__sort" (click)="sortBy('closed')">Closed on {{ sortMark('closed') }}</button>
+                  </th>
+                  <th class="num">
+                    <button type="button" class="rh-rpl__sort" (click)="sortBy('pnl')">Real P&amp;L {{ sortMark('pnl') }}</button>
+                  </th>
+                  <th class="num">
+                    <button type="button" class="rh-rpl__sort" (click)="sortBy('pct')">Real P&amp;L % {{ sortMark('pct') }}</button>
+                  </th>
+                  <th class="num" title="What was paid (negative) or received (positive) to open the position">Cost/credit (open)</th>
+                  <th class="num" title="What was received (positive) or paid (negative) to close it">Cost/credit (close)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of rows(); track r.key) {
+                  <tr>
+                    <td class="sym">{{ r.symbol }}</td>
+                    <td>{{ r.side }}</td>
+                    <td>{{ r.type || '—' }}</td>
+                    <td class="num">{{ r.quantity | number: '1.0-6' }}</td>
+                    <td class="when">{{ closedLabel(r.closedAt) }}</td>
+                    <td class="num" [class.rh-rpl__pos]="r.realized >= 0" [class.rh-rpl__neg]="r.realized < 0">
+                      {{ r.realized >= 0 ? '▲' : '▼' }} {{ (r.realized < 0 ? -r.realized : r.realized) | currency }}
+                    </td>
+                    <td class="num" [class.rh-rpl__pos]="r.realized >= 0" [class.rh-rpl__neg]="r.realized < 0">
+                      @if (r.percent != null) {
+                        {{ r.realized >= 0 ? '▲' : '▼' }} {{ (r.percent < 0 ? -r.percent : r.percent) | number: '1.2-2' }}%
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td class="num">{{ r.opened | currency }}</td>
+                    <td class="num">{{ r.closed | currency }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      </div>
+    }
+  } @else if (loading()) {
+    <p class="rh-rpl__note">Loading Robinhood's realized P&amp;L…</p>
+  }
+</section>

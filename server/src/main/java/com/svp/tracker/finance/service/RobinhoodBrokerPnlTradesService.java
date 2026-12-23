@@ -3,6 +3,7 @@ package com.svp.tracker.finance.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.svp.tracker.config.RobinhoodAgenticProperties;
 import com.svp.tracker.finance.domain.RobinhoodAgenticConnection;
+import com.svp.tracker.finance.dto.RobinhoodBrokerAccountPnlDto;
 import com.svp.tracker.finance.dto.RobinhoodBrokerCloseDto;
 import com.svp.tracker.finance.dto.RobinhoodBrokerPnlDto;
 import com.svp.tracker.finance.repository.RobinhoodAgenticConnectionRepository;
@@ -77,7 +78,8 @@ public class RobinhoodBrokerPnlTradesService {
                         hit.value().closings(),
                         hit.value().reconciled(),
                         List.copyOf(warnings),
-                        hit.value().closes());
+                        hit.value().closes(),
+                        hit.value().accounts());
             }
             return parsed;
         } catch (Exception e) {
@@ -91,7 +93,8 @@ public class RobinhoodBrokerPnlTradesService {
                         hit.value().closings(),
                         hit.value().reconciled(),
                         List.of("Showing the Robinhood pull from " + hit.at() + "; refresh failed: " + reason),
-                        hit.value().closes());
+                        hit.value().closes(),
+                        hit.value().accounts());
             }
             return unavailable(now, "Could not load realized P&L from Robinhood: " + reason);
         }
@@ -121,6 +124,7 @@ public class RobinhoodBrokerPnlTradesService {
             }
         }
         List<RobinhoodBrokerCloseDto> closes = new ArrayList<>();
+        List<RobinhoodBrokerAccountPnlDto> accountTotals = new ArrayList<>();
         boolean allReconciled = true;
         int accountCount = 0;
         JsonNode accounts = root.get("accounts");
@@ -135,7 +139,16 @@ public class RobinhoodBrokerPnlTradesService {
                 if (label == null) {
                     label = suffix;
                 }
-                allReconciled &= acct.path("reconciled").asBoolean(false);
+                boolean acctReconciled = acct.path("reconciled").asBoolean(false);
+                allReconciled &= acctReconciled;
+                BigDecimal windowTotal = decimal(acct, "window_total");
+                accountTotals.add(new RobinhoodBrokerAccountPnlDto(
+                        suffix,
+                        label,
+                        windowTotal == null ? null : windowTotal.setScale(2, RoundingMode.HALF_UP),
+                        decimal(acct, "window_rate"),
+                        acct.path("window_closing_trades").asInt(0),
+                        acctReconciled));
                 JsonNode rows = acct.get("closes");
                 if (rows == null || !rows.isArray()) {
                     continue;
@@ -159,13 +172,16 @@ public class RobinhoodBrokerPnlTradesService {
                             decimal(row, "price"),
                             assetType(text(row, "asset_type")),
                             null,
+                            null,
+                            null,
                             null));
                 }
             }
         }
         if (accountCount == 0) {
             warnings.add("Robinhood returned no accounts for realized P&L.");
-            return new RobinhoodBrokerPnlDto(false, pulledAt, BigDecimal.ZERO, 0, false, List.copyOf(warnings), List.of());
+            return new RobinhoodBrokerPnlDto(
+                    false, pulledAt, BigDecimal.ZERO, 0, false, List.copyOf(warnings), List.of(), List.of());
         }
         closes.sort(Comparator.comparing(RobinhoodBrokerCloseDto::executedAt));
         BigDecimal total = closes.stream()
@@ -173,11 +189,18 @@ public class RobinhoodBrokerPnlTradesService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);
         return new RobinhoodBrokerPnlDto(
-                true, pulledAt, total, closes.size(), allReconciled, List.copyOf(warnings), List.copyOf(closes));
+                true,
+                pulledAt,
+                total,
+                closes.size(),
+                allReconciled,
+                List.copyOf(warnings),
+                List.copyOf(closes),
+                List.copyOf(accountTotals));
     }
 
     private static RobinhoodBrokerPnlDto unavailable(Instant at, String warning) {
-        return new RobinhoodBrokerPnlDto(false, at, BigDecimal.ZERO, 0, false, List.of(warning), List.of());
+        return new RobinhoodBrokerPnlDto(false, at, BigDecimal.ZERO, 0, false, List.of(warning), List.of(), List.of());
     }
 
     private static String assetType(String raw) {

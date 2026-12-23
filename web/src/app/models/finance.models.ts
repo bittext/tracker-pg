@@ -203,6 +203,21 @@ export interface RobinhoodBrokerCloseDto {
   /** Oldest and newest buy behind this closing, from the matched fill; null when none was found. */
   firstBuyAt?: string | null;
   lastBuyAt?: string | null;
+  /** The matched fill's symbol (strike and expiry for options); null when there was no fill. */
+  fillSymbol?: string | null;
+  /** The matched fill's order type (limit, market, ...); null when there was no fill. */
+  orderType?: string | null;
+}
+
+/** Robinhood's own realized figures for one account over the pull's window. */
+export interface RobinhoodBrokerAccountPnlDto {
+  accountSuffix: string;
+  accountLabel: string;
+  windowTotal: number | null;
+  /** Realized return as a fraction (0.0079 = 0.79%); null when Robinhood did not send it. */
+  windowRate: number | null;
+  windowClosings: number;
+  reconciled: boolean;
 }
 
 export interface RobinhoodBrokerPnlDto {
@@ -214,6 +229,7 @@ export interface RobinhoodBrokerPnlDto {
   reconciled: boolean;
   warnings: string[];
   closes: RobinhoodBrokerCloseDto[];
+  accounts?: RobinhoodBrokerAccountPnlDto[];
 }
 
 export interface RobinhoodExecutedTradesDto {
