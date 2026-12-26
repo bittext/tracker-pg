@@ -38,6 +38,16 @@
   width: 8.5rem;
 }
 
+.rh-rpl__field--month {
+  min-width: 9.5rem;
+  width: 9.5rem;
+}
+
+.rh-rpl__monthnav {
+  display: flex;
+  align-items: center;
+}
+
 .rh-rpl__stats {
   display: grid;
   grid-template-columns: repeat(5, minmax(9rem, 1fr));
@@ -115,6 +125,107 @@
   }
 }
 
+.rh-rpl__cal {
+  padding: 0.75rem;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.12));
+  border-radius: 10px;
+  background: var(--app-surface, #fff);
+}
+
+.rh-rpl__cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+}
+
+.rh-rpl__cal-week,
+.rh-rpl__cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.rh-rpl__cal-week {
+  margin-bottom: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--app-text-muted, #64748b);
+  text-align: center;
+}
+
+.rh-rpl__cal-day {
+  min-height: 4.6rem;
+  padding: 0.3rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--app-surface-2, rgba(15, 23, 42, 0.03));
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rh-rpl__cal-day:disabled {
+  cursor: default;
+  color: var(--app-text-muted, #94a3b8);
+}
+
+.rh-rpl__cal-day--pad {
+  background: transparent;
+  min-height: 0;
+  cursor: default;
+}
+
+.rh-rpl__cal-day--win {
+  background: rgba(22, 163, 74, 0.16);
+}
+
+.rh-rpl__cal-day--loss {
+  background: rgba(194, 65, 12, 0.16);
+}
+
+.rh-rpl__cal-day--on {
+  border-color: var(--app-text, #0f172a);
+}
+
+.rh-rpl__cal-num {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+}
+
+.rh-rpl__cal-num em {
+  font-style: normal;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rh-rpl__cal-day strong {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rh-rpl__cal-day span:last-child {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rh-rpl__axis--pick {
+  cursor: pointer;
+}
+
+.rh-rpl__table-sub {
+  margin-left: 0.4rem;
+  font-weight: 400;
+  color: var(--app-text-muted, #64748b);
+}
+
+.rh-rpl__note--pad {
+  padding: 0 0.9rem 0.8rem;
+}
+
 .rh-rpl__chart {
   margin: 0;
   padding: 0.75rem;
@@ -142,6 +253,15 @@
 .rh-rpl__axis {
   font-size: 11px;
   fill: var(--app-text-muted, #64748b);
+}
+
+.rh-rpl__hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.rh-rpl__bar {
+  cursor: pointer;
 }
 
 .rh-rpl__bar--pos {

@@ -16,7 +16,11 @@ import { FinanceApiService } from '../../../services/finance-api.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
 
 export type AssetFilter = 'all' | 'stock' | 'option';
+export type OutcomeFilter = 'all' | 'wins' | 'losses';
 type SortKey = 'closed' | 'pnl' | 'pct';
+
+/** Robinhood's realized P&L day runs midnight to midnight in New York, even for an account in Chicago. */
+export const PNL_ZONE = 'America/New_York';
 
 /** One closing trade laid out like Robinhood's "Realized profit & loss" list. */
 export interface RealizedRow {
@@ -35,6 +39,8 @@ export interface RealizedRow {
   /** Cash in (positive) or out (negative) when it was closed; 0 for an option that expired. */
   closed: number;
   option: boolean;
+  /** Calendar day in {@link PNL_ZONE}, as yyyy-mm-dd. */
+  day: string;
 }
 
 export interface RealizedStats {
@@ -55,7 +61,44 @@ export interface MonthBar {
   trades: number;
 }
 
+/** One square on the month calendar. `day` is 0 for the blank squares before the 1st and after the last day. */
+export interface CalendarDay {
+  day: number;
+  key: string;
+  trades: number;
+  value: number;
+  /** Day's realized P&L over what those trades cost to open, as a percent. */
+  percent: number | null;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** yyyy-mm-dd of an instant in {@link PNL_ZONE}. */
+export function pnlDay(ms: number): string {
+  if (!ms) {
+    return '';
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: PNL_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(ms));
+}
 
 /** Robinhood's closing price is per share, or per contract in dollars for options. */
 export function toRow(c: RobinhoodBrokerCloseDto, index: number): RealizedRow {
@@ -80,6 +123,7 @@ export function toRow(c: RobinhoodBrokerCloseDto, index: number): RealizedRow {
     opened,
     closed,
     option,
+    day: pnlDay(Number.isNaN(closedMs) ? 0 : closedMs),
   };
 }
 
@@ -115,17 +159,56 @@ export function summarize(rows: RealizedRow[], robinhoodRate: number | null): Re
 export function monthBars(rows: RealizedRow[], year: number): MonthBar[] {
   const bars = MONTHS.map((m) => ({ label: `${m} ${String(year).slice(2)}`, value: 0, trades: 0 }));
   for (const r of rows) {
-    if (!r.closedMs) {
+    if (!r.day.startsWith(`${year}-`)) {
       continue;
     }
-    const d = new Date(r.closedMs);
-    if (d.getFullYear() !== year) {
-      continue;
-    }
-    bars[d.getMonth()].value += r.realized;
-    bars[d.getMonth()].trades += 1;
+    const month = Number(r.day.slice(5, 7)) - 1;
+    bars[month].value += r.realized;
+    bars[month].trades += 1;
   }
   return bars.map((b) => ({ ...b, value: round2(b.value) }));
+}
+
+/** Sunday-first month grid. Percent is the day's P&L over the opening cost of that day's trades. */
+export function calendarDays(rows: RealizedRow[], year: number, month: number): CalendarDay[] {
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`;
+  const byDay = new Map<string, { trades: number; value: number; cost: number }>();
+  for (const r of rows) {
+    if (!r.day.startsWith(prefix)) {
+      continue;
+    }
+    const cell = byDay.get(r.day) ?? { trades: 0, value: 0, cost: 0 };
+    cell.trades += 1;
+    cell.value += r.realized;
+    cell.cost += Math.abs(r.opened);
+    byDay.set(r.day, cell);
+  }
+  const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cells: CalendarDay[] = [];
+  for (let i = 0; i < firstWeekday; i++) {
+    cells.push({ day: 0, key: `pad-start-${i}`, trades: 0, value: 0, percent: null });
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = `${prefix}${String(day).padStart(2, '0')}`;
+    const cell = byDay.get(key);
+    const value = cell ? round2(cell.value) : 0;
+    cells.push({
+      day,
+      key,
+      trades: cell?.trades ?? 0,
+      value,
+      percent: cell && cell.cost > 0 ? (value / cell.cost) * 100 : null,
+    });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push({ day: 0, key: `pad-end-${cells.length}`, trades: 0, value: 0, percent: null });
+  }
+  return cells;
+}
+
+export function monthLabel(year: number, month: number): string {
+  return `${MONTH_NAMES[month - 1]} ${year}`;
 }
 
 /** "MRNA $270 CALL 2027-04-16" → "MRNA $270 Call 4/16/27"; the ticker alone when there was no fill. */
@@ -182,8 +265,13 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly year = signal(new Date().getFullYear());
+  /** 0 shows the whole year; 1–12 shows that month's calendar. */
+  readonly month = signal(0);
+  /** Selected calendar day (yyyy-mm-dd), or '' for the whole month. */
+  readonly day = signal('');
   readonly account = signal('3370');
   readonly asset = signal<AssetFilter>('all');
+  readonly outcome = signal<OutcomeFilter>('all');
   readonly sortKey = signal<SortKey>('closed');
   readonly sortDesc = signal(true);
   readonly loading = signal(false);
@@ -203,11 +291,37 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return b.closes.filter((c) => c.accountSuffix === this.account()).map((c, i) => toRow(c, i));
   });
 
-  readonly rows = computed(() => {
+  /** Account and asset, before month, day and outcome narrow the list. */
+  private readonly assetRows = computed(() => {
     const asset = this.asset();
-    const list = this.accountRows().filter(
-      (r) => asset === 'all' || (asset === 'option' ? r.option : !r.option),
-    );
+    return this.accountRows().filter((r) => asset === 'all' || (asset === 'option' ? r.option : !r.option));
+  });
+
+  /** Trades in the chosen month (or the whole year), used for the calendar and the header figures. */
+  readonly periodRows = computed(() => {
+    const month = this.month();
+    if (!month) {
+      return this.assetRows();
+    }
+    const prefix = `${this.year()}-${String(month).padStart(2, '0')}-`;
+    return this.assetRows().filter((r) => r.day.startsWith(prefix));
+  });
+
+  readonly rows = computed(() => {
+    const day = this.day();
+    const outcome = this.outcome();
+    const list = this.periodRows().filter((r) => {
+      if (day && r.day !== day) {
+        return false;
+      }
+      if (outcome === 'wins' && r.realized < 0) {
+        return false;
+      }
+      if (outcome === 'losses' && r.realized >= 0) {
+        return false;
+      }
+      return true;
+    });
     const dir = this.sortDesc() ? -1 : 1;
     const key = this.sortKey();
     const value = (r: RealizedRow) =>
@@ -215,21 +329,31 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return [...list].sort((a, b) => (value(a) - value(b)) * dir);
   });
 
-  readonly stats = computed(() =>
-    summarize(this.rows(), this.asset() === 'all' ? (this.accountTotals()?.windowRate ?? null) : null),
-  );
+  readonly stats = computed(() => {
+    const filtered = this.month() !== 0 || this.day() !== '' || this.outcome() !== 'all' || this.asset() !== 'all';
+    const rate = filtered ? null : (this.accountTotals()?.windowRate ?? null);
+    return summarize(this.rows(), rate);
+  });
 
-  /** Robinhood's own window total for the account, shown when the rows do not add up to it. */
+  /** Robinhood's own year total, shown when the year's trades do not add up to it. */
   readonly mismatch = computed(() => {
     const totals = this.accountTotals();
-    if (this.asset() !== 'all' || !totals || totals.windowTotal == null) {
+    if (this.month() || this.day() || this.outcome() !== 'all' || this.asset() !== 'all' || !totals || totals.windowTotal == null) {
       return null;
     }
     const diff = this.stats().realized - totals.windowTotal;
     return Math.abs(diff) > 0.05 ? totals.windowTotal : null;
   });
 
-  readonly bars = computed(() => monthBars(this.rows(), this.year()));
+  readonly calendar = computed(() =>
+    this.month() ? calendarDays(this.periodRows(), this.year(), this.month()) : [],
+  );
+
+  readonly periodTitle = computed(() => (this.month() ? monthLabel(this.year(), this.month()) : `${this.year()}`));
+
+  readonly monthChoices = MONTH_NAMES.map((label, i) => ({ value: i + 1, label }));
+
+  readonly bars = computed(() => monthBars(this.assetRows(), this.year()));
 
   readonly chartMax = computed(() => {
     const peak = Math.max(1, ...this.bars().map((b) => Math.abs(b.value)));
@@ -280,7 +404,50 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
 
   onYearChange(year: number): void {
     this.year.set(year);
+    this.day.set('');
     this.load();
+  }
+
+  onMonthChange(month: number): void {
+    this.month.set(month);
+    this.day.set('');
+  }
+
+  onAssetChange(asset: AssetFilter): void {
+    this.asset.set(asset);
+    this.day.set('');
+  }
+
+  shiftMonth(delta: number): void {
+    const month = this.month();
+    if (!month) {
+      return;
+    }
+    const next = month + delta;
+    if (next >= 1 && next <= 12) {
+      this.onMonthChange(next);
+    }
+  }
+
+  /** A day with trades filters the list to that day; clicking it again shows the whole month. */
+  pickDay(cell: CalendarDay): void {
+    if (!cell.day || !cell.trades) {
+      return;
+    }
+    this.day.set(this.day() === cell.key ? '' : cell.key);
+  }
+
+  /** Opens that month and lists only its trades. */
+  openMonth(index: number): void {
+    this.onMonthChange(index + 1);
+  }
+
+  barSlotWidth(): number {
+    return (this.chartWidth - this.chartLeft) / 12;
+  }
+
+  barSlotX(index: number): number {
+    return this.chartLeft + index * this.barSlotWidth();
   }
 
   sortBy(key: SortKey): void {
@@ -316,6 +483,7 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return this.chartLeft + index * slot + slot / 2;
   }
 
+  /** Closed-on time in Robinhood's P&L timezone, so it lines up with the calendar day. */
   closedLabel(iso: string | null): string {
     if (!iso) {
       return '';
@@ -324,9 +492,20 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     if (Number.isNaN(d.getTime())) {
       return '';
     }
-    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    const date = d.toLocaleDateString('en-US', { timeZone: PNL_ZONE, month: 'short', day: 'numeric' });
+    const time = d.toLocaleTimeString('en-US', {
+      timeZone: PNL_ZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
     return `${date} ${time}`;
+  }
+
+  signedMoney(n: number): string {
+    const abs = Math.abs(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+    return `${n < 0 ? '−' : '+'}${abs}`;
   }
 
   compactMoney(n: number): string {
