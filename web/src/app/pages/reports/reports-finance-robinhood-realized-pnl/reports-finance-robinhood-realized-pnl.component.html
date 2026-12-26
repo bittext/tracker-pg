@@ -2,200 +2,300 @@
   <div class="rh-rpl__head">
     <h2 id="rh-rpl-heading" class="rh-rpl__title">Realized profit &amp; loss</h2>
     <div class="rh-rpl__toolbar">
-      <mat-form-field appearance="outline" class="rh-rpl__field" subscriptSizing="dynamic">
-        <mat-label>Account</mat-label>
-        <mat-select [ngModel]="account()" (ngModelChange)="account.set($event)">
-          @for (a of accounts(); track a.accountSuffix) {
-            <mat-option [value]="a.accountSuffix">{{ a.accountLabel }} ••••{{ a.accountSuffix }}</mat-option>
-          }
-          @if (!accounts().length) {
-            <mat-option value="3370">Individual ••••3370</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="rh-rpl__field rh-rpl__field--narrow" subscriptSizing="dynamic">
-        <mat-label>Year</mat-label>
-        <mat-select [ngModel]="year()" (ngModelChange)="onYearChange($event)">
-          @for (y of yearChoices(); track y) {
-            <mat-option [value]="y">{{ y === yearChoices()[0] ? 'YTD' : y }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <div class="rh-rpl__monthnav">
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Previous month"
-          [disabled]="month() <= 1"
-          (click)="shiftMonth(-1)"
-        >
-          <mat-icon>chevron_left</mat-icon>
-        </button>
-        <mat-form-field appearance="outline" class="rh-rpl__field rh-rpl__field--month" subscriptSizing="dynamic">
-          <mat-label>Period</mat-label>
-          <mat-select [ngModel]="month()" (ngModelChange)="onMonthChange($event)">
-            <mat-option [value]="0">Full year</mat-option>
-            @for (m of monthChoices; track m.value) {
-              <mat-option [value]="m.value">{{ m.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Next month"
-          [disabled]="month() === 0 || month() >= 12"
-          (click)="shiftMonth(1)"
-        >
-          <mat-icon>chevron_right</mat-icon>
-        </button>
-      </div>
-      <mat-form-field appearance="outline" class="rh-rpl__field rh-rpl__field--narrow" subscriptSizing="dynamic">
-        <mat-label>Assets</mat-label>
-        <mat-select [ngModel]="asset()" (ngModelChange)="onAssetChange($event)">
-          <mat-option value="all">All assets</mat-option>
-          <mat-option value="stock">Stocks</mat-option>
-          <mat-option value="option">Options</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline" class="rh-rpl__field rh-rpl__field--narrow" subscriptSizing="dynamic">
-        <mat-label>Outcomes</mat-label>
-        <mat-select [ngModel]="outcome()" (ngModelChange)="outcome.set($event)">
-          <mat-option value="all">All outcomes</mat-option>
-          <mat-option value="wins">Gains</mat-option>
-          <mat-option value="losses">Losses</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <button mat-stroked-button type="button" (click)="load(true)" [disabled]="loading()">
-        <mat-icon>refresh</mat-icon>
-        Refresh
+      @if (searchOpen()) {
+        <input
+          class="rh-rpl__search"
+          type="search"
+          placeholder="Symbol"
+          aria-label="Filter by symbol"
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)"
+        />
+      }
+      <button type="button" class="rh-rpl__icon" title="Search symbols" (click)="toggleSearch()">
+        <mat-icon>{{ searchOpen() ? 'close' : 'search' }}</mat-icon>
       </button>
-      @if (loading()) {
-        <mat-spinner diameter="22" />
-      }
-    </div>
-  </div>
 
-  @if (broker(); as b) {
-    @if (!b.available) {
-      <p class="rh-rpl__warn">
-        Robinhood's realized P&amp;L could not be loaded{{ b.warnings.length ? ': ' + b.warnings[0] : '' }}. Refresh
-        to try again.
-      </p>
-    } @else {
-      <div class="rh-rpl__stats" role="group" aria-label="Realized profit and loss summary">
-        <div class="rh-rpl__stat">
-          <span>Realized P&amp;L</span>
-          <strong [class.rh-rpl__pos]="stats().realized >= 0" [class.rh-rpl__neg]="stats().realized < 0">
-            {{ stats().realized | currency }}
-          </strong>
-          @if (stats().returnPct != null) {
-            <em [class.rh-rpl__pos]="stats().returnPct! >= 0" [class.rh-rpl__neg]="stats().returnPct! < 0">
-              {{ stats().returnPct! >= 0 ? '▲' : '▼' }} {{ stats().returnPct! | number: '1.2-2' }}%
-            </em>
-          }
-        </div>
-        <div class="rh-rpl__stat">
-          <span>Profit rate</span>
-          <strong>{{ stats().profitRate != null ? (stats().profitRate! | number: '1.2-2') + '%' : '—' }}</strong>
-        </div>
-        <div class="rh-rpl__stat">
-          <span>Profit factor</span>
-          <strong>{{ stats().profitFactor != null ? (stats().profitFactor! | number: '1.2-2') : '—' }}</strong>
-        </div>
-        <div class="rh-rpl__stat">
-          <span>Avg profit per trade</span>
-          <strong>{{ stats().avgPerTrade != null ? (stats().avgPerTrade! | currency) : '—' }}</strong>
-        </div>
-        <div class="rh-rpl__stat">
-          <span>Total trades</span>
-          <strong>{{ stats().trades }}</strong>
-        </div>
+      <div class="rh-rpl__views" role="group" aria-label="View">
+        <button
+          type="button"
+          class="rh-rpl__view"
+          [class.rh-rpl__view--on]="view() === 'chart'"
+          [attr.aria-pressed]="view() === 'chart'"
+          title="Bar chart"
+          (click)="setView('chart')"
+        >
+          <mat-icon>bar_chart</mat-icon>
+        </button>
+        <button
+          type="button"
+          class="rh-rpl__view"
+          [class.rh-rpl__view--on]="view() === 'calendar'"
+          [attr.aria-pressed]="view() === 'calendar'"
+          title="Calendar"
+          (click)="setView('calendar')"
+        >
+          <mat-icon>calendar_month</mat-icon>
+        </button>
       </div>
 
-      @if (accountTotals(); as t) {
-        @if (mismatch() != null) {
-          <p class="rh-rpl__warn">
-            These trades add up to {{ stats().realized | currency }}, but Robinhood's total for the window is
-            {{ mismatch()! | currency }}. Refresh to pull again.
-          </p>
-        } @else if (!month() && asset() === 'all' && t.windowTotal != null) {
-          <p class="rh-rpl__note">
-            Matches Robinhood's own realized total for {{ t.accountLabel }} ({{ t.windowTotal | currency }}). Stocks,
-            options and crypto; Predict event contracts are not included, same as Robinhood. Days and times are Eastern,
-            same as Robinhood's calendar.
-          </p>
-        } @else {
-          <p class="rh-rpl__note">
-            {{ periodTitle() }}{{ day() ? ' · ' + day() : '' }}. Days and times are Eastern, same as Robinhood's calendar.
-            Click a day to list only that day's trades.
-          </p>
-        }
-      }
-      @for (w of b.warnings; track w) {
-        <p class="rh-rpl__warn">{{ w }}</p>
-      }
-
-      <div class="rh-rpl__body">
-        @if (month()) {
-          <div class="rh-rpl__cal" [attr.aria-label]="periodTitle() + ' realized P&amp;L by day'">
-            <div class="rh-rpl__cal-head">
-              <strong>{{ periodTitle() }}</strong>
+      @if (view() === 'chart') {
+        <button type="button" class="rh-rpl__drop rh-rpl__drop--span" [matMenuTriggerFor]="spanMenu">
+          {{ spanLabel() }}
+          <mat-icon>expand_more</mat-icon>
+        </button>
+        <mat-menu #spanMenu="matMenu" class="rh-rpl-menu">
+          @for (y of yearChoices; track y) {
+            <button mat-menu-item type="button" (click)="setSpan(y)">
+              {{ y === currentYear ? 'YTD' : y }}
+            </button>
+          }
+          <button mat-menu-item type="button" (click)="setSpan('max')">Max</button>
+        </mat-menu>
+      } @else {
+        <div class="rh-rpl__monthnav">
+          <button
+            type="button"
+            class="rh-rpl__step"
+            aria-label="Previous month"
+            [disabled]="!canShiftCal(-1)"
+            (click)="shiftCalMonth(-1)"
+          >
+            <mat-icon>chevron_left</mat-icon>
+          </button>
+          <button
+            type="button"
+            class="rh-rpl__month"
+            [matMenuTriggerFor]="monthMenu"
+            #monthTrigger="matMenuTrigger"
+            (menuOpened)="pickerYear.set(+calMonth().slice(0, 4) || currentYear)"
+          >
+            {{ calLabel() }}
+          </button>
+          <button
+            type="button"
+            class="rh-rpl__step"
+            aria-label="Next month"
+            [disabled]="!canShiftCal(1)"
+            (click)="shiftCalMonth(1)"
+          >
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+        <mat-menu #monthMenu="matMenu" class="rh-rpl-menu">
+          <div class="rh-rpl-picker" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+            <div class="rh-rpl-picker__head">
+              <strong>{{ pickerYear() }}</strong>
               <span>
-                @if (day()) {
-                  <button mat-button type="button" (click)="day.set('')">Show whole month</button>
-                }
-                <button mat-button type="button" (click)="onMonthChange(0)">Show full year</button>
+                <button
+                  type="button"
+                  aria-label="Previous year"
+                  [disabled]="pickerYear() <= yearChoices[yearChoices.length - 1]"
+                  (click)="shiftPickerYear(-1)"
+                >
+                  <mat-icon>chevron_left</mat-icon>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next year"
+                  [disabled]="pickerYear() >= currentYear"
+                  (click)="shiftPickerYear(1)"
+                >
+                  <mat-icon>chevron_right</mat-icon>
+                </button>
               </span>
             </div>
-            <div class="rh-rpl__cal-week">
-              @for (w of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; track w) {
-                <span>{{ w }}</span>
-              }
-            </div>
-            <div class="rh-rpl__cal-grid">
-              @for (cell of calendar(); track cell.key) {
-                @if (!cell.day) {
-                  <div class="rh-rpl__cal-day rh-rpl__cal-day--pad"></div>
-                } @else {
-                  <button
-                    type="button"
-                    class="rh-rpl__cal-day"
-                    [class.rh-rpl__cal-day--win]="cell.trades && cell.value >= 0"
-                    [class.rh-rpl__cal-day--loss]="cell.trades && cell.value < 0"
-                    [class.rh-rpl__cal-day--on]="day() === cell.key"
-                    [disabled]="!cell.trades"
-                    (click)="pickDay(cell)"
-                  >
-                    <span class="rh-rpl__cal-num">
-                      {{ cell.day }}
-                      @if (cell.trades) {
-                        <em>{{ cell.trades }} {{ cell.trades === 1 ? 'trade' : 'trades' }}</em>
-                      }
-                    </span>
-                    @if (cell.trades) {
-                      <strong>{{ signedMoney(cell.value) }}</strong>
-                      @if (cell.percent != null) {
-                        <span>{{ cell.percent >= 0 ? '▲' : '▼' }} {{ (cell.percent < 0 ? -cell.percent : cell.percent) | number: '1.2-2' }}%</span>
-                      }
-                    }
-                  </button>
-                }
+            <div class="rh-rpl-picker__grid">
+              @for (m of monthChoices; track m.value) {
+                <button
+                  type="button"
+                  class="rh-rpl-picker__month"
+                  [class.rh-rpl-picker__month--on]="calMonth() === pickerYear() + '-' + (m.value < 10 ? '0' : '') + m.value"
+                  [disabled]="!monthSelectable(pickerYear(), m.value)"
+                  (click)="pickCalMonth(pickerYear(), m.value); monthTrigger.closeMenu()"
+                >
+                  {{ m.label }}
+                </button>
               }
             </div>
           </div>
+        </mat-menu>
+      }
+
+      <button type="button" class="rh-rpl__drop" [matMenuTriggerFor]="assetMenu">
+        {{ assetLabel() }}
+        <mat-icon>expand_more</mat-icon>
+      </button>
+      <mat-menu #assetMenu="matMenu" class="rh-rpl-menu">
+        <button mat-menu-item type="button" (click)="setAsset('all')">All assets</button>
+        <button mat-menu-item type="button" (click)="setAsset('stock')">Stocks</button>
+        <button mat-menu-item type="button" (click)="setAsset('option')">Options</button>
+      </mat-menu>
+
+      <button type="button" class="rh-rpl__drop" [matMenuTriggerFor]="outcomeMenu">
+        {{ outcomeLabel() }}
+        <mat-icon>expand_more</mat-icon>
+      </button>
+      <mat-menu #outcomeMenu="matMenu" class="rh-rpl-menu">
+        <button mat-menu-item type="button" (click)="outcome.set('all')">All outcomes</button>
+        <button mat-menu-item type="button" (click)="outcome.set('wins')">Gains</button>
+        <button mat-menu-item type="button" (click)="outcome.set('losses')">Losses</button>
+      </mat-menu>
+
+      <button type="button" class="rh-rpl__drop rh-rpl__drop--account" [matMenuTriggerFor]="accountMenu">
+        {{ accountLabel() }}
+        <mat-icon>unfold_more</mat-icon>
+      </button>
+      <mat-menu #accountMenu="matMenu" class="rh-rpl-menu">
+        @for (a of accounts(); track a.accountSuffix) {
+          <button mat-menu-item type="button" (click)="setAccount(a.accountSuffix)">
+            {{ a.accountLabel }} ••••{{ a.accountSuffix }}
+          </button>
+        }
+      </mat-menu>
+
+      <button type="button" class="rh-rpl__icon" title="Refresh from Robinhood" [disabled]="loading()" (click)="refresh()">
+        @if (loading()) {
+          <mat-spinner diameter="18" />
         } @else {
+          <mat-icon>refresh</mat-icon>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (failure(); as f) {
+    <p class="rh-rpl__warn">
+      Robinhood's realized P&amp;L could not be loaded{{ f.warnings.length ? ': ' + f.warnings[0] : '' }}. Refresh to
+      try again.
+    </p>
+  }
+
+  @if (pulls().length || !loading()) {
+    <div class="rh-rpl__stats" role="group" aria-label="Realized profit and loss summary">
+      <div class="rh-rpl__stat">
+        <span>Realized P&amp;L</span>
+        <strong [class.rh-rpl__pos]="stats().realized >= 0" [class.rh-rpl__neg]="stats().realized < 0">
+          {{ stats().realized | currency }}
+        </strong>
+        @if (stats().returnPct != null) {
+          <em [class.rh-rpl__pos]="stats().returnPct! >= 0" [class.rh-rpl__neg]="stats().returnPct! < 0">
+            {{ stats().returnPct! >= 0 ? '▲' : '▼' }}
+            {{ (stats().returnPct! < 0 ? -stats().returnPct! : stats().returnPct!) | number: '1.2-2' }}%
+          </em>
+        }
+      </div>
+      <div class="rh-rpl__stat">
+        <span>Profit rate</span>
+        <strong>{{ stats().profitRate != null ? (stats().profitRate! | number: '1.2-2') + '%' : '—' }}</strong>
+      </div>
+      <div class="rh-rpl__stat">
+        <span>Profit factor</span>
+        <strong>{{ stats().profitFactor != null ? (stats().profitFactor! | number: '1.2-2') : '—' }}</strong>
+      </div>
+      <div class="rh-rpl__stat">
+        <span>Avg profit per trade</span>
+        <strong>{{ stats().avgPerTrade != null ? (stats().avgPerTrade! | currency) : '—' }}</strong>
+      </div>
+      <div class="rh-rpl__stat">
+        <span>Total trades</span>
+        <strong>{{ stats().trades }}</strong>
+      </div>
+    </div>
+
+    @if (mismatch() != null) {
+      <p class="rh-rpl__warn">
+        These trades add up to {{ stats().realized | currency }}, but Robinhood's total for the year is
+        {{ mismatch()! | currency }}. Refresh to pull again.
+      </p>
+    } @else if (accountTotals(); as t) {
+      @if (!selMonth() && asset() === 'all' && t.windowTotal != null) {
+        <p class="rh-rpl__note">
+          Matches Robinhood's own realized total for {{ t.accountLabel }} ({{ t.windowTotal | currency }}). Stocks,
+          options and crypto; Predict event contracts are not included, same as Robinhood. Days and times are Eastern,
+          same as Robinhood.
+        </p>
+      }
+    }
+    @for (pull of pulls(); track $index) {
+      @for (w of pull.warnings; track w) {
+        <p class="rh-rpl__warn">{{ w }}</p>
+      }
+    }
+
+    <div class="rh-rpl__body">
+      @if (view() === 'calendar') {
+        <div class="rh-rpl__cal" [attr.aria-label]="periodTitle() + ' realized P&amp;L by day'">
+          <div class="rh-rpl__cal-head">
+            <strong>{{ periodTitle() }}</strong>
+            @if (day()) {
+              <button mat-button type="button" (click)="day.set('')">Show whole month</button>
+            }
+          </div>
+          <div class="rh-rpl__cal-week">
+            @for (w of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; track w) {
+              <span>{{ w }}</span>
+            }
+          </div>
+          <div class="rh-rpl__cal-grid">
+            @for (cell of calendar(); track cell.key) {
+              @if (!cell.day) {
+                <div class="rh-rpl__cal-day rh-rpl__cal-day--pad"></div>
+              } @else {
+                <button
+                  type="button"
+                  class="rh-rpl__cal-day"
+                  [class.rh-rpl__cal-day--win]="cell.trades && cell.value >= 0"
+                  [class.rh-rpl__cal-day--loss]="cell.trades && cell.value < 0"
+                  [class.rh-rpl__cal-day--on]="day() === cell.key"
+                  [disabled]="!cell.trades"
+                  (click)="pickDay(cell)"
+                >
+                  <span class="rh-rpl__cal-num">
+                    {{ cell.day }}
+                    @if (cell.trades) {
+                      <em>{{ cell.trades }} {{ cell.trades === 1 ? 'trade' : 'trades' }}</em>
+                    }
+                  </span>
+                  @if (cell.trades) {
+                    <strong>{{ signedMoney(cell.value) }}</strong>
+                    @if (cell.percent != null) {
+                      <span>
+                        {{ cell.percent >= 0 ? '▲' : '▼' }}
+                        {{ (cell.percent < 0 ? -cell.percent : cell.percent) | number: '1.2-2' }}%
+                      </span>
+                    }
+                  }
+                </button>
+              }
+            }
+          </div>
+          <p class="rh-rpl__note rh-rpl__note--cap">Click a day to list only that day's trades.</p>
+        </div>
+      } @else {
         <figure class="rh-rpl__chart" aria-label="Realized P&amp;L by month">
           <svg [attr.viewBox]="'0 0 ' + chartWidth + ' ' + (chartHeight + 24)" role="img" preserveAspectRatio="none">
             <line class="rh-rpl__grid" [attr.x1]="chartLeft" [attr.x2]="chartWidth" y1="8" y2="8" />
-            <line class="rh-rpl__zero" [attr.x1]="chartLeft" [attr.x2]="chartWidth" [attr.y1]="chartHeight / 2" [attr.y2]="chartHeight / 2" />
-            <line class="rh-rpl__grid" [attr.x1]="chartLeft" [attr.x2]="chartWidth" [attr.y1]="chartHeight - 8" [attr.y2]="chartHeight - 8" />
+            <line
+              class="rh-rpl__zero"
+              [attr.x1]="chartLeft"
+              [attr.x2]="chartWidth"
+              [attr.y1]="chartHeight / 2"
+              [attr.y2]="chartHeight / 2"
+            />
+            <line
+              class="rh-rpl__grid"
+              [attr.x1]="chartLeft"
+              [attr.x2]="chartWidth"
+              [attr.y1]="chartHeight - 8"
+              [attr.y2]="chartHeight - 8"
+            />
             <text class="rh-rpl__axis" [attr.x]="chartLeft - 6" y="12" text-anchor="end">{{ compactMoney(chartMax()) }}</text>
             <text class="rh-rpl__axis" [attr.x]="chartLeft - 6" [attr.y]="chartHeight / 2 + 4" text-anchor="end">$0</text>
             <text class="rh-rpl__axis" [attr.x]="chartLeft - 6" [attr.y]="chartHeight - 4" text-anchor="end">
               {{ compactMoney(-chartMax()) }}
             </text>
-            @for (bar of bars(); track bar.label; let i = $index) {
+            @for (bar of bars(); track bar.key; let i = $index) {
               @if (bar.trades) {
                 @let r = barRect(i, bar.value);
                 <rect
@@ -204,100 +304,109 @@
                   y="0"
                   [attr.width]="barSlotWidth()"
                   [attr.height]="chartHeight"
-                  (click)="openMonth(i)"
+                  (click)="pickBar(bar)"
                 >
-                  <title>{{ bar.label }}: {{ bar.value | currency }} ({{ bar.trades }} trades). Click to list only these trades.</title>
+                  <title>{{ bar.label }}: {{ bar.value | currency }} ({{ bar.trades }} trades)</title>
                 </rect>
                 <rect
                   class="rh-rpl__bar"
                   [class.rh-rpl__bar--pos]="bar.value >= 0"
                   [class.rh-rpl__bar--neg]="bar.value < 0"
+                  [class.rh-rpl__bar--on]="selMonth() === bar.key"
+                  [class.rh-rpl__bar--dim]="!!selMonth() && selMonth() !== bar.key"
                   [attr.x]="r.x"
                   [attr.y]="r.y"
                   [attr.width]="r.width"
                   [attr.height]="r.height || 1"
-                  (click)="openMonth(i)"
+                  (click)="pickBar(bar)"
                 >
-                  <title>{{ bar.label }}: {{ bar.value | currency }} ({{ bar.trades }} trades). Click to list only these trades.</title>
+                  <title>{{ bar.label }}: {{ bar.value | currency }} ({{ bar.trades }} trades)</title>
                 </rect>
               }
-              <text
-                class="rh-rpl__axis"
-                [class.rh-rpl__axis--pick]="bar.trades"
-                [attr.x]="barLabelX(i)"
-                [attr.y]="chartHeight + 18"
-                text-anchor="middle"
-                (click)="bar.trades && openMonth(i)"
-              >
-                {{ bar.label }}
-              </text>
+              @if (i % labelEvery() === 0 || selMonth() === bar.key) {
+                <text
+                  class="rh-rpl__axis"
+                  [class.rh-rpl__axis--pick]="bar.trades"
+                  [class.rh-rpl__axis--on]="selMonth() === bar.key"
+                  [attr.x]="barLabelX(i)"
+                  [attr.y]="chartHeight + 18"
+                  text-anchor="middle"
+                  (click)="pickBar(bar)"
+                >
+                  {{ bar.label }}
+                </text>
+              }
             }
           </svg>
-          <figcaption class="rh-rpl__note">Click a bar or a month to list only that month's trades.</figcaption>
-        </figure>
-        }
-
-        <div class="rh-rpl__table-wrap">
-          <h3 class="rh-rpl__table-title">
-            Trades
-            @if (day()) {
-              <span class="rh-rpl__table-sub">{{ day() }}</span>
-            } @else if (month()) {
-              <span class="rh-rpl__table-sub">{{ periodTitle() }}</span>
+          <figcaption class="rh-rpl__note rh-rpl__note--cap">
+            @if (selMonth()) {
+              Showing {{ periodTitle() }} only. Click the bar again for {{ spanLabel() === 'Max' ? 'all years' : 'the year' }}.
+              <button mat-button type="button" (click)="selMonth.set('')">
+                Show {{ spanLabel() === 'Max' ? 'all years' : 'full year' }}
+              </button>
+            } @else {
+              Click a bar or a month to list only that month's trades.
             }
-          </h3>
-          @if (!rows().length) {
-            <p class="rh-rpl__note rh-rpl__note--pad">No closing trades for this account and filter.</p>
-          } @else {
-            <table class="rh-rpl__table">
-              <thead>
+          </figcaption>
+        </figure>
+      }
+
+      <div class="rh-rpl__table-wrap">
+        <h3 class="rh-rpl__table-title">
+          Trades
+          <span class="rh-rpl__table-sub">{{ day() || periodTitle() }}</span>
+        </h3>
+        @if (!rows().length) {
+          <p class="rh-rpl__note rh-rpl__note--pad">
+            {{ loading() ? 'Loading Robinhood’s realized P&L…' : 'No closing trades for this account and filter.' }}
+          </p>
+        } @else {
+          <table class="rh-rpl__table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Type</th>
+                <th class="num">Qty</th>
+                <th>
+                  <button type="button" class="rh-rpl__sort" (click)="sortBy('closed')">Closed on {{ sortMark('closed') }}</button>
+                </th>
+                <th class="num">
+                  <button type="button" class="rh-rpl__sort" (click)="sortBy('pnl')">Real P&amp;L {{ sortMark('pnl') }}</button>
+                </th>
+                <th class="num">
+                  <button type="button" class="rh-rpl__sort" (click)="sortBy('pct')">Real P&amp;L % {{ sortMark('pct') }}</button>
+                </th>
+                <th class="num" title="What was paid (negative) or received (positive) to open the position">Cost/credit (open)</th>
+                <th class="num" title="What was received (positive) or paid (negative) to close it">Cost/credit (close)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.key) {
                 <tr>
-                  <th>Symbol</th>
-                  <th>Side</th>
-                  <th>Type</th>
-                  <th class="num">Qty</th>
-                  <th>
-                    <button type="button" class="rh-rpl__sort" (click)="sortBy('closed')">Closed on {{ sortMark('closed') }}</button>
-                  </th>
-                  <th class="num">
-                    <button type="button" class="rh-rpl__sort" (click)="sortBy('pnl')">Real P&amp;L {{ sortMark('pnl') }}</button>
-                  </th>
-                  <th class="num">
-                    <button type="button" class="rh-rpl__sort" (click)="sortBy('pct')">Real P&amp;L % {{ sortMark('pct') }}</button>
-                  </th>
-                  <th class="num" title="What was paid (negative) or received (positive) to open the position">Cost/credit (open)</th>
-                  <th class="num" title="What was received (positive) or paid (negative) to close it">Cost/credit (close)</th>
+                  <td class="sym">{{ r.symbol }}</td>
+                  <td>{{ r.side }}</td>
+                  <td>{{ r.type || '—' }}</td>
+                  <td class="num">{{ r.quantity | number: '1.0-6' }}</td>
+                  <td class="when">{{ closedLabel(r.closedAt) }}</td>
+                  <td class="num" [class.rh-rpl__pos]="r.realized >= 0" [class.rh-rpl__neg]="r.realized < 0">
+                    {{ r.realized >= 0 ? '▲' : '▼' }} {{ (r.realized < 0 ? -r.realized : r.realized) | currency }}
+                  </td>
+                  <td class="num" [class.rh-rpl__pos]="r.realized >= 0" [class.rh-rpl__neg]="r.realized < 0">
+                    @if (r.percent != null) {
+                      {{ r.realized >= 0 ? '▲' : '▼' }} {{ (r.percent < 0 ? -r.percent : r.percent) | number: '1.2-2' }}%
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="num">{{ r.opened | currency }}</td>
+                  <td class="num">{{ r.closed | currency }}</td>
                 </tr>
-              </thead>
-              <tbody>
-                @for (r of rows(); track r.key) {
-                  <tr>
-                    <td class="sym">{{ r.symbol }}</td>
-                    <td>{{ r.side }}</td>
-                    <td>{{ r.type || '—' }}</td>
-                    <td class="num">{{ r.quantity | number: '1.0-6' }}</td>
-                    <td class="when">{{ closedLabel(r.closedAt) }}</td>
-                    <td class="num" [class.rh-rpl__pos]="r.realized >= 0" [class.rh-rpl__neg]="r.realized < 0">
-                      {{ r.realized >= 0 ? '▲' : '▼' }} {{ (r.realized < 0 ? -r.realized : r.realized) | currency }}
-                    </td>
-                    <td class="num" [class.rh-rpl__pos]="r.realized >= 0" [class.rh-rpl__neg]="r.realized < 0">
-                      @if (r.percent != null) {
-                        {{ r.realized >= 0 ? '▲' : '▼' }} {{ (r.percent < 0 ? -r.percent : r.percent) | number: '1.2-2' }}%
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td class="num">{{ r.opened | currency }}</td>
-                    <td class="num">{{ r.closed | currency }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          }
-        </div>
+              }
+            </tbody>
+          </table>
+        }
       </div>
-    }
-  } @else if (loading()) {
-    <p class="rh-rpl__note">Loading Robinhood's realized P&amp;L…</p>
+    </div>
   }
 </section>

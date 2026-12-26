@@ -2,10 +2,9 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import {
   RobinhoodBrokerAccountPnlDto,
@@ -56,6 +55,8 @@ export interface RealizedStats {
 }
 
 export interface MonthBar {
+  /** yyyy-mm */
+  key: string;
   label: string;
   value: number;
   trades: number;
@@ -157,16 +158,40 @@ export function summarize(rows: RealizedRow[], robinhoodRate: number | null): Re
 }
 
 export function monthBars(rows: RealizedRow[], year: number): MonthBar[] {
-  const bars = MONTHS.map((m) => ({ label: `${m} ${String(year).slice(2)}`, value: 0, trades: 0 }));
-  for (const r of rows) {
-    if (!r.day.startsWith(`${year}-`)) {
-      continue;
+  return rangeBars(rows, `${year}-01`, `${year}-12`);
+}
+
+/** One bar per month from `from` to `to` (both yyyy-mm, inclusive). */
+export function rangeBars(rows: RealizedRow[], from: string, to: string): MonthBar[] {
+  const bars: MonthBar[] = [];
+  const index = new Map<string, MonthBar>();
+  let y = Number(from.slice(0, 4));
+  let m = Number(from.slice(5, 7));
+  const endY = Number(to.slice(0, 4));
+  const endM = Number(to.slice(5, 7));
+  while (y < endY || (y === endY && m <= endM)) {
+    const key = monthKey(y, m);
+    const bar = { key, label: `${MONTHS[m - 1]} ${String(y).slice(2)}`, value: 0, trades: 0 };
+    bars.push(bar);
+    index.set(key, bar);
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
     }
-    const month = Number(r.day.slice(5, 7)) - 1;
-    bars[month].value += r.realized;
-    bars[month].trades += 1;
+  }
+  for (const r of rows) {
+    const bar = index.get(r.day.slice(0, 7));
+    if (bar) {
+      bar.value += r.realized;
+      bar.trades += 1;
+    }
   }
   return bars.map((b) => ({ ...b, value: round2(b.value) }));
+}
+
+export function monthKey(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, '0')}`;
 }
 
 /** Sunday-first month grid. Percent is the day's P&L over the opening cost of that day's trades. */
@@ -211,6 +236,11 @@ export function monthLabel(year: number, month: number): string {
   return `${MONTH_NAMES[month - 1]} ${year}`;
 }
 
+/** "Dec 2026", like the label on Robinhood's month picker. */
+export function shortMonthLabel(key: string): string {
+  return key ? `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}` : '';
+}
+
 /** "MRNA $270 CALL 2027-04-16" → "MRNA $270 Call 4/16/27"; the ticker alone when there was no fill. */
 export function displaySymbol(c: RobinhoodBrokerCloseDto, option: boolean): string {
   const fill = (c.fillSymbol ?? '').trim();
@@ -243,6 +273,12 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/** First year the app can pull; "Max" covers this year through today. */
+export const FIRST_YEAR = 2024;
+
+/** A year for the chart, or every year for "Max". */
+export type ChartSpan = number | 'max';
+
 @Component({
   selector: 'app-reports-finance-robinhood-realized-pnl',
   standalone: true,
@@ -251,10 +287,9 @@ function round2(n: number): number {
     DecimalPipe,
     FormsModule,
     MatButtonModule,
-    MatFormFieldModule,
     MatIconModule,
+    MatMenuModule,
     MatProgressSpinnerModule,
-    MatSelectModule,
     MatSnackBarModule,
   ],
   templateUrl: './reports-finance-robinhood-realized-pnl.component.html',
@@ -264,51 +299,129 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   private readonly financeApi = inject(FinanceApiService);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly year = signal(new Date().getFullYear());
-  /** 0 shows the whole year; 1–12 shows that month's calendar. */
-  readonly month = signal(0);
-  /** Selected calendar day (yyyy-mm-dd), or '' for the whole month. */
+  readonly currentYear = new Date().getFullYear();
+
+  /** Bar chart over a span, or one month as a calendar. Clicking a bar never changes the view. */
+  readonly view = signal<'chart' | 'calendar'>('chart');
+  /** Chart span: a year (the current one is "YTD") or "max". */
+  readonly span = signal<ChartSpan>(this.currentYear);
+  /** Bar picked on the chart (yyyy-mm), or '' for the whole span. */
+  readonly selMonth = signal('');
+  /** Month shown on the calendar (yyyy-mm). */
+  readonly calMonth = signal('');
+  /** Year shown inside the month picker. */
+  readonly pickerYear = signal(this.currentYear);
+  /** Calendar day picked (yyyy-mm-dd), or '' for the whole month. */
   readonly day = signal('');
   readonly account = signal('3370');
   readonly asset = signal<AssetFilter>('all');
   readonly outcome = signal<OutcomeFilter>('all');
+  readonly search = signal('');
+  readonly searchOpen = signal(false);
   readonly sortKey = signal<SortKey>('closed');
   readonly sortDesc = signal(true);
-  readonly loading = signal(false);
-  readonly broker = signal<RobinhoodBrokerPnlDto | null>(null);
 
-  readonly accounts = computed<RobinhoodBrokerAccountPnlDto[]>(() => this.broker()?.accounts ?? []);
+  /** Robinhood pulls by calendar year; each loaded year is kept so switching back is instant. */
+  readonly byYear = signal<ReadonlyMap<number, RobinhoodBrokerPnlDto>>(new Map());
+  private readonly pending = signal<ReadonlySet<number>>(new Set());
+  readonly loading = computed(() => this.pending().size > 0);
 
-  readonly accountTotals = computed(
-    () => this.accounts().find((a) => a.accountSuffix === this.account()) ?? null,
+  readonly yearChoices: number[] = Array.from(
+    { length: this.currentYear - FIRST_YEAR + 1 },
+    (_, i) => this.currentYear - i,
   );
 
-  private readonly accountRows = computed(() => {
-    const b = this.broker();
-    if (!b?.available) {
-      return [];
+  readonly monthChoices = MONTHS.map((label, i) => ({ value: i + 1, label }));
+
+  /** Years the current view needs. */
+  readonly neededYears = computed<number[]>(() => {
+    if (this.view() === 'calendar') {
+      const key = this.calMonth();
+      return [key ? Number(key.slice(0, 4)) : this.currentYear];
     }
-    return b.closes.filter((c) => c.accountSuffix === this.account()).map((c, i) => toRow(c, i));
+    const span = this.span();
+    return span === 'max' ? [...this.yearChoices].reverse() : [span];
   });
 
-  /** Account and asset, before month, day and outcome narrow the list. */
+  /** Loaded pulls for the needed years, oldest first. */
+  readonly pulls = computed(() =>
+    this.neededYears()
+      .map((y) => this.byYear().get(y))
+      .filter((b): b is RobinhoodBrokerPnlDto => !!b),
+  );
+
+  /** The first needed pull that failed, so the page can say why nothing shows. */
+  readonly failure = computed(() => this.pulls().find((b) => !b.available) ?? null);
+
+  readonly accounts = computed<RobinhoodBrokerAccountPnlDto[]>(() => {
+    for (const b of [...this.byYear().values()]) {
+      if (b.accounts?.length) {
+        return b.accounts;
+      }
+    }
+    return [];
+  });
+
+  readonly accountLabel = computed(() => {
+    const a = this.accounts().find((x) => x.accountSuffix === this.account());
+    return a ? `${a.accountLabel} ••••${a.accountSuffix}` : `••••${this.account()}`;
+  });
+
+  /** Robinhood's own figures for the account when the chart shows one whole year. */
+  readonly accountTotals = computed(() => {
+    const span = this.span();
+    if (this.view() !== 'chart' || span === 'max') {
+      return null;
+    }
+    const pull = this.byYear().get(span);
+    return pull?.accounts?.find((a) => a.accountSuffix === this.account()) ?? null;
+  });
+
+  private readonly accountRows = computed(() => {
+    const suffix = this.account();
+    const rows: RealizedRow[] = [];
+    for (const pull of this.pulls()) {
+      if (!pull.available) {
+        continue;
+      }
+      pull.closes.forEach((c, i) => {
+        if (c.accountSuffix === suffix) {
+          rows.push(toRow(c, i));
+        }
+      });
+    }
+    return rows;
+  });
+
+  /** Account, asset and search applied; the period is applied after. */
   private readonly assetRows = computed(() => {
     const asset = this.asset();
-    return this.accountRows().filter((r) => asset === 'all' || (asset === 'option' ? r.option : !r.option));
+    const q = this.search().trim().toUpperCase();
+    return this.accountRows().filter(
+      (r) =>
+        (asset === 'all' || (asset === 'option' ? r.option : !r.option)) &&
+        (!q || r.symbol.toUpperCase().includes(q)),
+    );
   });
 
-  /** Trades in the chosen month (or the whole year), used for the calendar and the header figures. */
-  readonly periodRows = computed(() => {
-    const month = this.month();
-    if (!month) {
-      return this.assetRows();
+  /** Everything in the chart span or the calendar month. */
+  private readonly scopeRows = computed(() => {
+    if (this.view() === 'calendar') {
+      const prefix = `${this.calMonth()}-`;
+      return this.assetRows().filter((r) => r.day.startsWith(prefix));
     }
-    const prefix = `${this.year()}-${String(month).padStart(2, '0')}-`;
-    return this.assetRows().filter((r) => r.day.startsWith(prefix));
+    const span = this.span();
+    return span === 'max' ? this.assetRows() : this.assetRows().filter((r) => r.day.startsWith(`${span}-`));
+  });
+
+  /** The scope narrowed to the clicked bar, when there is one. */
+  readonly periodRows = computed(() => {
+    const sel = this.view() === 'chart' ? this.selMonth() : '';
+    return sel ? this.scopeRows().filter((r) => r.day.startsWith(`${sel}-`)) : this.scopeRows();
   });
 
   readonly rows = computed(() => {
-    const day = this.day();
+    const day = this.view() === 'calendar' ? this.day() : '';
     const outcome = this.outcome();
     const list = this.periodRows().filter((r) => {
       if (day && r.day !== day) {
@@ -329,31 +442,40 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return [...list].sort((a, b) => (value(a) - value(b)) * dir);
   });
 
-  readonly stats = computed(() => {
-    const filtered = this.month() !== 0 || this.day() !== '' || this.outcome() !== 'all' || this.asset() !== 'all';
-    const rate = filtered ? null : (this.accountTotals()?.windowRate ?? null);
-    return summarize(this.rows(), rate);
-  });
-
-  /** Robinhood's own year total, shown when the year's trades do not add up to it. */
-  readonly mismatch = computed(() => {
-    const totals = this.accountTotals();
-    if (this.month() || this.day() || this.outcome() !== 'all' || this.asset() !== 'all' || !totals || totals.windowTotal == null) {
-      return null;
-    }
-    const diff = this.stats().realized - totals.windowTotal;
-    return Math.abs(diff) > 0.05 ? totals.windowTotal : null;
-  });
-
-  readonly calendar = computed(() =>
-    this.month() ? calendarDays(this.periodRows(), this.year(), this.month()) : [],
+  /** True when the list is exactly Robinhood's whole-year window, so its own figures apply. */
+  private readonly wholeYear = computed(
+    () =>
+      this.accountTotals() != null &&
+      !this.selMonth() &&
+      this.outcome() === 'all' &&
+      this.asset() === 'all' &&
+      !this.search().trim(),
   );
 
-  readonly periodTitle = computed(() => (this.month() ? monthLabel(this.year(), this.month()) : `${this.year()}`));
+  readonly stats = computed(() =>
+    summarize(this.rows(), this.wholeYear() ? (this.accountTotals()?.windowRate ?? null) : null),
+  );
 
-  readonly monthChoices = MONTH_NAMES.map((label, i) => ({ value: i + 1, label }));
+  /** Robinhood's year total, shown when the year's trades do not add up to it. */
+  readonly mismatch = computed(() => {
+    const totals = this.accountTotals();
+    if (!this.wholeYear() || !totals || totals.windowTotal == null) {
+      return null;
+    }
+    return Math.abs(this.stats().realized - totals.windowTotal) > 0.05 ? totals.windowTotal : null;
+  });
 
-  readonly bars = computed(() => monthBars(this.assetRows(), this.year()));
+  readonly bars = computed<MonthBar[]>(() => {
+    const span = this.span();
+    if (span !== 'max') {
+      return rangeBars(this.scopeRows(), `${span}-01`, `${span}-12`);
+    }
+    const now = new Date();
+    return rangeBars(this.scopeRows(), `${FIRST_YEAR}-01`, monthKey(now.getFullYear(), now.getMonth() + 1));
+  });
+
+  /** Every nth month is labelled so "Max" stays readable. */
+  readonly labelEvery = computed(() => Math.max(1, Math.ceil(this.bars().length / 12)));
 
   readonly chartMax = computed(() => {
     const peak = Math.max(1, ...this.bars().map((b) => Math.abs(b.value)));
@@ -361,93 +483,211 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return Math.ceil(peak / step) * step;
   });
 
+  readonly calendar = computed(() => {
+    const key = this.calMonth();
+    return this.view() === 'calendar' && key
+      ? calendarDays(this.scopeRows(), Number(key.slice(0, 4)), Number(key.slice(5, 7)))
+      : [];
+  });
+
+  readonly spanLabel = computed(() => {
+    const span = this.span();
+    return span === 'max' ? 'Max' : span === this.currentYear ? 'YTD' : String(span);
+  });
+
+  readonly calLabel = computed(() => shortMonthLabel(this.calMonth()));
+
+  /** "December 2026", "Aug 2026" for a clicked bar, or the span. */
+  readonly periodTitle = computed(() => {
+    if (this.view() === 'calendar') {
+      const key = this.calMonth();
+      return key ? monthLabel(Number(key.slice(0, 4)), Number(key.slice(5, 7))) : '';
+    }
+    const sel = this.selMonth();
+    if (sel) {
+      return monthLabel(Number(sel.slice(0, 4)), Number(sel.slice(5, 7)));
+    }
+    const span = this.span();
+    return span === 'max' ? `${FIRST_YEAR} to today` : span === this.currentYear ? `${span} to date` : String(span);
+  });
+
   readonly chartHeight = 240;
   readonly chartWidth = 720;
   readonly chartLeft = 64;
 
-  yearChoices(): number[] {
-    const current = new Date().getFullYear();
-    const years: number[] = [];
-    for (let y = current; y >= 2024; y--) {
-      years.push(y);
-    }
-    return years;
-  }
-
   ngOnInit(): void {
-    this.load();
+    this.ensureLoaded();
   }
 
-  load(refresh = false): void {
-    this.loading.set(true);
-    const year = this.year();
-    this.financeApi.robinhoodExecutedTrades(year, refresh).subscribe({
-      next: (res) => {
-        if (year !== this.year()) {
-          return;
-        }
-        this.broker.set(res.broker ?? null);
-        const suffixes = (res.broker?.accounts ?? []).map((a) => a.accountSuffix);
-        if (suffixes.length && !suffixes.includes(this.account())) {
-          this.account.set(suffixes[0]);
-        }
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.snackBar.open(formatHttpErrorDetail(err) || 'Could not load realized P&L', 'Dismiss', {
-          duration: 7000,
-        });
-      },
+  /** Pulls the years the view needs that are not loaded yet; Refresh re-pulls the current year. */
+  ensureLoaded(refresh = false): void {
+    for (const year of this.neededYears()) {
+      const have = this.byYear().has(year);
+      if (this.pending().has(year) || (have && !(refresh && year === this.currentYear))) {
+        continue;
+      }
+      this.pending.update((s) => new Set([...s, year]));
+      this.financeApi.robinhoodExecutedTrades(year, refresh).subscribe({
+        next: (res) => {
+          const pull: RobinhoodBrokerPnlDto = res.broker ?? {
+            available: false,
+            pulledAt: null,
+            total: 0,
+            closings: 0,
+            reconciled: false,
+            warnings: [res.note ?? 'Robinhood realized P&L was not returned.'],
+            closes: [],
+          };
+          this.byYear.update((m) => new Map(m).set(year, pull));
+          this.done(year);
+          const suffixes = this.accounts().map((a) => a.accountSuffix);
+          if (suffixes.length && !suffixes.includes(this.account())) {
+            this.account.set(suffixes[0]);
+          }
+        },
+        error: (err) => {
+          this.done(year);
+          this.snackBar.open(formatHttpErrorDetail(err) || `Could not load realized P&L for ${year}`, 'Dismiss', {
+            duration: 7000,
+          });
+        },
+      });
+    }
+  }
+
+  private done(year: number): void {
+    this.pending.update((s) => {
+      const next = new Set(s);
+      next.delete(year);
+      return next;
     });
   }
 
-  onYearChange(year: number): void {
-    this.year.set(year);
-    this.day.set('');
-    this.load();
+  refresh(): void {
+    this.ensureLoaded(true);
   }
 
-  onMonthChange(month: number): void {
-    this.month.set(month);
+  setSpan(span: ChartSpan): void {
+    this.span.set(span);
+    this.selMonth.set('');
+    this.ensureLoaded();
+  }
+
+  setAccount(suffix: string): void {
+    this.account.set(suffix);
     this.day.set('');
   }
 
-  onAssetChange(asset: AssetFilter): void {
+  setAsset(asset: AssetFilter): void {
     this.asset.set(asset);
     this.day.set('');
   }
 
-  shiftMonth(delta: number): void {
-    const month = this.month();
-    if (!month) {
-      return;
-    }
-    const next = month + delta;
-    if (next >= 1 && next <= 12) {
-      this.onMonthChange(next);
+  toggleSearch(): void {
+    const open = !this.searchOpen();
+    this.searchOpen.set(open);
+    if (!open) {
+      this.search.set('');
     }
   }
 
-  /** A day with trades filters the list to that day; clicking it again shows the whole month. */
+  /** Lists only that month's trades and stays on the chart; clicking the same bar again shows the span. */
+  pickBar(bar: MonthBar): void {
+    if (!bar.trades) {
+      return;
+    }
+    this.selMonth.set(this.selMonth() === bar.key ? '' : bar.key);
+  }
+
+  /** Index-based form of {@link pickBar} for callers that only know the bar position. */
+  openMonth(index: number): void {
+    const bar = this.bars()[index];
+    if (bar) {
+      this.pickBar(bar);
+    }
+  }
+
+  /** The calendar opens on the clicked bar, else the latest month with trades, else this month. */
+  setView(view: 'chart' | 'calendar'): void {
+    if (view === 'calendar') {
+      let key = this.selMonth() || this.calMonth();
+      if (!key) {
+        const withTrades = this.bars().filter((b) => b.trades);
+        const now = new Date();
+        key = withTrades.length
+          ? withTrades[withTrades.length - 1].key
+          : monthKey(now.getFullYear(), now.getMonth() + 1);
+      }
+      this.calMonth.set(key);
+      this.pickerYear.set(Number(key.slice(0, 4)));
+    }
+    this.day.set('');
+    this.view.set(view);
+    this.ensureLoaded();
+  }
+
+  pickCalMonth(year: number, month: number): void {
+    this.calMonth.set(monthKey(year, month));
+    this.pickerYear.set(year);
+    this.day.set('');
+    this.ensureLoaded();
+  }
+
+  shiftCalMonth(delta: number): void {
+    const key = this.calMonth();
+    if (!key) {
+      return;
+    }
+    let y = Number(key.slice(0, 4));
+    let m = Number(key.slice(5, 7)) + delta;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    if (!this.monthSelectable(y, m)) {
+      return;
+    }
+    this.pickCalMonth(y, m);
+  }
+
+  canShiftCal(delta: number): boolean {
+    const key = this.calMonth();
+    if (!key) {
+      return false;
+    }
+    const y = Number(key.slice(0, 4));
+    const m = Number(key.slice(5, 7)) + delta;
+    if (m < 1) {
+      return this.monthSelectable(y - 1, 12);
+    }
+    if (m > 12) {
+      return this.monthSelectable(y + 1, 1);
+    }
+    return this.monthSelectable(y, m);
+  }
+
+  /** Months from January of the first year through the current month. */
+  monthSelectable(year: number, month: number): boolean {
+    const now = new Date();
+    return year >= FIRST_YEAR && monthKey(year, month) <= monthKey(now.getFullYear(), now.getMonth() + 1);
+  }
+
+  shiftPickerYear(delta: number): void {
+    const next = this.pickerYear() + delta;
+    if (next >= FIRST_YEAR && next <= this.currentYear) {
+      this.pickerYear.set(next);
+    }
+  }
+
+  /** A day with trades lists only that day; clicking it again shows the whole month. */
   pickDay(cell: CalendarDay): void {
     if (!cell.day || !cell.trades) {
       return;
     }
     this.day.set(this.day() === cell.key ? '' : cell.key);
-  }
-
-  /** Opens that month and lists only its trades. */
-  openMonth(index: number): void {
-    this.onMonthChange(index + 1);
-  }
-
-  barSlotWidth(): number {
-    return (this.chartWidth - this.chartLeft) / 12;
-  }
-
-  barSlotX(index: number): number {
-    return this.chartLeft + index * this.barSlotWidth();
   }
 
   sortBy(key: SortKey): void {
@@ -463,10 +703,17 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return this.sortKey() === key ? (this.sortDesc() ? '↓' : '↑') : '';
   }
 
+  barSlotWidth(): number {
+    return (this.chartWidth - this.chartLeft) / Math.max(1, this.bars().length);
+  }
+
+  barSlotX(index: number): number {
+    return this.chartLeft + index * this.barSlotWidth();
+  }
+
   /** Bar geometry inside the SVG; positive bars rise from the middle line, negative ones drop. */
   barRect(index: number, value: number): { x: number; y: number; width: number; height: number } {
-    const plotWidth = this.chartWidth - this.chartLeft;
-    const slot = plotWidth / 12;
+    const slot = this.barSlotWidth();
     const width = slot * 0.6;
     const mid = this.chartHeight / 2;
     const height = (Math.abs(value) / this.chartMax()) * (mid - 8);
@@ -479,8 +726,7 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   }
 
   barLabelX(index: number): number {
-    const slot = (this.chartWidth - this.chartLeft) / 12;
-    return this.chartLeft + index * slot + slot / 2;
+    return this.barSlotX(index) + this.barSlotWidth() / 2;
   }
 
   /** Closed-on time in Robinhood's P&L timezone, so it lines up with the calendar day. */
@@ -511,4 +757,13 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   compactMoney(n: number): string {
     return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   }
+
+  assetLabel(): string {
+    return this.asset() === 'stock' ? 'Stocks' : this.asset() === 'option' ? 'Options' : 'All assets';
+  }
+
+  outcomeLabel(): string {
+    return this.outcome() === 'wins' ? 'Gains' : this.outcome() === 'losses' ? 'Losses' : 'All outcomes';
+  }
 }
+

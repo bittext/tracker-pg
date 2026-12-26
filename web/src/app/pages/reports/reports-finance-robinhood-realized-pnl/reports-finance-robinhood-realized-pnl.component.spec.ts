@@ -8,6 +8,7 @@ import {
   displaySymbol,
   monthBars,
   pnlDay,
+  rangeBars,
   summarize,
   toRow,
 } from './reports-finance-robinhood-realized-pnl.component';
@@ -128,120 +129,150 @@ describe('Realized P&L calendar', () => {
   });
 });
 
-describe('Realized P&L month view', () => {
-  it('shows December totals and the calendar from Robinhood closes', () => {
-    TestBed.configureTestingModule({
-      imports: [ReportsFinanceRobinhoodRealizedPnlComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    const fixture = TestBed.createComponent(ReportsFinanceRobinhoodRealizedPnlComponent);
-    const page = fixture.componentInstance;
-    page.year.set(2026);
-    fixture.detectChanges();
-    const http = TestBed.inject(HttpTestingController);
-    const body: RobinhoodExecutedTradesDto = {
-      year: 2026,
-      note: null,
-      accounts: [],
-      tradedSymbols: [],
-      trades: [],
-      broker: {
-        available: true,
-        pulledAt: '2026-12-26T05:00:00Z',
-        total: -1412.75,
-        closings: 2,
-        reconciled: true,
-        warnings: [],
-        accounts: [
-          {
-            accountSuffix: '3370',
-            accountLabel: 'Individual',
-            windowTotal: -1412.75,
-            windowRate: -0.01,
-            windowClosings: 2,
-            reconciled: true,
-          },
-        ],
-        closes: [
-          close({ executedAt: '2026-12-01T15:00:00Z', realizedPnl: 1797.25, quantity: 100, price: 120 }),
-          close({
-            executedAt: '2026-12-23T17:40:16Z',
-            symbol: 'MRVL',
-            fillSymbol: 'MRVL $170 CALL 2027-02-19',
-            assetType: 'option',
-            quantity: 3,
-            price: 1320,
-            realizedPnl: -3210,
-          }),
-        ],
-      },
-    };
-    http.expectOne((r) => r.url.includes('/executed-trades')).flush(body);
-    fixture.detectChanges();
-    page.onMonthChange(12);
-    fixture.detectChanges();
+function pull(closes: RobinhoodBrokerCloseDto[], windowTotal: number | null = null): RobinhoodExecutedTradesDto {
+  return {
+    year: 2026,
+    note: null,
+    accounts: [],
+    tradedSymbols: [],
+    trades: [],
+    broker: {
+      available: true,
+      pulledAt: '2026-12-26T05:00:00Z',
+      total: 0,
+      closings: closes.length,
+      reconciled: true,
+      warnings: [],
+      accounts: [
+        {
+          accountSuffix: '3370',
+          accountLabel: 'Individual',
+          windowTotal,
+          windowRate: windowTotal == null ? null : -0.01,
+          windowClosings: closes.length,
+          reconciled: true,
+        },
+      ],
+      closes,
+    },
+  };
+}
 
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('December 2026');
-    expect(text).toContain('-$1,412.75');
-    expect(text).toContain('2');
-    expect(text).toContain('+$1,797.25');
-    expect(text).toContain('−$3,210.00');
-    expect(page.stats().trades).toBe(2);
+function setup(): { page: ReportsFinanceRobinhoodRealizedPnlComponent; http: HttpTestingController; render: () => string } {
+  TestBed.configureTestingModule({
+    imports: [ReportsFinanceRobinhoodRealizedPnlComponent],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(ReportsFinanceRobinhoodRealizedPnlComponent);
+  const page = fixture.componentInstance;
+  page.span.set(2026);
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  const render = () => {
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  };
+  return { page, http, render };
+}
+
+const YEAR_CLOSES = [
+  close({ executedAt: '2026-02-11T15:00:00Z', symbol: 'NVDA', fillSymbol: 'NVDA', realizedPnl: 3593 }),
+  close({ executedAt: '2026-12-01T15:00:00Z', realizedPnl: 1797.25, quantity: 100, price: 120 }),
+  close({
+    executedAt: '2026-12-23T17:40:16Z',
+    symbol: 'MRVL',
+    fillSymbol: 'MRVL $170 CALL 2027-02-19',
+    assetType: 'option',
+    quantity: 3,
+    price: 1320,
+    realizedPnl: -3210,
+  }),
+];
+
+describe('Realized P&L page', () => {
+  it('keeps the bar chart when a bar is clicked and lists only that month', () => {
+    const { page, http, render } = setup();
+    http.expectOne((r) => r.url.includes('/executed-trades') && r.params.get('year') === '2026').flush(pull(YEAR_CLOSES, 2180.25));
+    expect(render()).toContain('$2,180.25');
+    expect(page.rows().length).toBe(3);
+
+    const dec = page.bars().find((b) => b.key === '2026-12')!;
+    page.pickBar(dec);
+    const text = render();
+    expect(page.view()).toBe('chart');
+    expect(page.calendar().length).toBe(0);
+    expect(text).toContain('Showing December 2026 only');
+    expect(page.rows().map((r) => r.symbol)).toEqual(['MRVL $170 Call 2/19/27', 'MRNA']);
     expect(page.stats().realized).toBe(-1412.75);
 
-    const dec1 = page.calendar().find((c) => c.day === 1)!;
-    page.pickDay(dec1);
-    fixture.detectChanges();
-    expect(page.rows().length).toBe(1);
-    expect(page.rows()[0].symbol).toBe('MRNA');
+    page.pickBar(dec);
+    render();
+    expect(page.rows().length).toBe(3);
     http.verify();
   });
 
-  it('lists only the clicked month, then only the clicked day', () => {
-    TestBed.configureTestingModule({
-      imports: [ReportsFinanceRobinhoodRealizedPnlComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
-    const fixture = TestBed.createComponent(ReportsFinanceRobinhoodRealizedPnlComponent);
-    const page = fixture.componentInstance;
-    page.year.set(2026);
-    fixture.detectChanges();
-    const http = TestBed.inject(HttpTestingController);
-    http.expectOne((r) => r.url.includes('/executed-trades')).flush({
-      year: 2026,
-      note: null,
-      accounts: [],
-      tradedSymbols: [],
-      trades: [],
-      broker: {
-        available: true,
-        pulledAt: '2026-12-26T05:00:00Z',
-        total: 2180.25,
-        closings: 3,
-        reconciled: true,
-        warnings: [],
-        accounts: [],
-        closes: [
-          close({ executedAt: '2026-02-11T15:00:00Z', symbol: 'NVDA', fillSymbol: 'NVDA', realizedPnl: 3593 }),
-          close({ executedAt: '2026-12-01T15:00:00Z', realizedPnl: 1797.25, quantity: 100, price: 120 }),
-          close({ executedAt: '2026-12-23T17:40:16Z', symbol: 'MRVL', fillSymbol: 'MRVL', realizedPnl: -3210 }),
-        ],
-      },
-    } satisfies RobinhoodExecutedTradesDto);
-    fixture.detectChanges();
-    expect(page.rows().length).toBe(3);
+  it('opens the calendar on the picked month and lists only the clicked day', () => {
+    const { page, http, render } = setup();
+    http.expectOne((r) => r.url.includes('/executed-trades')).flush(pull(YEAR_CLOSES, 2180.25));
+    page.pickBar(page.bars().find((b) => b.key === '2026-12')!);
+    page.setView('calendar');
+    const text = render();
+    expect(page.calMonth()).toBe('2026-12');
+    expect(text).toContain('Dec 2026');
+    expect(text).toContain('+$1,797.25');
+    expect(text).toContain('−$3,210.00');
 
-    page.openMonth(11);
-    fixture.detectChanges();
-    expect(page.rows().map((r) => r.symbol)).toEqual(['MRVL', 'MRNA']);
-    expect(page.stats().trades).toBe(2);
-
-    const dec1 = page.calendar().find((c) => c.day === 1)!;
-    page.pickDay(dec1);
-    fixture.detectChanges();
+    page.pickDay(page.calendar().find((c) => c.day === 1)!);
+    render();
     expect(page.rows().length).toBe(1);
     expect(page.rows()[0].day).toBe('2026-12-01');
+
+    page.shiftCalMonth(-1);
+    render();
+    expect(page.calMonth()).toBe('2026-11');
+    expect(page.rows().length).toBe(0);
     http.verify();
+  });
+
+  it('Max pulls every year and charts them together', () => {
+    const { page, http, render } = setup();
+    http.expectOne((r) => r.params.get('year') === '2026').flush(pull(YEAR_CLOSES));
+    page.setSpan('max');
+    render();
+    const older = http.match((r) => r.url.includes('/executed-trades'));
+    expect(older.map((r) => r.request.params.get('year')).sort()).toEqual(['2024', '2025']);
+    older
+      .find((r) => r.request.params.get('year') === '2025')!
+      .flush(pull([close({ executedAt: '2025-06-10T15:00:00Z', symbol: 'AAPL', fillSymbol: 'AAPL', realizedPnl: 100 })]));
+    older.find((r) => r.request.params.get('year') === '2024')!.flush(pull([]));
+    const text = render();
+    expect(page.spanLabel()).toBe('Max');
+    expect(page.rows().length).toBe(4);
+    expect(page.bars()[0].key).toBe('2024-01');
+    expect(page.bars().find((b) => b.key === '2025-06')!.value).toBe(100);
+    expect(text).toContain('Max');
+    http.verify();
+  });
+
+  it('filters by asset and outcome from the dropdowns', () => {
+    const { page, http, render } = setup();
+    http.expectOne((r) => r.url.includes('/executed-trades')).flush(pull(YEAR_CLOSES));
+    page.setAsset('option');
+    render();
+    expect(page.rows().map((r) => r.symbol)).toEqual(['MRVL $170 Call 2/19/27']);
+    page.setAsset('all');
+    page.outcome.set('wins');
+    render();
+    expect(page.rows().length).toBe(2);
+    expect(page.outcomeLabel()).toBe('Gains');
+    http.verify();
+  });
+});
+
+describe('Realized P&L range bars', () => {
+  it('spans years month by month', () => {
+    const bars = rangeBars([], '2024-11', '2025-02');
+    expect(bars.map((b) => b.key)).toEqual(['2024-11', '2024-12', '2025-01', '2025-02']);
+    expect(bars[1].label).toBe('Dec 24');
   });
 });
