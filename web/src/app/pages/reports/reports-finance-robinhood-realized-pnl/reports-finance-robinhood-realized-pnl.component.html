@@ -45,12 +45,34 @@
           <mat-icon>expand_more</mat-icon>
         </button>
         <mat-menu #spanMenu="matMenu" class="rh-rpl-menu">
-          @for (y of yearChoices; track y) {
-            <button mat-menu-item type="button" (click)="setSpan(y)">
-              {{ y === currentYear ? 'YTD' : y }}
+          <div class="rh-rpl-range" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+            <label>
+              <span>Start</span>
+              <input
+                type="date"
+                [min]="firstDay"
+                [max]="rangeEnd() || today"
+                [value]="rangeStart()"
+                (change)="setRangeEdge('start', $any($event.target).value)"
+              />
+            </label>
+            <label>
+              <span>End</span>
+              <input
+                type="date"
+                [min]="rangeStart() || firstDay"
+                [max]="today"
+                [value]="rangeEnd()"
+                (change)="setRangeEdge('end', $any($event.target).value)"
+              />
+            </label>
+          </div>
+          @for (c of spanChoices; track c.value) {
+            <button mat-menu-item type="button" class="rh-rpl-choice" (click)="setSpan(c.value)">
+              <span>{{ c.label }}</span>
+              <span class="rh-rpl-radio" [class.rh-rpl-radio--on]="span() === c.value" aria-hidden="true"></span>
             </button>
           }
-          <button mat-menu-item type="button" (click)="setSpan('max')">Max</button>
         </mat-menu>
       } @else {
         <div class="rh-rpl__monthnav">
@@ -340,12 +362,10 @@
           </svg>
           <figcaption class="rh-rpl__note rh-rpl__note--cap">
             @if (selMonth()) {
-              Showing {{ periodTitle() }} only. Click the bar again for {{ spanLabel() === 'Max' ? 'all years' : 'the year' }}.
-              <button mat-button type="button" (click)="selMonth.set('')">
-                Show {{ spanLabel() === 'Max' ? 'all years' : 'full year' }}
-              </button>
+              Showing {{ periodTitle() }} only. Click the bar again for the whole period.
+              <button mat-button type="button" (click)="selMonth.set('')">Show {{ spanLabel() }}</button>
             } @else {
-              Click a bar or a month to list only that month's trades.
+              Click a bar to list only that {{ daily() ? 'day' : 'month' }}'s trades.
             }
           </figcaption>
         </figure>

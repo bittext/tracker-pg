@@ -54,7 +54,7 @@
 }
 
 .rh-rpl__drop--span {
-  min-width: 7rem;
+  min-width: 8rem;
 }
 
 .rh-rpl__drop--account {
@@ -123,6 +123,60 @@
   border-radius: 0;
   font-weight: 600;
   cursor: pointer;
+}
+
+.rh-rpl-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  width: min(21rem, calc(100vw - 3rem));
+  padding: 0.5rem 1rem 0.85rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--app-border, rgba(15, 23, 42, 0.16));
+}
+
+.rh-rpl-range label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.rh-rpl-range input {
+  height: 2.25rem;
+  min-width: 0;
+  padding: 0 0.5rem;
+  border: 1px solid var(--app-border, rgba(15, 23, 42, 0.16));
+  border-radius: 8px;
+  background: var(--app-surface-2, rgba(15, 23, 42, 0.06));
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  color-scheme: light dark;
+}
+
+.rh-rpl-choice {
+  min-width: 100%;
+}
+
+.rh-rpl-choice ::ng-deep .mat-mdc-menu-item-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.rh-rpl-radio {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1.5px solid var(--app-border-strong, rgba(100, 116, 139, 0.6));
+  border-radius: 50%;
+  flex: none;
+}
+
+.rh-rpl-radio--on {
+  border: 0.32rem solid var(--app-text, currentColor);
+  background: var(--app-surface, #fff);
 }
 
 .rh-rpl-picker {

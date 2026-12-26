@@ -55,7 +55,7 @@ export interface RealizedStats {
 }
 
 export interface MonthBar {
-  /** yyyy-mm */
+  /** yyyy-mm for a month bar, yyyy-mm-dd for a day bar. */
   key: string;
   label: string;
   value: number;
@@ -269,6 +269,11 @@ function looksLikeOption(symbol: string | null | undefined): boolean {
   return s.includes(' CALL') || s.includes(' PUT');
 }
 
+/** "12/21/26". */
+function shortDay(key: string): string {
+  return `${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))}/${key.slice(2, 4)}`;
+}
+
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
@@ -276,8 +281,89 @@ function round2(n: number): number {
 /** First year the app can pull; "Max" covers this year through today. */
 export const FIRST_YEAR = 2024;
 
-/** A year for the chart, or every year for "Max". */
-export type ChartSpan = number | 'max';
+/** Robinhood's period choices; "custom" is the Start/End pair. */
+export type ChartSpan = '1w' | '1m' | '3m' | 'ytd' | 'max' | 'custom';
+
+export const SPAN_CHOICES: { value: Exclude<ChartSpan, 'custom'>; label: string }[] = [
+  { value: '1w', label: '1 week' },
+  { value: '1m', label: '1 month' },
+  { value: '3m', label: '3 months' },
+  { value: 'ytd', label: 'YTD' },
+  { value: 'max', label: 'Max' },
+];
+
+/** Ranges up to this many days chart one bar per day instead of per month. */
+const DAILY_BAR_LIMIT = 62;
+
+/** yyyy-mm-dd moved by whole days. */
+export function shiftDay(key: string, days: number): string {
+  const d = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)) + days));
+  return d.toISOString().slice(0, 10);
+}
+
+/** yyyy-mm-dd moved by whole months, kept inside the target month (Mar 31 − 1 month is Feb 28). */
+export function shiftMonthDay(key: string, months: number): string {
+  const total = Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1 + months;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${monthKey(y, m)}-${String(Math.min(Number(key.slice(8, 10)), last)).padStart(2, '0')}`;
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** First and last day (yyyy-mm-dd, inclusive) a period covers, counted back from `today`. */
+export function spanRange(
+  span: ChartSpan,
+  today: string,
+  start = '',
+  end = '',
+): { from: string; to: string } {
+  const first = `${FIRST_YEAR}-01-01`;
+  switch (span) {
+    case '1w':
+      return { from: shiftDay(today, -7), to: today };
+    case '1m':
+      return { from: shiftMonthDay(today, -1), to: today };
+    case '3m':
+      return { from: shiftMonthDay(today, -3), to: today };
+    case 'ytd':
+      return { from: `${today.slice(0, 4)}-01-01`, to: today };
+    case 'max':
+      return { from: first, to: today };
+    default: {
+      const from = start || first;
+      const to = end || today;
+      return from <= to ? { from, to } : { from: to, to: from };
+    }
+  }
+}
+
+/** One bar per day from `from` to `to` (yyyy-mm-dd, inclusive). */
+export function dayBars(rows: RealizedRow[], from: string, to: string): MonthBar[] {
+  const bars: MonthBar[] = [];
+  const index = new Map<string, MonthBar>();
+  for (let key = from; key <= to; key = shiftDay(key, 1)) {
+    const bar = { key, label: `${MONTHS[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`, value: 0, trades: 0 };
+    bars.push(bar);
+    index.set(key, bar);
+  }
+  for (const r of rows) {
+    const bar = index.get(r.day);
+    if (bar) {
+      bar.value += r.realized;
+      bar.trades += 1;
+    }
+  }
+  return bars.map((b) => ({ ...b, value: round2(b.value) }));
+}
+
+/** "Dec 21, 2026". */
+export function dayLabel(key: string): string {
+  return key ? `${MONTHS[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}, ${key.slice(0, 4)}` : '';
+}
 
 @Component({
   selector: 'app-reports-finance-robinhood-realized-pnl',
@@ -300,12 +386,21 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly currentYear = new Date().getFullYear();
+  /** Today in {@link PNL_ZONE}, the end of every preset period. */
+  readonly today = pnlDay(Date.now());
+  readonly firstDay = `${FIRST_YEAR}-01-01`;
+  readonly spanChoices = SPAN_CHOICES;
 
   /** Bar chart over a span, or one month as a calendar. Clicking a bar never changes the view. */
   readonly view = signal<'chart' | 'calendar'>('chart');
-  /** Chart span: a year (the current one is "YTD") or "max". */
-  readonly span = signal<ChartSpan>(this.currentYear);
-  /** Bar picked on the chart (yyyy-mm), or '' for the whole span. */
+  readonly span = signal<ChartSpan>('ytd');
+  /** Start/End of a custom period (yyyy-mm-dd); either may be blank. */
+  readonly rangeStart = signal('');
+  readonly rangeEnd = signal('');
+  readonly range = computed(() => spanRange(this.span(), this.today, this.rangeStart(), this.rangeEnd()));
+  /** Short periods chart a bar per day. */
+  readonly daily = computed(() => daysBetween(this.range().from, this.range().to) <= DAILY_BAR_LIMIT);
+  /** Bar picked on the chart (yyyy-mm, or yyyy-mm-dd on a daily chart), or '' for the whole span. */
   readonly selMonth = signal('');
   /** Month shown on the calendar (yyyy-mm). */
   readonly calMonth = signal('');
@@ -339,8 +434,12 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
       const key = this.calMonth();
       return [key ? Number(key.slice(0, 4)) : this.currentYear];
     }
-    const span = this.span();
-    return span === 'max' ? [...this.yearChoices].reverse() : [span];
+    const { from, to } = this.range();
+    const years: number[] = [];
+    for (let y = Math.max(FIRST_YEAR, Number(from.slice(0, 4))); y <= Number(to.slice(0, 4)); y++) {
+      years.push(y);
+    }
+    return years;
   });
 
   /** Loaded pulls for the needed years, oldest first. */
@@ -367,13 +466,12 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     return a ? `${a.accountLabel} ••••${a.accountSuffix}` : `••••${this.account()}`;
   });
 
-  /** Robinhood's own figures for the account when the chart shows one whole year. */
+  /** Robinhood's own year-to-date figures for the account; they only line up with YTD. */
   readonly accountTotals = computed(() => {
-    const span = this.span();
-    if (this.view() !== 'chart' || span === 'max') {
+    if (this.view() !== 'chart' || this.span() !== 'ytd') {
       return null;
     }
-    const pull = this.byYear().get(span);
+    const pull = this.byYear().get(Number(this.today.slice(0, 4)));
     return pull?.accounts?.find((a) => a.accountSuffix === this.account()) ?? null;
   });
 
@@ -410,14 +508,14 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
       const prefix = `${this.calMonth()}-`;
       return this.assetRows().filter((r) => r.day.startsWith(prefix));
     }
-    const span = this.span();
-    return span === 'max' ? this.assetRows() : this.assetRows().filter((r) => r.day.startsWith(`${span}-`));
+    const { from, to } = this.range();
+    return this.assetRows().filter((r) => r.day >= from && r.day <= to);
   });
 
   /** The scope narrowed to the clicked bar, when there is one. */
   readonly periodRows = computed(() => {
     const sel = this.view() === 'chart' ? this.selMonth() : '';
-    return sel ? this.scopeRows().filter((r) => r.day.startsWith(`${sel}-`)) : this.scopeRows();
+    return sel ? this.scopeRows().filter((r) => r.day.startsWith(sel)) : this.scopeRows();
   });
 
   readonly rows = computed(() => {
@@ -466,12 +564,11 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   });
 
   readonly bars = computed<MonthBar[]>(() => {
-    const span = this.span();
-    if (span !== 'max') {
-      return rangeBars(this.scopeRows(), `${span}-01`, `${span}-12`);
+    const { from, to } = this.range();
+    if (this.daily()) {
+      return dayBars(this.scopeRows(), from, to);
     }
-    const now = new Date();
-    return rangeBars(this.scopeRows(), `${FIRST_YEAR}-01`, monthKey(now.getFullYear(), now.getMonth() + 1));
+    return rangeBars(this.scopeRows(), from.slice(0, 7), to.slice(0, 7));
   });
 
   /** Every nth month is labelled so "Max" stays readable. */
@@ -492,7 +589,11 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
 
   readonly spanLabel = computed(() => {
     const span = this.span();
-    return span === 'max' ? 'Max' : span === this.currentYear ? 'YTD' : String(span);
+    if (span === 'custom') {
+      const { from, to } = this.range();
+      return `${shortDay(from)} – ${shortDay(to)}`;
+    }
+    return SPAN_CHOICES.find((c) => c.value === span)?.label ?? '';
   });
 
   readonly calLabel = computed(() => shortMonthLabel(this.calMonth()));
@@ -505,10 +606,17 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
     }
     const sel = this.selMonth();
     if (sel) {
-      return monthLabel(Number(sel.slice(0, 4)), Number(sel.slice(5, 7)));
+      return sel.length > 7 ? dayLabel(sel) : monthLabel(Number(sel.slice(0, 4)), Number(sel.slice(5, 7)));
     }
     const span = this.span();
-    return span === 'max' ? `${FIRST_YEAR} to today` : span === this.currentYear ? `${span} to date` : String(span);
+    if (span === 'ytd') {
+      return `${this.today.slice(0, 4)} to date`;
+    }
+    if (span === 'max') {
+      return `${FIRST_YEAR} to today`;
+    }
+    const { from, to } = this.range();
+    return `${dayLabel(from)} – ${dayLabel(to)}`;
   });
 
   readonly chartHeight = 240;
@@ -569,8 +677,23 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
 
   setSpan(span: ChartSpan): void {
     this.span.set(span);
+    if (span !== 'custom') {
+      this.rangeStart.set('');
+      this.rangeEnd.set('');
+    }
     this.selMonth.set('');
     this.ensureLoaded();
+  }
+
+  /** Start or End from the date fields; picking either switches to a custom period. */
+  setRangeEdge(edge: 'start' | 'end', value: string): void {
+    const day = value && value < this.firstDay ? this.firstDay : value && value > this.today ? this.today : value;
+    (edge === 'start' ? this.rangeStart : this.rangeEnd).set(day);
+    if (this.rangeStart() || this.rangeEnd()) {
+      this.setSpan('custom');
+    } else {
+      this.setSpan('ytd');
+    }
   }
 
   setAccount(suffix: string): void {
@@ -610,7 +733,7 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   /** The calendar opens on the clicked bar, else the latest month with trades, else this month. */
   setView(view: 'chart' | 'calendar'): void {
     if (view === 'calendar') {
-      let key = this.selMonth() || this.calMonth();
+      let key = this.selMonth().slice(0, 7) || this.calMonth();
       if (!key) {
         const withTrades = this.bars().filter((b) => b.trades);
         const now = new Date();

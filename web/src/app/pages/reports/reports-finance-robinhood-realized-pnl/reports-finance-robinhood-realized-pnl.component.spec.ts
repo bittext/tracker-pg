@@ -6,9 +6,12 @@ import { ReportsFinanceRobinhoodRealizedPnlComponent } from './reports-finance-r
 import {
   calendarDays,
   displaySymbol,
+  dayBars,
   monthBars,
   pnlDay,
   rangeBars,
+  shiftMonthDay,
+  spanRange,
   summarize,
   toRow,
 } from './reports-finance-robinhood-realized-pnl.component';
@@ -165,7 +168,6 @@ function setup(): { page: ReportsFinanceRobinhoodRealizedPnlComponent; http: Htt
   });
   const fixture = TestBed.createComponent(ReportsFinanceRobinhoodRealizedPnlComponent);
   const page = fixture.componentInstance;
-  page.span.set(2026);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
   const render = () => {
@@ -190,6 +192,12 @@ const YEAR_CLOSES = [
 ];
 
 describe('Realized P&L page', () => {
+  beforeEach(() => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2026-12-26T18:00:00Z'));
+  });
+  afterEach(() => jasmine.clock().uninstall());
+
   it('keeps the bar chart when a bar is clicked and lists only that month', () => {
     const { page, http, render } = setup();
     http.expectOne((r) => r.url.includes('/executed-trades') && r.params.get('year') === '2026').flush(pull(YEAR_CLOSES, 2180.25));
@@ -266,6 +274,67 @@ describe('Realized P&L page', () => {
     expect(page.rows().length).toBe(2);
     expect(page.outcomeLabel()).toBe('Gains');
     http.verify();
+  });
+
+  it('1 month charts one bar per day and a bar lists only that day', () => {
+    const { page, http, render } = setup();
+    http.expectOne((r) => r.url.includes('/executed-trades')).flush(pull(YEAR_CLOSES, 2180.25));
+    page.setSpan('1m');
+    const text = render();
+    expect(page.spanLabel()).toBe('1 month');
+    expect(page.daily()).toBeTrue();
+    expect(page.bars()[0].key).toBe('2026-11-26');
+    expect(page.bars().length).toBe(31);
+    expect(page.rows().length).toBe(2);
+    expect(page.accountTotals()).toBeNull();
+    expect(text).not.toContain('Matches Robinhood');
+
+    page.pickBar(page.bars().find((b) => b.key === '2026-12-23')!);
+    render();
+    expect(page.view()).toBe('chart');
+    expect(page.periodTitle()).toBe('Dec 23, 2026');
+    expect(page.rows().map((r) => r.symbol)).toEqual(['MRVL $170 Call 2/19/27']);
+    http.verify();
+  });
+
+  it('Start and End switch to a custom period', () => {
+    const { page, http, render } = setup();
+    http.expectOne((r) => r.url.includes('/executed-trades')).flush(pull(YEAR_CLOSES));
+    page.setRangeEdge('start', '2026-02-01');
+    page.setRangeEdge('end', '2026-02-28');
+    render();
+    expect(page.span()).toBe('custom');
+    expect(page.spanLabel()).toBe('2/1/26 – 2/28/26');
+    expect(page.rows().map((r) => r.symbol)).toEqual(['NVDA']);
+
+    page.setSpan('ytd');
+    render();
+    expect(page.rangeStart()).toBe('');
+    expect(page.rows().length).toBe(3);
+    http.verify();
+  });
+});
+
+describe('Realized P&L periods', () => {
+  it('counts each preset back from today', () => {
+    const today = '2026-12-26';
+    expect(spanRange('1w', today)).toEqual({ from: '2026-12-19', to: today });
+    expect(spanRange('1m', today)).toEqual({ from: '2026-11-26', to: today });
+    expect(spanRange('3m', today)).toEqual({ from: '2026-09-26', to: today });
+    expect(spanRange('ytd', today)).toEqual({ from: '2026-01-01', to: today });
+    expect(spanRange('max', today)).toEqual({ from: '2024-01-01', to: today });
+    expect(spanRange('custom', today, '2025-03-01', '')).toEqual({ from: '2025-03-01', to: today });
+    expect(spanRange('custom', today, '2025-05-01', '2025-03-01')).toEqual({ from: '2025-03-01', to: '2025-05-01' });
+  });
+
+  it('keeps month shifts inside the target month', () => {
+    expect(shiftMonthDay('2026-03-31', -1)).toBe('2026-02-28');
+    expect(shiftMonthDay('2026-01-15', -3)).toBe('2025-10-15');
+  });
+
+  it('builds day bars across a month end', () => {
+    const bars = dayBars([], '2026-11-29', '2026-12-02');
+    expect(bars.map((b) => b.label)).toEqual(['Nov 29', 'Nov 30', 'Dec 1', 'Dec 2']);
   });
 });
 

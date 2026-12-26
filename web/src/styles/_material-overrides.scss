@@ -136,6 +136,12 @@ table.mat-mdc-table .mat-mdc-row:nth-child(even) .mat-mdc-cell {
   overflow: hidden;
 }
 
+/* Realized P&L period menu: room for the Start and End date fields side by side */
+.rh-rpl-menu.mat-mdc-menu-panel {
+  max-width: min(24rem, calc(100vw - 1.5rem));
+  border-radius: 12px;
+}
+
 .theme-settings-menu-panel .mat-mdc-menu-content {
   padding: 0;
 }
