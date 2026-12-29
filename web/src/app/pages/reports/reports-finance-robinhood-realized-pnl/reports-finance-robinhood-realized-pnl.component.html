@@ -1,6 +1,13 @@
 <section class="rh-rpl" aria-labelledby="rh-rpl-heading">
   <div class="rh-rpl__head">
-    <h2 id="rh-rpl-heading" class="rh-rpl__title">Realized profit &amp; loss</h2>
+    <div>
+      <h2 id="rh-rpl-heading" class="rh-rpl__title">Realized profit &amp; loss</h2>
+      @if (loading() && pulls().length) {
+        <p class="rh-rpl__note rh-rpl__updated" role="status">Refreshing from Robinhood…</p>
+      } @else if (pulledAt(); as at) {
+        <p class="rh-rpl__note rh-rpl__updated" role="status">Updated {{ at | date: 'MMM d, h:mm:ss a' }}</p>
+      }
+    </div>
     <div class="rh-rpl__toolbar">
       @if (searchOpen()) {
         <input

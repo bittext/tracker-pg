@@ -14,6 +14,18 @@ const MAX_PERSIST_CHARS = 1_500_000;
 export class SwrHttpCacheService {
   private readonly auth = inject(AuthService);
   private readonly memory = new Map<string, unknown>();
+  /** How many explicit refreshes have landed per key, so an older plain request cannot undo one. */
+  private readonly refreshes = new Map<string, number>();
+
+  refreshCount(url: string): number {
+    return this.refreshes.get(this.key(url)) ?? 0;
+  }
+
+  setRefreshed(url: string, body: unknown): void {
+    const key = this.key(url);
+    this.refreshes.set(key, (this.refreshes.get(key) ?? 0) + 1);
+    this.set(url, body);
+  }
 
   get(url: string): unknown | null {
     const key = this.key(url);

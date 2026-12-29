@@ -1,4 +1,4 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -370,6 +370,7 @@ export function dayLabel(key: string): string {
   standalone: true,
   imports: [
     CurrencyPipe,
+    DatePipe,
     DecimalPipe,
     FormsModule,
     MatButtonModule,
@@ -419,6 +420,13 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   /** Robinhood pulls by calendar year; each loaded year is kept so switching back is instant. */
   readonly byYear = signal<ReadonlyMap<number, RobinhoodBrokerPnlDto>>(new Map());
   private readonly pending = signal<ReadonlySet<number>>(new Set());
+  /** Latest request per year; a background reload that started earlier must not land on top of a refresh. */
+  private readonly requests = new Map<number, number>();
+  /** When Robinhood's figures for the newest loaded year were pulled. */
+  readonly pulledAt = computed(() => {
+    const pulls = this.pulls().filter((b) => b.available && b.pulledAt);
+    return pulls.length ? pulls[pulls.length - 1].pulledAt : null;
+  });
   readonly loading = computed(() => this.pending().size > 0);
 
   readonly yearChoices: number[] = Array.from(
@@ -635,8 +643,13 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
         continue;
       }
       this.pending.update((s) => new Set([...s, year]));
+      const request = (this.requests.get(year) ?? 0) + 1;
+      this.requests.set(year, request);
       this.financeApi.robinhoodExecutedTrades(year, refresh).subscribe({
         next: (res) => {
+          if (this.requests.get(year) !== request) {
+            return;
+          }
           const pull: RobinhoodBrokerPnlDto = res.broker ?? {
             available: false,
             pulledAt: null,
@@ -654,6 +667,9 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
           }
         },
         error: (err) => {
+          if (this.requests.get(year) !== request) {
+            return;
+          }
           this.done(year);
           this.snackBar.open(formatHttpErrorDetail(err) || `Could not load realized P&L for ${year}`, 'Dismiss', {
             duration: 7000,

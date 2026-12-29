@@ -131,6 +131,8 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
   dayFilter: number | '' = '';
   symbolFilter = '';
   loading = false;
+  /** Latest load; an earlier background reload must not overwrite a newer one. */
+  private loadRequest = 0;
   data: RobinhoodExecutedTradesDto | null = null;
   /** Margin standing by day for the Individual account; empty when it could not be loaded. */
   private marginByDay = new Map<string, RobinhoodIndividualMarginPeekDto>();
@@ -181,8 +183,12 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
 
   load(refresh = false): void {
     this.loading = true;
+    const request = ++this.loadRequest;
     this.financeApi.robinhoodExecutedTrades(this.reportYear, refresh).subscribe({
       next: (res) => {
+        if (request !== this.loadRequest) {
+          return;
+        }
         this.data = res;
         this.rows = this.withUnmatchedClosings(res);
         if (this.accountFilter && !res.accounts.some((a) => a.accountSuffix === this.accountFilter)) {
@@ -196,6 +202,9 @@ export class ReportsFinanceRobinhoodExecutedTradesComponent implements OnInit {
         this.loadExternalFlow();
       },
       error: (err) => {
+        if (request !== this.loadRequest) {
+          return;
+        }
         this.loading = false;
         this.snackBar.open(formatHttpErrorDetail(err) || 'Could not load executed trades', 'Dismiss', {
           duration: 7000,

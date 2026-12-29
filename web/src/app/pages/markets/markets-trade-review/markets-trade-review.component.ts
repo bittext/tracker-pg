@@ -238,14 +238,21 @@ export class MarketsTradeReviewComponent implements OnInit {
     this.load();
   }
 
+  /** Latest load; an earlier background reload must not overwrite a newer one. */
+  private loadRequest = 0;
+
   load(refresh = false): void {
     this.loading.set(true);
     this.error.set(null);
+    const request = ++this.loadRequest;
     this.api
       .robinhoodExecutedTrades(this.year(), refresh)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
+          if (request !== this.loadRequest) {
+            return;
+          }
           this.data.set(res);
           this.loading.set(false);
           if (this.account() !== 'ALL' && !this.accounts().some((a) => a.suffix === this.account())) {
@@ -256,6 +263,9 @@ export class MarketsTradeReviewComponent implements OnInit {
           }
         },
         error: (err) => {
+          if (request !== this.loadRequest) {
+            return;
+          }
           this.loading.set(false);
           this.error.set(formatHttpErrorDetail(err) || 'Could not load the trades');
         },

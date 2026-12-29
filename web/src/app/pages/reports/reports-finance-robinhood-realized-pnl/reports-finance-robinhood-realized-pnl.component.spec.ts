@@ -1,4 +1,7 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { swrCacheInterceptor } from '../../../interceptors/swr-cache.interceptor';
+import { AuthService } from '../../../services/auth.service';
+import { SwrHttpCacheService } from '../../../services/swr-http-cache.service';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RobinhoodBrokerCloseDto, RobinhoodExecutedTradesDto } from '../../../models/finance.models';
@@ -294,6 +297,44 @@ describe('Realized P&L page', () => {
     expect(page.view()).toBe('chart');
     expect(page.periodTitle()).toBe('Dec 23, 2026');
     expect(page.rows().map((r) => r.symbol)).toEqual(['MRVL $170 Call 2/19/27']);
+    http.verify();
+  });
+
+  it('Refresh waits for Robinhood even when an earlier refresh was cached', () => {
+    TestBed.configureTestingModule({
+      imports: [ReportsFinanceRobinhoodRealizedPnlComponent],
+      providers: [
+        provideHttpClient(withInterceptors([swrCacheInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { username: 'rpl-tester' } },
+      ],
+    });
+    const cache = TestBed.inject(SwrHttpCacheService);
+    cache.invalidate('/executed-trades');
+    const fixture = TestBed.createComponent(ReportsFinanceRobinhoodRealizedPnlComponent);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const first = http.expectOne((r) => r.url.includes('/executed-trades'));
+    const plain = first.request.urlWithParams;
+    first.flush(pull(YEAR_CLOSES));
+    cache.set(`${plain}&refresh=true`, pull(YEAR_CLOSES.slice(0, 1)));
+
+    page.refresh();
+    expect(page.loading()).toBeTrue();
+    expect(page.rows().length).toBe(3);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Refreshing from Robinhood');
+
+    const fresh = pull(YEAR_CLOSES.slice(0, 2));
+    fresh.broker!.pulledAt = '2026-12-26T18:00:00Z';
+    http.expectOne((r) => r.params.get('refresh') === 'true').flush(fresh);
+    expect(page.loading()).toBeFalse();
+    expect(page.rows().length).toBe(2);
+    expect(page.pulledAt()).toBe('2026-12-26T18:00:00Z');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Updated');
+    cache.invalidate('/executed-trades');
     http.verify();
   });
 

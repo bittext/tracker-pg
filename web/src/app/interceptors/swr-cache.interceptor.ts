@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpEvent, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Observable, concat, of, throwError } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { catchError, filter, map, tap } from 'rxjs/operators';
 import { SwrHttpCacheService } from '../services/swr-http-cache.service';
 
 /**
@@ -64,13 +64,36 @@ export const swrCacheInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
+  // An explicit refresh must wait for the live answer and report its failure. Its result replaces the
+  // plain request's cached copy, so the next visit opens on the refreshed data.
+  if (req.params.get('refresh') === 'true') {
+    const plainKey = req.clone({ params: req.params.delete('refresh') }).urlWithParams;
+    return next(req).pipe(
+      tap((event) => {
+        if (event instanceof HttpResponse && event.ok && event.body != null) {
+          cache.setRefreshed(plainKey, event.body);
+        }
+      }),
+    );
+  }
+
   const key = req.urlWithParams;
   const cached = cache.get(key);
+  const refreshesBefore = cache.refreshCount(key);
+  const outdated = (event: HttpEvent<unknown>) =>
+    event instanceof HttpResponse && cache.refreshCount(key) !== refreshesBefore;
   const network$: Observable<HttpEvent<unknown>> = next(req).pipe(
-    tap((event) => {
+    // A refresh that finished while this request was out is newer than this answer.
+    filter((event) => !(cached != null && outdated(event))),
+    map((event) => {
+      if (outdated(event) && event instanceof HttpResponse) {
+        const newer = cache.get(key);
+        return newer != null ? event.clone({ body: newer }) : event;
+      }
       if (event instanceof HttpResponse && event.ok && event.body != null) {
         cache.set(key, event.body);
       }
+      return event;
     }),
   );
   if (cached == null) {
