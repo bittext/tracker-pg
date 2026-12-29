@@ -176,6 +176,7 @@
         <mat-icon>unfold_more</mat-icon>
       </button>
       <mat-menu #accountMenu="matMenu" class="rh-rpl-menu">
+        <button mat-menu-item type="button" (click)="setAccount(allAccountsKey)">All accounts</button>
         @for (a of accounts(); track a.accountSuffix) {
           <button mat-menu-item type="button" (click)="setAccount(a.accountSuffix)">
             {{ a.accountLabel }} ••••{{ a.accountSuffix }}
@@ -392,6 +393,9 @@
             <thead>
               <tr>
                 <th>Symbol</th>
+                @if (allAccounts()) {
+                  <th>Account</th>
+                }
                 <th>Side</th>
                 <th>Type</th>
                 <th class="num">Qty</th>
@@ -412,6 +416,9 @@
               @for (r of rows(); track r.key) {
                 <tr>
                   <td class="sym">{{ r.symbol }}</td>
+                  @if (allAccounts()) {
+                    <td class="when">{{ r.account }}</td>
+                  }
                   <td>{{ r.side }}</td>
                   <td>{{ r.type || '—' }}</td>
                   <td class="num">{{ r.quantity | number: '1.0-6' }}</td>

@@ -7,7 +7,9 @@ import { TestBed } from '@angular/core/testing';
 import { RobinhoodBrokerCloseDto, RobinhoodExecutedTradesDto } from '../../../models/finance.models';
 import { ReportsFinanceRobinhoodRealizedPnlComponent } from './reports-finance-robinhood-realized-pnl.component';
 import {
+  ALL_ACCOUNTS,
   calendarDays,
+  combineAccounts,
   displaySymbol,
   dayBars,
   monthBars,
@@ -336,6 +338,41 @@ describe('Realized P&L page', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Updated');
     cache.invalidate('/executed-trades');
     http.verify();
+  });
+
+  it('All accounts combines every account and names each trade\'s account', () => {
+    const { page, http, render } = setup();
+    const roth = close({ accountSuffix: '2835', accountLabel: 'Roth IRA', symbol: 'SNDK', fillSymbol: 'SNDK', realizedPnl: 100 });
+    const res = pull([close({}), roth], 250);
+    res.broker!.accounts = [
+      { accountSuffix: '3370', accountLabel: 'Individual', windowTotal: 250, windowRate: 0.1, windowClosings: 1, reconciled: true },
+      { accountSuffix: '2835', accountLabel: 'Roth IRA', windowTotal: 100, windowRate: 0.04, windowClosings: 1, reconciled: true },
+    ];
+    http.expectOne((r) => r.url.includes('/executed-trades')).flush(res);
+    expect(page.rows().length).toBe(1);
+
+    page.setAccount(ALL_ACCOUNTS);
+    const text = render();
+    expect(page.accountLabel()).toBe('All accounts');
+    expect(page.rows().length).toBe(2);
+    expect(page.stats().realized).toBe(350);
+    expect(page.stats().returnPct!).toBeCloseTo(7, 6);
+    expect(page.mismatch()).toBeNull();
+    expect(text).toContain('Roth IRA ••••2835');
+    expect(text).toContain('for all accounts ($350.00)');
+
+    page.refresh();
+    http.expectOne((r) => r.params.get('refresh') === 'true').flush(res);
+    expect(page.account()).toBe(ALL_ACCOUNTS);
+    http.verify();
+  });
+
+  it('leaves the combined rate out when an account\'s base cannot be worked out', () => {
+    const combined = combineAccounts([
+      { accountSuffix: '3370', accountLabel: 'Individual', windowTotal: 0, windowRate: 0, windowClosings: 2, reconciled: true },
+    ])!;
+    expect(combined.windowTotal).toBe(0);
+    expect(combined.windowRate).toBeNull();
   });
 
   it('Start and End switch to a custom period', () => {

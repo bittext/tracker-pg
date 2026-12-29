@@ -22,8 +22,42 @@ type SortKey = 'closed' | 'pnl' | 'pct';
 export const PNL_ZONE = 'America/New_York';
 
 /** One closing trade laid out like Robinhood's "Realized profit & loss" list. */
+/** Account choice that combines every account's closing trades. */
+export const ALL_ACCOUNTS = 'all';
+
+/** Every account's Robinhood totals added together; the rate is rebuilt from each account's implied base. */
+export function combineAccounts(accounts: RobinhoodBrokerAccountPnlDto[]): RobinhoodBrokerAccountPnlDto | null {
+  if (!accounts.length) {
+    return null;
+  }
+  const complete = accounts.every((a) => a.windowTotal != null);
+  const total = complete ? round2(accounts.reduce((sum, a) => sum + a.windowTotal!, 0)) : null;
+  let base = 0;
+  let rated = complete;
+  for (const a of accounts) {
+    if (!a.windowClosings && !a.windowTotal) {
+      continue;
+    }
+    if (a.windowTotal == null || !a.windowRate) {
+      rated = false;
+      break;
+    }
+    base += a.windowTotal / a.windowRate;
+  }
+  return {
+    accountSuffix: ALL_ACCOUNTS,
+    accountLabel: 'all accounts',
+    windowTotal: total,
+    windowRate: rated && base > 0 ? total! / base : null,
+    windowClosings: accounts.reduce((sum, a) => sum + a.windowClosings, 0),
+    reconciled: accounts.every((a) => a.reconciled),
+  };
+}
+
 export interface RealizedRow {
   key: string;
+  /** "Individual ••••3370". */
+  account: string;
   symbol: string;
   side: string;
   type: string;
@@ -113,6 +147,7 @@ export function toRow(c: RobinhoodBrokerCloseDto, index: number): RealizedRow {
   const closedMs = c.executedAt ? Date.parse(c.executedAt) : Number.NaN;
   return {
     key: `${c.accountSuffix}-${c.executedAt}-${index}`,
+    account: `${c.accountLabel || ''} ••••${c.accountSuffix}`.trim(),
     symbol: displaySymbol(c, option),
     side: side.startsWith('buy') ? 'Buy' : side.startsWith('sell') ? 'Sell' : option ? 'Expired' : 'Closed',
     type: orderTypeLabel(c.orderType),
@@ -410,6 +445,8 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   /** Calendar day picked (yyyy-mm-dd), or '' for the whole month. */
   readonly day = signal('');
   readonly account = signal('3370');
+  readonly allAccountsKey = ALL_ACCOUNTS;
+  readonly allAccounts = computed(() => this.account() === ALL_ACCOUNTS);
   readonly asset = signal<AssetFilter>('all');
   readonly outcome = signal<OutcomeFilter>('all');
   readonly search = signal('');
@@ -470,6 +507,9 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   });
 
   readonly accountLabel = computed(() => {
+    if (this.allAccounts()) {
+      return 'All accounts';
+    }
     const a = this.accounts().find((x) => x.accountSuffix === this.account());
     return a ? `${a.accountLabel} ••••${a.accountSuffix}` : `••••${this.account()}`;
   });
@@ -480,6 +520,9 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
       return null;
     }
     const pull = this.byYear().get(Number(this.today.slice(0, 4)));
+    if (this.allAccounts()) {
+      return combineAccounts(pull?.accounts ?? []);
+    }
     return pull?.accounts?.find((a) => a.accountSuffix === this.account()) ?? null;
   });
 
@@ -491,7 +534,7 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
         continue;
       }
       pull.closes.forEach((c, i) => {
-        if (c.accountSuffix === suffix) {
+        if (suffix === ALL_ACCOUNTS || c.accountSuffix === suffix) {
           rows.push(toRow(c, i));
         }
       });
@@ -662,7 +705,7 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
           this.byYear.update((m) => new Map(m).set(year, pull));
           this.done(year);
           const suffixes = this.accounts().map((a) => a.accountSuffix);
-          if (suffixes.length && !suffixes.includes(this.account())) {
+          if (suffixes.length && !this.allAccounts() && !suffixes.includes(this.account())) {
             this.account.set(suffixes[0]);
           }
         },
