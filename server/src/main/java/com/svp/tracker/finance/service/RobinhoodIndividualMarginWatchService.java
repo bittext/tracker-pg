@@ -140,7 +140,10 @@ public class RobinhoodIndividualMarginWatchService {
         List<RhIndividualMarginPeek> peeks = peekRepository
                 .findByOwnerUserIdAndAccountSuffixAndSnapshotDateBetweenOrderByCapturedAtAsc(
                         ownerUserId, ACCOUNT_SUFFIX, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
-        Map<String, BigDecimal> ratios = null;
+        Map<String, BigDecimal> ratios = new LinkedHashMap<>();
+        ratioRepository
+                .findByOwnerUserIdAndAccountSuffixOrderBySymbolAsc(ownerUserId, ACCOUNT_SUFFIX)
+                .forEach(r -> ratios.put(r.getSymbol(), r.getRatioPercent()));
         for (RhIndividualMarginPeek peek : peeks) {
             BigDecimal options = peek.getOptionsValue();
             if (options == null || options.signum() == 0 || peek.getCapturedAt() == null || peek.getPortfolioValue() == null) {
@@ -152,12 +155,6 @@ public class RobinhoodIndividualMarginWatchService {
                     peek.getPortfolioValue().subtract(withoutOptions).abs().compareTo(new BigDecimal("1.00")) < 0;
             BigDecimal maintenance = peek.getMaintenanceRequirement();
             if (RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_POSITIONS.equals(peek.getMaintenanceSource())) {
-                if (ratios == null) {
-                    ratios = new LinkedHashMap<>();
-                    ratioRepository
-                            .findByOwnerUserIdAndAccountSuffixOrderBySymbolAsc(ownerUserId, ACCOUNT_SUFFIX)
-                            .forEach(r -> ratios.put(r.getSymbol(), r.getRatioPercent()));
-                }
                 List<RobinhoodRhHoldingDto> holdings = snapshotRepository
                         .findByOwnerUserIdAndAccountSuffixAndSnapshotAtAndCaptureKind(
                                 ownerUserId, ACCOUNT_SUFFIX, peek.getCapturedAt(), peek.getCaptureKind())
