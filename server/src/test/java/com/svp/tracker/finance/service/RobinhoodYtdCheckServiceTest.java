@@ -51,4 +51,39 @@ class RobinhoodYtdCheckServiceTest {
         assertEquals("HOOD", dto.recentCloses().get(0).symbol());
         assertTrue(dto.live());
     }
+
+    @Test
+    void optionLotsKeepTheirContractCostAndOpenMark() throws Exception {
+        var root = mapper.readTree(
+                """
+                {
+                  "equity_value": "0.00",
+                  "realized_ytd": "193299.53",
+                  "positions": [
+                    {"symbol": "MRNA $240 CALL 2027-02-19", "quantity": "5", "average_buy_price": "39.15",
+                     "cost": "19575.00", "unrealized": "-210.00"}
+                  ]
+                }
+                """);
+        var dto = RobinhoodYtdCheckService.fromSidecar(root, 2026, LocalDate.of(2026, 12, 29), Instant.parse("2026-12-30T03:32:00Z"));
+        assertEquals(0, new BigDecimal("19575.00").compareTo(dto.positions().get(0).cost()));
+        assertEquals(0, new BigDecimal("-210.00").compareTo(dto.openUnrealized()));
+        assertEquals(0, new BigDecimal("193089.53").compareTo(dto.impliedYtdTotal()));
+        assertEquals("MRNA $240 CALL 2027-02-19", dto.positions().get(0).symbol());
+    }
+
+    @Test
+    void snapshotOptionHoldingsKeepCostMarkAndReadableName() {
+        var positions = RobinhoodYtdCheckService.readHoldings(
+                """
+                [{"symbol":"MRNA","positionType":"option","quantity":5.000000,"averageBuyPrice":39.1500,
+                  "costBasis":19575.00,"unrealizedPnL":-210.00,"chainSymbol":"MRNA","optionType":"long",
+                  "expirationDate":[2027,2,19]}]
+                """,
+                BigDecimal.ZERO);
+        assertEquals(1, positions.size());
+        assertEquals("MRNA option 2027-02-19", positions.get(0).symbol());
+        assertEquals(0, new BigDecimal("19575.00").compareTo(positions.get(0).cost()));
+        assertEquals(0, new BigDecimal("-210.00").compareTo(positions.get(0).unrealized()));
+    }
 }

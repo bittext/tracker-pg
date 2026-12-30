@@ -1,14 +1,14 @@
 package com.svp.tracker.finance.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svp.tracker.auth.security.CurrentUserService;
 import com.svp.tracker.config.RobinhoodAgenticProperties;
 import com.svp.tracker.finance.domain.RobinhoodAgenticConnection;
 import com.svp.tracker.finance.domain.RobinhoodRhDailySnapshot;
 import com.svp.tracker.finance.dto.FinanceTaxDeskRhAccountRealizedDto;
-import com.svp.tracker.finance.dto.RobinhoodRhHoldingDto;
 import com.svp.tracker.finance.dto.RobinhoodYtdCheckCloseDto;
 import com.svp.tracker.finance.dto.RobinhoodYtdCheckDto;
 import com.svp.tracker.finance.dto.RobinhoodYtdCheckPositionDto;
@@ -50,7 +50,7 @@ public class RobinhoodYtdCheckService {
     private final RobinhoodBrokerRealizedPnlService brokerRealized;
     private final RobinhoodRhDailySnapshotRepository snapshotRepository;
     /** Spring Boot 4 does not expose an ObjectMapper bean; local mapper for snapshot holdings JSON. */
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper HOLDINGS = new ObjectMapper();
 
     public RobinhoodYtdCheckDto load(int year) {
         long owner = currentUser.requireUserId();
@@ -184,23 +184,87 @@ public class RobinhoodYtdCheckService {
     }
 
     private List<RobinhoodYtdCheckPositionDto> positionsFromHoldings(String json, BigDecimal equityValue) {
+        return readHoldings(json, equityValue);
+    }
+
+    /**
+     * Snapshot holdings keep option metadata beside a plain ticker, and expiration dates may be stored as
+     * {@code [year, month, day]}. Read the tree directly so those rows still become open positions.
+     */
+    static List<RobinhoodYtdCheckPositionDto> readHoldings(String json, BigDecimal equityValue) {
         if (json == null || json.isBlank()) {
             return List.of();
         }
         try {
-            List<RobinhoodRhHoldingDto> holdings = objectMapper.readValue(json, new TypeReference<>() {});
-            List<JsonNode> raw = new ArrayList<>();
-            for (RobinhoodRhHoldingDto h : holdings) {
-                if (h == null || h.symbol() == null || h.symbol().isBlank()) {
+            JsonNode root = HOLDINGS.readTree(json);
+            if (root == null || !root.isArray()) {
+                return List.of();
+            }
+            ArrayNode normalized = HOLDINGS.createArrayNode();
+            for (JsonNode row : root) {
+                if (row == null || !row.isObject()) {
                     continue;
                 }
-                raw.add(objectMapper.valueToTree(h));
+                String label = holdingLabel(row);
+                if (label == null) {
+                    continue;
+                }
+                ObjectNode copy = row.deepCopy();
+                copy.put("symbol", label);
+                normalized.add(copy);
             }
-            return readPositions(objectMapper.valueToTree(raw), equityValue);
+            return readPositions(normalized, equityValue);
         } catch (Exception e) {
-            log.warn("Could not read snapshot holdings for YTD check: {}", e.toString());
             return List.of();
         }
+    }
+
+    static String holdingLabel(JsonNode row) {
+        String symbol = text(row, "symbol");
+        String chain = text(row, "chainSymbol", "chain_symbol");
+        String positionType = text(row, "positionType", "position_type");
+        boolean option = (positionType != null && positionType.equalsIgnoreCase("option"))
+                || decimal(row, "strikePrice", "strike_price", "strike") != null
+                || holdingExpiry(row) != null;
+        if (!option) {
+            return symbol;
+        }
+        String name = chain != null ? chain : symbol;
+        if (name == null) {
+            return null;
+        }
+        StringBuilder label = new StringBuilder(name.toUpperCase());
+        BigDecimal strike = decimal(row, "strikePrice", "strike_price", "strike");
+        if (strike != null) {
+            label.append(" $").append(strike.stripTrailingZeros().toPlainString());
+        }
+        String kind = text(row, "optionType", "option_type", "type");
+        if (kind != null && (kind.equalsIgnoreCase("call") || kind.equalsIgnoreCase("put")
+                || kind.equalsIgnoreCase("c") || kind.equalsIgnoreCase("p"))) {
+            label.append(' ').append(kind.toLowerCase().startsWith("p") ? "put" : "call");
+        } else {
+            label.append(" option");
+        }
+        String expiry = holdingExpiry(row);
+        if (expiry != null) {
+            label.append(' ').append(expiry);
+        }
+        return label.toString();
+    }
+
+    private static String holdingExpiry(JsonNode row) {
+        JsonNode node = row.get("expirationDate");
+        if (node == null || node.isNull()) {
+            node = row.get("expiration_date");
+        }
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (node.isArray() && node.size() >= 3) {
+            return LocalDate.of(node.get(0).asInt(), node.get(1).asInt(), node.get(2).asInt()).toString();
+        }
+        String raw = node.asText();
+        return raw == null || raw.isBlank() ? null : raw.trim().substring(0, Math.min(10, raw.trim().length()));
     }
 
     static List<RobinhoodYtdCheckPositionDto> readPositions(JsonNode node, BigDecimal equityValue) {
@@ -226,11 +290,13 @@ public class RobinhoodYtdCheckService {
             }
             BigDecimal qty = decimal(row, "quantity");
             BigDecimal avg = decimal(row, "average_buy_price", "averageBuyPrice");
-            BigDecimal cost = qty != null && avg != null
-                    ? qty.multiply(avg).setScale(2, RoundingMode.HALF_UP)
-                    : decimal(row, "cost_basis", "costBasis");
+            // Option rows arrive with their cost and open mark already worked out in contract dollars.
+            BigDecimal givenCost = decimal(row, "cost", "cost_basis", "costBasis");
+            BigDecimal cost = givenCost != null
+                    ? givenCost
+                    : qty != null && avg != null ? qty.multiply(avg).setScale(2, RoundingMode.HALF_UP) : null;
             BigDecimal unrealized = decimal(row, "unrealized_pnl", "unrealizedPnL", "unrealized");
-            if (unrealized == null && cost != null && equityValue != null && remainingMarks > 0) {
+            if (unrealized == null && givenCost == null && cost != null && equityValue != null && remainingMarks > 0) {
                 if (node.size() == 1 || index == remainingMarks - 1) {
                     unrealized = equityValue.subtract(cost).subtract(allocated).setScale(2, RoundingMode.HALF_UP);
                 } else {
@@ -241,7 +307,7 @@ public class RobinhoodYtdCheckService {
                 allocated = allocated.add(unrealized);
             }
             out.add(new RobinhoodYtdCheckPositionDto(
-                    symbol.toUpperCase(),
+                    displaySymbol(symbol),
                     qty,
                     avg,
                     cost,
@@ -266,7 +332,7 @@ public class RobinhoodYtdCheckService {
             }
             out.add(new RobinhoodYtdCheckCloseDto(
                     text(row, "timestamp"),
-                    symbol.toUpperCase(),
+                    displaySymbol(symbol),
                     text(row, "side"),
                     text(row, "quantity"),
                     decimal(row, "price"),
@@ -303,16 +369,29 @@ public class RobinhoodYtdCheckService {
         }
     }
 
+    private static String displaySymbol(String symbol) {
+        return symbol.indexOf(' ') >= 0 ? symbol : symbol.toUpperCase();
+    }
+
     private static String text(JsonNode node, String field) {
+        return text(node, new String[] {field});
+    }
+
+    private static String text(JsonNode node, String... fields) {
         if (node == null) {
             return null;
         }
-        JsonNode v = node.get(field);
-        if (v == null || v.isNull() || !v.isValueNode()) {
-            return null;
+        for (String field : fields) {
+            JsonNode v = node.get(field);
+            if (v == null || v.isNull() || !v.isValueNode()) {
+                continue;
+            }
+            String t = v.asText();
+            if (t != null && !t.isBlank()) {
+                return t.trim();
+            }
         }
-        String t = v.asText();
-        return t == null || t.isBlank() ? null : t.trim();
+        return null;
     }
 
     private static BigDecimal decimal(JsonNode node, String... fields) {

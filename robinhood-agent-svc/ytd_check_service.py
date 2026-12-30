@@ -16,6 +16,9 @@ ACCOUNTS_TOOL = "get_accounts"
 PORTFOLIO_TOOL = "get_portfolio"
 REALIZED_TOOL = "get_realized_pnl"
 POSITIONS_TOOL = "get_equity_positions"
+OPTION_POSITIONS_TOOL = "get_option_positions"
+OPTION_QUOTES_TOOL = "get_option_quotes"
+OPTION_MULTIPLIER = Decimal(100)
 TRADES_TOOL = "get_pnl_trade_history"
 SUFFIX = "3370"
 LABEL = "Individual"
@@ -76,6 +79,86 @@ def parse_positions(payload: Any) -> list[dict[str, Any]]:
                 "symbol": symbol,
                 "quantity": str(qty) if qty is not None else "0",
                 "average_buy_price": str(avg) if avg is not None else None,
+            }
+        )
+    return out
+
+
+def _rows(payload: Any, *keys: str) -> list[dict[str, Any]]:
+    data = payload.get("data") if isinstance(payload, dict) and isinstance(payload.get("data"), dict) else payload
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    if isinstance(data, dict):
+        for key in keys:
+            items = data.get(key)
+            if isinstance(items, list):
+                return [row for row in items if isinstance(row, dict)]
+    return []
+
+
+def _first(row: dict[str, Any], *keys: str) -> Any:
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, ""):
+            return value
+    return None
+
+
+def parse_option_marks(payload: Any) -> dict[str, Decimal]:
+    """Instrument id to mark price per share."""
+    marks: dict[str, Decimal] = {}
+    for row in _rows(payload, "results", "quotes", "items"):
+        quote = row.get("quote") if isinstance(row.get("quote"), dict) else row
+        instrument = _first(quote, "instrument_id", "id") or _first(row, "instrument_id", "id")
+        mark = _decimal(_first(quote, "mark_price", "adjusted_mark_price", "mark"))
+        if instrument and mark is not None and mark > 0:
+            marks[str(instrument)] = mark
+    return marks
+
+
+def parse_option_positions(payload: Any, marks: dict[str, Decimal] | None = None) -> list[dict[str, Any]]:
+    """Open option contracts with cost and unrealized P&L in contract dollars."""
+    marks = marks or {}
+    out: list[dict[str, Any]] = []
+    for row in _rows(payload, "option_positions", "positions", "results", "items"):
+        qty = _decimal(_first(row, "quantity", "contracts"))
+        chain = str(_first(row, "chain_symbol", "underlying_symbol", "symbol") or "").strip().upper()
+        if not chain or qty is None or qty == 0:
+            continue
+        kind = str(_first(row, "type", "option_type") or "").strip().lower()
+        strike = _decimal(_first(row, "strike_price", "strike"))
+        expiry = str(_first(row, "expiration_date", "expiration") or "")[:10]
+        name = chain
+        if strike is not None:
+            name += f" ${strike.normalize():f}"
+        if kind:
+            name += f" {kind}"
+        if expiry:
+            name += f" {expiry}"
+
+        avg = _decimal(_first(row, "average_price", "average_open_price", "average_buy_price"))
+        # Robinhood reports the average as a per-contract premium; older payloads used the per-share price.
+        per_share = None if avg is None else (avg / OPTION_MULTIPLIER if abs(avg) > 100 else avg)
+        contracts = abs(qty)
+        cost = None if per_share is None else (contracts * per_share * OPTION_MULTIPLIER).quantize(Decimal("0.01"))
+
+        instrument = str(_first(row, "option_id", "instrument_id", "option_instrument_id") or "")
+        mark = marks.get(instrument)
+        if mark is None:
+            mark = _decimal(_first(row, "mark_price", "current_price"))
+        unrealized = None
+        if mark is not None and cost is not None:
+            value = contracts * mark * OPTION_MULTIPLIER
+            unrealized = (value - cost) if qty > 0 else (cost - value)
+            unrealized = unrealized.quantize(Decimal("0.01"))
+        out.append(
+            {
+                "symbol": name,
+                "quantity": str(qty),
+                "average_buy_price": str(per_share) if per_share is not None else None,
+                "cost": str(cost) if cost is not None else None,
+                "unrealized": str(unrealized) if unrealized is not None else None,
+                "option_id": instrument or None,
             }
         )
     return out
@@ -190,6 +273,27 @@ def run_ytd_check(access_token: str, year: int, as_of: str | None = None) -> dic
             positions = parse_positions(
                 parse_tool_payload(client.call_tool(POSITIONS_TOOL, {"account_number": number}))
             )
+        if OPTION_POSITIONS_TOOL in tools:
+            option_payload = parse_tool_payload(client.call_tool(OPTION_POSITIONS_TOOL, {"account_number": number}))
+            marks: dict[str, Decimal] = {}
+            option_ids = sorted(
+                {
+                    str(p["option_id"])
+                    for p in parse_option_positions(option_payload)
+                    if p.get("option_id")
+                }
+            )
+            if option_ids and OPTION_QUOTES_TOOL in tools:
+                try:
+                    marks = parse_option_marks(
+                        parse_tool_payload(client.call_tool(OPTION_QUOTES_TOOL, {"instrument_ids": option_ids}))
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    warnings.append(f"Option quotes unavailable: {exc}")
+            options = parse_option_positions(option_payload, marks)
+            if any(p["unrealized"] is None for p in options):
+                warnings.append("Some option positions have no current price, so the open mark is incomplete.")
+            positions.extend(options)
         if TRADES_TOOL in tools:
             closes = parse_recent_closes(
                 parse_tool_payload(client.call_tool(TRADES_TOOL, {"account_number": number, "span": "week"}))

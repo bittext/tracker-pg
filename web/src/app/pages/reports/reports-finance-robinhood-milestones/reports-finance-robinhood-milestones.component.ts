@@ -5,11 +5,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RobinhoodRhDailyTrackerReportDto } from '../../../models/finance.models';
 import { RobinhoodAccountDataService } from '../../../services/robinhood-account-data.service';
+import { MilestoneReach, milestoneReaches } from './milestone-reaches.util';
 
 /** First year the Daily Tracker has data for. */
 const TRACKER_FIRST_YEAR = 2026;
 /** The ladder: $20k first, then $50k, $100k and on up. */
-const MILESTONES = [20_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000];
+const MILESTONES = [20_000, 50_000, 100_000, 250_000, 350_000, 500_000, 750_000, 1_000_000, 2_500_000, 5_000_000];
 const FALLBACK_INDIVIDUAL_SUFFIX = '3370';
 const PACE_WINDOW_DAYS = 30;
 
@@ -27,8 +28,8 @@ export interface MilestoneCard {
   valueAtReach: number | null;
   daysFromStart: number | null;
   daysFromPrevious: number | null;
-  /** Closes since reaching it that finished back under the line. */
-  slippedCloses: number;
+  /** Every time the milestone was reached, oldest first. */
+  reaches: MilestoneReach[];
   /** Next card only. */
   progressPct: number | null;
   remaining: number | null;
@@ -166,6 +167,10 @@ export class ReportsFinanceRobinhoodMilestonesComponent implements OnInit {
     return this.cardsCache.slice(0, end);
   }
 
+  lastReach(card: MilestoneCard): MilestoneReach | null {
+    return card.reaches[card.reaches.length - 1] ?? null;
+  }
+
   chart(): {
     path: string;
     area: string;
@@ -281,7 +286,6 @@ export class ReportsFinanceRobinhoodMilestonesComponent implements OnInit {
       const idx = pts.findIndex((p) => p.value >= amount);
       if (idx >= 0) {
         const hit = pts[idx];
-        const slipped = pts.slice(idx + 1).filter((p) => p.kind === 'CLOSE' && p.value < amount).length;
         cards.push({
           amount,
           status: 'reached',
@@ -289,7 +293,7 @@ export class ReportsFinanceRobinhoodMilestonesComponent implements OnInit {
           valueAtReach: hit.value,
           daysFromStart: this.daysBetween(start.date, hit.date),
           daysFromPrevious: previousReachedOn ? this.daysBetween(previousReachedOn, hit.date) : null,
-          slippedCloses: slipped,
+          reaches: milestoneReaches(pts.slice(idx), amount),
           progressPct: null,
           remaining: null,
           etaDays: null,
@@ -308,7 +312,7 @@ export class ReportsFinanceRobinhoodMilestonesComponent implements OnInit {
         valueAtReach: null,
         daysFromStart: null,
         daysFromPrevious: null,
-        slippedCloses: 0,
+        reaches: [],
         progressPct: isNext
           ? Math.max(0, Math.min(100, ((now.value - base) / Math.max(amount - base, 1)) * 100))
           : null,

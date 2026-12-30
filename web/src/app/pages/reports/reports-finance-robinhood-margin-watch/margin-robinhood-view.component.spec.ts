@@ -25,7 +25,7 @@ function history(withReading: boolean): RobinhoodMarginHistoryDto {
     year: 2026,
     accountLabel: 'Individual a/c (...3370)',
     defaultStockRatioPercent: 30,
-    defaultOptionRatioPercent: 100,
+    defaultOptionRatioPercent: 0,
     ratios: [],
     readings: withReading
       ? [

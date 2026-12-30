@@ -444,7 +444,7 @@ export class ReportsFinanceRobinhoodRealizedPnlComponent implements OnInit {
   readonly pickerYear = signal(this.currentYear);
   /** Calendar day picked (yyyy-mm-dd), or '' for the whole month. */
   readonly day = signal('');
-  readonly account = signal('3370');
+  readonly account = signal(ALL_ACCOUNTS);
   readonly allAccountsKey = ALL_ACCOUNTS;
   readonly allAccounts = computed(() => this.account() === ALL_ACCOUNTS);
   readonly asset = signal<AssetFilter>('all');

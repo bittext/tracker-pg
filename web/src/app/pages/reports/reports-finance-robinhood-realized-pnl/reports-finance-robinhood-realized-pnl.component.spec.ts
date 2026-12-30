@@ -349,9 +349,7 @@ describe('Realized P&L page', () => {
       { accountSuffix: '2835', accountLabel: 'Roth IRA', windowTotal: 100, windowRate: 0.04, windowClosings: 1, reconciled: true },
     ];
     http.expectOne((r) => r.url.includes('/executed-trades')).flush(res);
-    expect(page.rows().length).toBe(1);
-
-    page.setAccount(ALL_ACCOUNTS);
+    expect(page.account()).toBe(ALL_ACCOUNTS);
     const text = render();
     expect(page.accountLabel()).toBe('All accounts');
     expect(page.rows().length).toBe(2);
@@ -360,6 +358,10 @@ describe('Realized P&L page', () => {
     expect(page.mismatch()).toBeNull();
     expect(text).toContain('Roth IRA ••••2835');
     expect(text).toContain('for all accounts ($350.00)');
+
+    page.setAccount('3370');
+    expect(page.rows().length).toBe(1);
+    page.setAccount(ALL_ACCOUNTS);
 
     page.refresh();
     http.expectOne((r) => r.params.get('refresh') === 'true').flush(res);

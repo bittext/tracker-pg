@@ -1,11 +1,10 @@
 <section class="rh-ytd" aria-labelledby="rh-ytd-heading">
   <header class="rh-ytd__head">
-    <div>
-      <p class="page-eyebrow">Robinhood · Individual ••••3370</p>
-      <h2 id="rh-ytd-heading" class="rh-ytd__title">YTD</h2>
-      <p class="muted rh-ytd__lead">
-        Broker realized P&amp;L versus the larger YTD line on the Robinhood app. Realized is closed trades only. The
-        app’s YTD number also marks open lots. Informational, not tax advice.
+    <div class="rh-ytd__intro">
+      <p class="rh-ytd__eyebrow">Robinhood · Individual ••••3370</p>
+      <h2 id="rh-ytd-heading" class="rh-ytd__title">Year to date</h2>
+      <p class="rh-ytd__lead">
+        Closed-trade profit this year, plus what open positions add today. Informational, not tax advice.
       </p>
     </div>
     <div class="rh-ytd__toolbar">
@@ -17,7 +16,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <button mat-flat-button color="primary" type="button" (click)="load()" [disabled]="loading">
+      <button mat-stroked-button type="button" (click)="load()" [disabled]="loading">
         @if (loading) {
           <mat-spinner diameter="18" />
         } @else {
@@ -31,12 +30,12 @@
   @if (loading && !data) {
     <div class="rh-ytd__loading">
       <mat-spinner diameter="28" />
-      <p class="muted">Reading Individual YTD from Robinhood…</p>
+      <p>Reading Individual YTD from Robinhood…</p>
     </div>
   } @else if (data; as d) {
-    <p class="muted rh-ytd__live">
-      <mat-icon aria-hidden="true">{{ d.live ? 'verified' : 'history' }}</mat-icon>
-      {{ d.live ? 'Live broker ledger' : 'Stored snapshot' }}
+    <p class="rh-ytd__live">
+      <span class="rh-ytd__dot" [class.rh-ytd__dot--stored]="!d.live" aria-hidden="true"></span>
+      {{ d.live ? 'Live from Robinhood' : 'From the last saved snapshot' }}
       · {{ d.fetchedAt | date: 'MMM d, y, h:mm a' }}
     </p>
 
@@ -45,8 +44,8 @@
     }
 
     <section class="rh-ytd__hero" aria-label="YTD scoreboard">
-      <article class="rh-ytd__kpi rh-ytd__kpi--wide">
-        <span class="rh-ytd__kpi-label">YTD realized</span>
+      <article class="rh-ytd__kpi rh-ytd__kpi--primary">
+        <span class="rh-ytd__kpi-label">Realized this year</span>
         <strong
           class="rh-ytd__kpi-value"
           [class.rh-ytd__pnl--pos]="isGain(d.realizedYtd)"
@@ -54,10 +53,10 @@
         >
           {{ d.realizedYtd != null ? (d.realizedYtd | currency) : '—' }}
         </strong>
-        <small class="muted">Closed trades · matches the app’s YTD realized line</small>
+        <small>Closed trades only, matching Robinhood's realized line</small>
       </article>
       <article class="rh-ytd__kpi">
-        <span class="rh-ytd__kpi-label">Implied YTD</span>
+        <span class="rh-ytd__kpi-label">With open positions</span>
         <strong
           class="rh-ytd__kpi-value"
           [class.rh-ytd__pnl--pos]="isGain(d.impliedYtdTotal)"
@@ -65,10 +64,10 @@
         >
           {{ d.impliedYtdTotal != null ? (d.impliedYtdTotal | currency) : '—' }}
         </strong>
-        <small class="muted">Realized + open mark · near the app’s larger YTD line</small>
+        <small>Realized plus today's open gain or loss</small>
       </article>
       <article class="rh-ytd__kpi">
-        <span class="rh-ytd__kpi-label">Open mark</span>
+        <span class="rh-ytd__kpi-label">Open gain or loss</span>
         <strong
           class="rh-ytd__kpi-value"
           [class.rh-ytd__pnl--pos]="isGain(d.openUnrealized)"
@@ -76,10 +75,10 @@
         >
           {{ d.openUnrealized != null ? (d.openUnrealized | currency) : '—' }}
         </strong>
-        <small class="muted">Why those two YTD numbers differ</small>
+        <small>The gap between the two YTD figures</small>
       </article>
       <article class="rh-ytd__kpi">
-        <span class="rh-ytd__kpi-label">Day’s realized</span>
+        <span class="rh-ytd__kpi-label">Yesterday and today</span>
         <strong
           class="rh-ytd__kpi-value"
           [class.rh-ytd__pnl--pos]="isGain(d.realizedAppDay)"
@@ -87,131 +86,222 @@
         >
           {{ d.realizedAppDay != null ? (d.realizedAppDay | currency) : '—' }}
         </strong>
-        <small class="muted">
-          Yesterday + today ET
+        <small>
+          Realized, Eastern time
           @if (d.realizedCalendarDay != null) {
-            · calendar day {{ d.realizedCalendarDay | currency }}
+            · today {{ d.realizedCalendarDay | currency }}
           }
         </small>
       </article>
     </section>
 
-    <section class="rh-ytd__split" aria-labelledby="rh-ytd-split-heading">
-      <h3 id="rh-ytd-split-heading">What built realized YTD</h3>
-      <dl>
-        <div>
-          <dt>Options</dt>
-          <dd [class.rh-ytd__pnl--pos]="isGain(d.realizedOption)" [class.rh-ytd__pnl--neg]="isLoss(d.realizedOption)">
-            {{ d.realizedOption != null ? (d.realizedOption | currency) : '—' }}
-          </dd>
-        </div>
-        <div>
-          <dt>Stocks</dt>
-          <dd [class.rh-ytd__pnl--pos]="isGain(d.realizedEquity)" [class.rh-ytd__pnl--neg]="isLoss(d.realizedEquity)">
-            {{ d.realizedEquity != null ? (d.realizedEquity | currency) : '—' }}
-          </dd>
-        </div>
-        <div>
-          <dt>Crypto</dt>
-          <dd [class.rh-ytd__pnl--pos]="isGain(d.realizedCrypto)" [class.rh-ytd__pnl--neg]="isLoss(d.realizedCrypto)">
-            {{ d.realizedCrypto != null ? (d.realizedCrypto | currency) : '—' }}
-          </dd>
-        </div>
-      </dl>
-    </section>
+    <div class="rh-ytd__panels">
+      <section class="rh-ytd__panel" aria-labelledby="rh-ytd-split-heading">
+        <h3 id="rh-ytd-split-heading">Where realized came from</h3>
+        <ul class="rh-ytd__meters">
+          <li>
+            <div class="rh-ytd__meter-top">
+              <span>Options</span>
+              <strong [class.rh-ytd__pnl--pos]="isGain(d.realizedOption)" [class.rh-ytd__pnl--neg]="isLoss(d.realizedOption)">
+                {{ d.realizedOption != null ? (d.realizedOption | currency) : '—' }}
+              </strong>
+            </div>
+            <span class="rh-ytd__meter-track" aria-hidden="true">
+              <span
+                class="rh-ytd__meter-fill"
+                [class.rh-ytd__meter-fill--pos]="isGain(d.realizedOption)"
+                [class.rh-ytd__meter-fill--neg]="isLoss(d.realizedOption)"
+                [style.width.%]="barPct(d.realizedOption, d)"
+              ></span>
+            </span>
+          </li>
+          <li>
+            <div class="rh-ytd__meter-top">
+              <span>Stocks</span>
+              <strong [class.rh-ytd__pnl--pos]="isGain(d.realizedEquity)" [class.rh-ytd__pnl--neg]="isLoss(d.realizedEquity)">
+                {{ d.realizedEquity != null ? (d.realizedEquity | currency) : '—' }}
+              </strong>
+            </div>
+            <span class="rh-ytd__meter-track" aria-hidden="true">
+              <span
+                class="rh-ytd__meter-fill"
+                [class.rh-ytd__meter-fill--pos]="isGain(d.realizedEquity)"
+                [class.rh-ytd__meter-fill--neg]="isLoss(d.realizedEquity)"
+                [style.width.%]="barPct(d.realizedEquity, d)"
+              ></span>
+            </span>
+          </li>
+          <li>
+            <div class="rh-ytd__meter-top">
+              <span>Crypto</span>
+              <strong [class.rh-ytd__pnl--pos]="isGain(d.realizedCrypto)" [class.rh-ytd__pnl--neg]="isLoss(d.realizedCrypto)">
+                {{ d.realizedCrypto != null ? (d.realizedCrypto | currency) : '—' }}
+              </strong>
+            </div>
+            <span class="rh-ytd__meter-track" aria-hidden="true">
+              <span
+                class="rh-ytd__meter-fill"
+                [class.rh-ytd__meter-fill--pos]="isGain(d.realizedCrypto)"
+                [class.rh-ytd__meter-fill--neg]="isLoss(d.realizedCrypto)"
+                [style.width.%]="barPct(d.realizedCrypto, d)"
+              ></span>
+            </span>
+          </li>
+        </ul>
+      </section>
 
-    <section class="rh-ytd__book" aria-labelledby="rh-ytd-book-heading">
-      <h3 id="rh-ytd-book-heading">Account now</h3>
-      <dl>
-        <div>
-          <dt>Account value</dt>
-          <dd>{{ d.accountValue != null ? (d.accountValue | currency) : '—' }}</dd>
+      <section class="rh-ytd__panel" aria-labelledby="rh-ytd-book-heading">
+        <h3 id="rh-ytd-book-heading">Account now</h3>
+        <p class="rh-ytd__book-total">{{ d.accountValue != null ? (d.accountValue | currency) : '—' }}</p>
+        <div class="rh-ytd__bar" aria-hidden="true">
+          <span class="rh-ytd__bar-seg rh-ytd__bar-seg--stock" [style.width.%]="bookPct(d.equityValue, d)"></span>
+          <span class="rh-ytd__bar-seg rh-ytd__bar-seg--option" [style.width.%]="bookPct(optionsValue(d), d)"></span>
+          <span class="rh-ytd__bar-seg rh-ytd__bar-seg--cash" [style.width.%]="bookPct(d.cash, d)"></span>
         </div>
-        <div>
-          <dt>Equity</dt>
-          <dd>{{ d.equityValue != null ? (d.equityValue | currency) : '—' }}</dd>
-        </div>
-        <div>
-          <dt>Cash</dt>
-          <dd [class.rh-ytd__pnl--neg]="(d.cash ?? 0) < 0">{{ d.cash != null ? (d.cash | currency) : '—' }}</dd>
-        </div>
-        <div>
-          <dt>Buying power</dt>
-          <dd>{{ d.buyingPower != null ? (d.buyingPower | currency) : '—' }}</dd>
-        </div>
-      </dl>
-    </section>
+        <dl class="rh-ytd__rows">
+          <div>
+            <dt><i class="rh-ytd__swatch rh-ytd__bar-seg--stock"></i>Stocks</dt>
+            <dd>{{ d.equityValue != null ? (d.equityValue | currency) : '—' }}</dd>
+          </div>
+          <div>
+            <dt><i class="rh-ytd__swatch rh-ytd__bar-seg--option"></i>Options</dt>
+            <dd>{{ optionsValue(d) != null ? (optionsValue(d) | currency) : '—' }}</dd>
+          </div>
+          <div>
+            <dt><i class="rh-ytd__swatch rh-ytd__bar-seg--cash"></i>Cash</dt>
+            <dd [class.rh-ytd__pnl--neg]="(d.cash ?? 0) < 0">{{ d.cash != null ? (d.cash | currency) : '—' }}</dd>
+          </div>
+          <div>
+            <dt>Buying power</dt>
+            <dd>{{ d.buyingPower != null ? (d.buyingPower | currency) : '—' }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
 
     @if (d.positions.length) {
-      <section class="rh-ytd__table-wrap" aria-labelledby="rh-ytd-open-heading">
-        <h3 id="rh-ytd-open-heading">Open lots</h3>
-        <table class="rh-ytd__table">
-          <thead>
-            <tr>
-              <th scope="col">Symbol</th>
-              <th scope="col" class="rh-ytd__num">Qty</th>
-              <th scope="col" class="rh-ytd__num">Avg cost</th>
-              <th scope="col" class="rh-ytd__num">Cost</th>
-              <th scope="col" class="rh-ytd__num">Unrealized</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (p of d.positions; track p.symbol) {
+      <section class="rh-ytd__panel" aria-labelledby="rh-ytd-open-heading">
+        <h3 id="rh-ytd-open-heading">Open positions</h3>
+        <div class="rh-ytd__table-wrap rh-ytd__desktop-only">
+          <table class="rh-ytd__table">
+            <thead>
               <tr>
-                <td>{{ p.symbol }}</td>
-                <td class="rh-ytd__num">{{ p.quantity ?? '—' }}</td>
-                <td class="rh-ytd__num">{{ p.averageBuyPrice != null ? (p.averageBuyPrice | currency) : '—' }}</td>
-                <td class="rh-ytd__num">{{ p.cost != null ? (p.cost | currency) : '—' }}</td>
-                <td
-                  class="rh-ytd__num"
-                  [class.rh-ytd__pnl--pos]="isGain(p.unrealized)"
-                  [class.rh-ytd__pnl--neg]="isLoss(p.unrealized)"
-                >
-                  {{ p.unrealized != null ? (p.unrealized | currency) : '—' }}
-                </td>
+                <th scope="col">Position</th>
+                <th scope="col" class="rh-ytd__num">Qty</th>
+                <th scope="col" class="rh-ytd__num">Avg cost</th>
+                <th scope="col" class="rh-ytd__num">Cost</th>
+                <th scope="col" class="rh-ytd__num">Gain or loss</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (p of d.positions; track $index) {
+                <tr>
+                  <td>
+                    <span class="rh-ytd__symbol">{{ positionTitle(p.symbol) }}</span>
+                    @if (positionDetail(p.symbol); as detail) {
+                      <small class="rh-ytd__detail">{{ detail }}</small>
+                    }
+                  </td>
+                  <td class="rh-ytd__num">{{ p.quantity != null ? (p.quantity | number: '1.0-4') : '—' }}</td>
+                  <td class="rh-ytd__num">{{ p.averageBuyPrice != null ? (p.averageBuyPrice | currency) : '—' }}</td>
+                  <td class="rh-ytd__num">{{ p.cost != null ? (p.cost | currency) : '—' }}</td>
+                  <td
+                    class="rh-ytd__num"
+                    [class.rh-ytd__pnl--pos]="isGain(p.unrealized)"
+                    [class.rh-ytd__pnl--neg]="isLoss(p.unrealized)"
+                  >
+                    {{ p.unrealized != null ? (p.unrealized | currency) : '—' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ul class="rh-ytd__cards rh-ytd__mobile-only">
+          @for (p of d.positions; track $index) {
+            <li>
+              <div>
+                <strong>{{ positionTitle(p.symbol) }}</strong>
+                <small>
+                  {{ positionDetail(p.symbol) || 'Open lot' }}
+                  · {{ p.quantity != null ? (p.quantity | number: '1.0-4') : '—' }}
+                  @if (p.cost != null) {
+                    · cost {{ p.cost | currency }}
+                  }
+                </small>
+              </div>
+              <strong [class.rh-ytd__pnl--pos]="isGain(p.unrealized)" [class.rh-ytd__pnl--neg]="isLoss(p.unrealized)">
+                {{ p.unrealized != null ? (p.unrealized | currency) : '—' }}
+              </strong>
+            </li>
+          }
+        </ul>
       </section>
     }
 
     @if (d.recentCloses.length) {
-      <section class="rh-ytd__table-wrap" aria-labelledby="rh-ytd-closes-heading">
+      <section class="rh-ytd__panel" aria-labelledby="rh-ytd-closes-heading">
         <h3 id="rh-ytd-closes-heading">Recent closes</h3>
-        <table class="rh-ytd__table">
-          <thead>
-            <tr>
-              <th scope="col">When (ET)</th>
-              <th scope="col">Symbol</th>
-              <th scope="col">Side</th>
-              <th scope="col" class="rh-ytd__num">Qty</th>
-              <th scope="col" class="rh-ytd__num">Price</th>
-              <th scope="col" class="rh-ytd__num">Realized</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of d.recentCloses; track c.timestamp + c.symbol + c.quantity) {
+        <div class="rh-ytd__table-wrap rh-ytd__desktop-only">
+          <table class="rh-ytd__table">
+            <thead>
               <tr>
-                <td>{{ formatWhen(c.timestamp) }}</td>
-                <td>{{ c.symbol }}</td>
-                <td>{{ c.side || '—' }}</td>
-                <td class="rh-ytd__num">{{ c.quantity || '—' }}</td>
-                <td class="rh-ytd__num">{{ c.price != null ? (c.price | currency) : '—' }}</td>
-                <td
-                  class="rh-ytd__num"
-                  [class.rh-ytd__pnl--pos]="isGain(c.realized)"
-                  [class.rh-ytd__pnl--neg]="isLoss(c.realized)"
-                >
-                  {{ c.realized != null ? (c.realized | currency) : '—' }}
-                </td>
+                <th scope="col">When (ET)</th>
+                <th scope="col">Symbol</th>
+                <th scope="col">Side</th>
+                <th scope="col" class="rh-ytd__num">Qty</th>
+                <th scope="col" class="rh-ytd__num">Price</th>
+                <th scope="col" class="rh-ytd__num">Realized</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (c of d.recentCloses; track c.timestamp + c.symbol + c.quantity) {
+                <tr>
+                  <td class="rh-ytd__when">{{ formatWhen(c.timestamp) }}</td>
+                  <td>
+                    <span class="rh-ytd__symbol">{{ positionTitle(c.symbol) }}</span>
+                    @if (positionDetail(c.symbol); as detail) {
+                      <small class="rh-ytd__detail">{{ detail }}</small>
+                    }
+                  </td>
+                  <td><span class="rh-ytd__side" [class.rh-ytd__side--sell]="c.side === 'sell'">{{ c.side || '—' }}</span></td>
+                  <td class="rh-ytd__num">{{ c.quantity || '—' }}</td>
+                  <td class="rh-ytd__num">{{ c.price != null ? (c.price | currency) : '—' }}</td>
+                  <td
+                    class="rh-ytd__num"
+                    [class.rh-ytd__pnl--pos]="isGain(c.realized)"
+                    [class.rh-ytd__pnl--neg]="isLoss(c.realized)"
+                  >
+                    {{ c.realized != null ? (c.realized | currency) : '—' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ul class="rh-ytd__cards rh-ytd__mobile-only">
+          @for (c of d.recentCloses; track c.timestamp + c.symbol + c.quantity) {
+            <li>
+              <div>
+                <strong>{{ positionTitle(c.symbol) }}</strong>
+                <small>
+                  {{ formatWhen(c.timestamp) }}
+                  · {{ c.side || 'close' }}
+                  · {{ c.quantity || '—' }}
+                  @if (positionDetail(c.symbol); as detail) {
+                    · {{ detail }}
+                  }
+                </small>
+              </div>
+              <strong [class.rh-ytd__pnl--pos]="isGain(c.realized)" [class.rh-ytd__pnl--neg]="isLoss(c.realized)">
+                {{ c.realized != null ? (c.realized | currency) : '—' }}
+              </strong>
+            </li>
+          }
+        </ul>
       </section>
     }
 
-    <p class="muted rh-ytd__note">{{ d.note }}</p>
+    <p class="rh-ytd__note">{{ d.note }}</p>
   }
 </section>

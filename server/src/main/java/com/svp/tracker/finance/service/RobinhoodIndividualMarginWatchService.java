@@ -7,6 +7,8 @@ import com.svp.tracker.finance.domain.FinanceNotificationSettings;
 import com.svp.tracker.finance.domain.RhIndividualMarginAlertEvent;
 import com.svp.tracker.finance.domain.RhIndividualMarginPeek;
 import com.svp.tracker.finance.domain.RobinhoodRhDailyCaptureKind;
+import com.svp.tracker.finance.domain.RobinhoodRhDailySnapshot;
+import com.svp.tracker.finance.dto.RobinhoodRhHoldingDto;
 import com.svp.tracker.finance.dto.RhMarginSnapshotMoneyRow;
 import com.svp.tracker.finance.dto.RobinhoodIndividualMarginAlertEventDto;
 import com.svp.tracker.finance.dto.RobinhoodIndividualMarginDayDto;
@@ -26,6 +28,8 @@ import com.svp.tracker.finance.dto.RobinhoodMarginReadingDto;
 import com.svp.tracker.finance.repository.RobinhoodRhDailySnapshotRepository;
 import com.svp.tracker.mail.OutboundEmailSender;
 import com.svp.tracker.member.repository.MemberProfileRepository;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -70,11 +74,13 @@ public class RobinhoodIndividualMarginWatchService {
     private final WebProperties webProperties;
     private final MemberProfileRepository memberProfileRepository;
     private final OutboundEmailSender outboundEmailSender;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public RobinhoodIndividualMarginWatchDto watch(int year, boolean sync) {
         long ownerUserId = currentUser.requireUserId();
         backfillScheduled(ownerUserId, year);
+        repairOptionPeeks(ownerUserId, year);
         if (sync || latestIsStale(ownerUserId)) {
             try {
                 recordLive(ownerUserId, Instant.now(), RobinhoodRhDailyCaptureKind.MANUAL, true, sync);
@@ -123,6 +129,77 @@ public class RobinhoodIndividualMarginWatchService {
                 .findTopByOwnerUserIdAndAccountSuffixOrderByCapturedAtDesc(ownerUserId, ACCOUNT_SUFFIX)
                 .map(p -> p.getCapturedAt() == null || Duration.between(p.getCapturedAt(), Instant.now()).compareTo(STALE_AFTER) > 0)
                 .orElse(true);
+    }
+
+    /**
+     * Peeks saved before options counted toward the portfolio left the option value out of the account value and
+     * charged long options their full value as maintenance. Redo those rows from the snapshot taken at the same time.
+     * Rows already corrected come out unchanged, so running this on every load is safe.
+     */
+    private void repairOptionPeeks(long ownerUserId, int year) {
+        List<RhIndividualMarginPeek> peeks = peekRepository
+                .findByOwnerUserIdAndAccountSuffixAndSnapshotDateBetweenOrderByCapturedAtAsc(
+                        ownerUserId, ACCOUNT_SUFFIX, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+        Map<String, BigDecimal> ratios = null;
+        for (RhIndividualMarginPeek peek : peeks) {
+            BigDecimal options = peek.getOptionsValue();
+            if (options == null || options.signum() == 0 || peek.getCapturedAt() == null || peek.getPortfolioValue() == null) {
+                continue;
+            }
+            BigDecimal withoutOptions = RobinhoodIndividualMarginMath.nullToZero(peek.getCashBalance())
+                    .add(RobinhoodIndividualMarginMath.nullToZero(peek.getEquityMarketValue()));
+            boolean optionsLeftOut =
+                    peek.getPortfolioValue().subtract(withoutOptions).abs().compareTo(new BigDecimal("1.00")) < 0;
+            BigDecimal maintenance = peek.getMaintenanceRequirement();
+            if (RobinhoodIndividualMarginMath.MAINTENANCE_SOURCE_POSITIONS.equals(peek.getMaintenanceSource())) {
+                if (ratios == null) {
+                    ratios = new LinkedHashMap<>();
+                    ratioRepository
+                            .findByOwnerUserIdAndAccountSuffixOrderBySymbolAsc(ownerUserId, ACCOUNT_SUFFIX)
+                            .forEach(r -> ratios.put(r.getSymbol(), r.getRatioPercent()));
+                }
+                List<RobinhoodRhHoldingDto> holdings = snapshotRepository
+                        .findByOwnerUserIdAndAccountSuffixAndSnapshotAtAndCaptureKind(
+                                ownerUserId, ACCOUNT_SUFFIX, peek.getCapturedAt(), peek.getCaptureKind())
+                        .stream()
+                        .findFirst()
+                        .map(this::readHoldings)
+                        .orElse(List.of());
+                var lines = RobinhoodMarginBreakdown.lines(holdings, ratios);
+                if (!lines.isEmpty()) {
+                    maintenance = RobinhoodMarginBreakdown.total(lines);
+                } else if (optionsLeftOut && maintenance != null && maintenance.compareTo(options) >= 0) {
+                    maintenance = maintenance.subtract(options);
+                }
+            }
+            BigDecimal portfolio = optionsLeftOut ? peek.getPortfolioValue().add(options) : peek.getPortfolioValue();
+            maintenance = RobinhoodIndividualMarginMath.scaleMoney(maintenance);
+            if (portfolio.compareTo(peek.getPortfolioValue()) == 0
+                    && maintenance.compareTo(RobinhoodIndividualMarginMath.scaleMoney(peek.getMaintenanceRequirement())) == 0) {
+                continue;
+            }
+            BigDecimal buffer = RobinhoodIndividualMarginMath.bufferAmount(portfolio, maintenance);
+            BigDecimal bufferPct = RobinhoodIndividualMarginMath.bufferPercent(buffer, portfolio);
+            peek.setPortfolioValue(RobinhoodIndividualMarginMath.scaleMoney(portfolio));
+            peek.setMaintenanceRequirement(maintenance);
+            peek.setBufferAmount(buffer);
+            peek.setBufferPercent(bufferPct);
+            peek.setNearCall(RobinhoodIndividualMarginMath.nearCall(bufferPct));
+            peek.setRiskStatus(RobinhoodIndividualMarginMath.riskStatus(bufferPct));
+            peekRepository.save(peek);
+        }
+    }
+
+    private List<RobinhoodRhHoldingDto> readHoldings(RobinhoodRhDailySnapshot row) {
+        if (row.getHoldingsJson() == null || row.getHoldingsJson().isBlank()) {
+            return List.of();
+        }
+        try {
+            return RobinhoodRhHoldingValues.normalizeStoredSnapshotHoldings(
+                    objectMapper.readValue(row.getHoldingsJson(), new TypeReference<List<RobinhoodRhHoldingDto>>() {}));
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     private void backfillScheduled(long ownerUserId, int year) {
@@ -183,7 +260,10 @@ public class RobinhoodIndividualMarginWatchService {
                         r.maintenanceRequirement(), r.totalMarketValue(), acct.equityMarketValue()))
                 .orElse(null);
         BigDecimal portfolio = RobinhoodMarginCalibration.consistentPortfolio(
-                acct.totalAccountValue(), acct.equityMarketValue(), acct.cashBalance());
+                acct.totalAccountValue(),
+                acct.equityMarketValue(),
+                margin == null ? null : margin.optionsValue(),
+                acct.cashBalance());
         return persistComputed(
                 ownerUserId,
                 capturedAt,

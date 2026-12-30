@@ -50,14 +50,15 @@ public final class RobinhoodMarginCalibration {
     }
 
     /**
-     * Account value that agrees with the equity and cash beside it. A stored total that is off by more than a
-     * few dollars came from a different pull, so equity plus cash is used instead.
+     * Account value that agrees with the equity, options and cash beside it. A stored total that is off by more
+     * than a few dollars came from a different pull, so equity plus options plus cash is used instead.
      */
-    public static BigDecimal consistentPortfolio(BigDecimal storedTotal, BigDecimal equity, BigDecimal cash) {
+    public static BigDecimal consistentPortfolio(
+            BigDecimal storedTotal, BigDecimal equity, BigDecimal options, BigDecimal cash) {
         if (equity == null || cash == null) {
             return storedTotal;
         }
-        BigDecimal sum = equity.add(cash);
+        BigDecimal sum = equity.add(cash).add(options == null ? BigDecimal.ZERO : options);
         if (storedTotal != null && storedTotal.subtract(sum).abs().compareTo(CONSISTENT_WITHIN) <= 0) {
             return storedTotal;
         }

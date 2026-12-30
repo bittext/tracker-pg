@@ -25,7 +25,7 @@ final class MarketsJourneyLiveNet {
 
     private static final DateTimeFormatter MONTH_LABEL = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US);
     private static final DateTimeFormatter AS_OF_LABEL = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
-    private static final List<String> ACCOUNT_ORDER = List.of("3370", "3550", "4123", "8696", "2835", "0440");
+    private static final List<String> ACCOUNT_ORDER = List.of("3370", "3550", "2835", "8696", "4123", "0440");
 
     record AccountSlice(String suffix, String label, BigDecimal value) {}
 

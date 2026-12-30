@@ -18,8 +18,11 @@ import java.util.Map;
 public final class RobinhoodMarginBreakdown {
 
     public static final BigDecimal DEFAULT_STOCK_RATIO_PERCENT = new BigDecimal("30.00");
-    /** Assumption: a long option is fully paid for, so its requirement is its value. Not confirmed with Robinhood. */
-    public static final BigDecimal DEFAULT_OPTION_RATIO_PERCENT = new BigDecimal("100.00");
+    /**
+     * A long option is paid in full when it is bought, so it adds no maintenance requirement; its value still
+     * counts toward the account. Short options are not covered here.
+     */
+    public static final BigDecimal DEFAULT_OPTION_RATIO_PERCENT = new BigDecimal("0.00");
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 

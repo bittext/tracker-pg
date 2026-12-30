@@ -5,7 +5,8 @@
       <p class="muted ms__lead">
         Progress of the Individual brokerage account through each major mark — $20k, $50k, $100k and on. A milestone is
         reached the first time an official 9:00 PM CT close (or a live capture) is at or above the line. Account value
-        includes any money you deposit, not just market gains.
+        includes any money you deposit, not just market gains. A milestone counts as reached again only after the
+        account has dropped 10% below it.
       </p>
     </div>
     <button mat-stroked-button type="button" (click)="load()" [disabled]="loading">
@@ -95,7 +96,7 @@
             </span>
             <strong class="ms__amount">{{ m.amount | currency: 'USD' : 'symbol' : '1.0-0' }}</strong>
             <span class="ms__status">
-              {{ m.status === 'reached' ? 'Reached' : m.status === 'next' ? 'Next up' : 'Ahead' }}
+              {{ m.status === 'reached' ? (m.reaches.length > 1 ? 'Reached ' + m.reaches.length + '×' : 'Reached') : m.status === 'next' ? 'Next up' : 'Ahead' }}
             </span>
           </div>
 
@@ -108,10 +109,35 @@
               @if (m.daysFromPrevious != null) {
                 · {{ m.daysFromPrevious }} days after the previous milestone
               }
-              @if (m.slippedCloses > 0) {
-                · {{ m.slippedCloses }} close{{ m.slippedCloses === 1 ? '' : 's' }} since then finished back under it
-              }
             </p>
+            @if (lastReach(m); as last) {
+              <p class="ms__standing" [class.ms__standing--below]="last.fellOn">
+                @if (last.fellOn) {
+                  Back below since {{ last.fellOn | date: 'MMM d, y' }}
+                } @else {
+                  Holding this milestone for {{ last.heldDays }} day{{ last.heldDays === 1 ? '' : 's' }}
+                }
+              </p>
+            }
+            @if (m.reaches.length > 1) {
+              <details class="ms__history">
+                <summary>Show each time it was reached</summary>
+                <ol class="ms__reaches">
+                  @for (r of m.reaches; track r.date; let i = $index) {
+                    <li>
+                      <strong>{{ i + 1 }}. {{ r.date | date: 'MMM d, y' }}</strong> at {{ r.value | currency }}
+                      <span class="muted">
+                        @if (r.fellOn) {
+                          Held {{ r.heldDays }} day{{ r.heldDays === 1 ? '' : 's' }}, fell below {{ r.fellOn | date: 'MMM d, y' }}
+                        } @else {
+                          Still holding, {{ r.heldDays }} day{{ r.heldDays === 1 ? '' : 's' }} so far
+                        }
+                      </span>
+                    </li>
+                  }
+                </ol>
+              </details>
+            }
           } @else if (m.status === 'next') {
             <div class="ms__bar" role="progressbar" [attr.aria-valuenow]="m.progressPct" aria-valuemin="0" aria-valuemax="100">
               <span class="ms__bar-fill" [style.width.%]="m.progressPct"></span>

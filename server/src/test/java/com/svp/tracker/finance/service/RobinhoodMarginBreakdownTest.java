@@ -48,14 +48,15 @@ class RobinhoodMarginBreakdownTest {
     }
 
     @Test
-    void optionsAreTreatedAsFullyPaid() {
+    void longOptionsAddNoRequirement() {
         RobinhoodRhHoldingDto call = new RobinhoodRhHoldingDto(
                 "MU", "option", new BigDecimal("2"), null, null, new BigDecimal("1500.00"), null, null, null,
                 null, "MU", "call", new BigDecimal("800"), LocalDate.of(2026, 12, 18));
         List<RobinhoodMarginPositionLineDto> lines = RobinhoodMarginBreakdown.lines(List.of(call), Map.of("MU", new BigDecimal("30")));
         assertEquals("OPTION", lines.get(0).kind());
         assertEquals("MU 2026-12-18 800 CALL", lines.get(0).symbol());
-        assertEquals(new BigDecimal("1500.00"), lines.get(0).requirement());
+        assertEquals(new BigDecimal("0.00"), lines.get(0).requirement());
+        assertEquals(new BigDecimal("0.00"), RobinhoodMarginBreakdown.total(lines));
     }
 
     @Test

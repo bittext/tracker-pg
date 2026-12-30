@@ -512,7 +512,7 @@ public class RobinhoodRhDailyTrackerService {
         RobinhoodRhDailySnapshot prior = RobinhoodRhDailySnapshotCompare.findPriorSnapshot(
                         snapshotRepository, ownerUserId, row.getAccountSuffix(), row.getSnapshotAt())
                 .orElse(null);
-        return toDetailDto(row, prior);
+        return toDetailDto(row, skipIncomplete(prior));
     }
 
     /**
@@ -1101,19 +1101,22 @@ public class RobinhoodRhDailyTrackerService {
         if (focus.getOwnerUserId() == null || focus.getAccountSuffix() == null || focus.getSnapshotDate() == null) {
             return List.of();
         }
-        List<RobinhoodRhDailySnapshot> dayRows =
-                snapshotRepository.findByOwnerUserIdAndAccountSuffixAndSnapshotDateOrderBySnapshotAtAsc(
-                        focus.getOwnerUserId(), focus.getAccountSuffix(), focus.getSnapshotDate());
+        List<RobinhoodRhDailySnapshot> dayRows = snapshotRepository
+                .findByOwnerUserIdAndAccountSuffixAndSnapshotDateOrderBySnapshotAtAsc(
+                        focus.getOwnerUserId(), focus.getAccountSuffix(), focus.getSnapshotDate())
+                .stream()
+                .filter(r -> !isIncompleteCapture(r))
+                .toList();
         if (dayRows.isEmpty()) {
             return List.of();
         }
         Instant firstAt = dayRows.get(0).getSnapshotAt();
         RobinhoodRhDailySnapshot prior = firstAt == null
                 ? null
-                : snapshotRepository
+                : skipIncomplete(snapshotRepository
                         .findTopByOwnerUserIdAndAccountSuffixAndSnapshotAtLessThanOrderBySnapshotAtDesc(
                                 focus.getOwnerUserId(), focus.getAccountSuffix(), firstAt)
-                        .orElse(null);
+                        .orElse(null));
         List<RobinhoodRhDailyTradeDto> trades = dayTrades == null ? List.of() : dayTrades;
         boolean hasScheduled = dayRows.stream()
                 .anyMatch(r -> RobinhoodRhDailyCaptureKind.SCHEDULED.equals(r.getCaptureKind()));
@@ -1175,6 +1178,44 @@ public class RobinhoodRhDailyTrackerService {
         return out;
     }
 
+
+    /** Steps back past captures that were stored without Robinhood's portfolio totals. */
+    private RobinhoodRhDailySnapshot skipIncomplete(RobinhoodRhDailySnapshot prior) {
+        RobinhoodRhDailySnapshot current = prior;
+        for (int hops = 0; current != null && hops < 10 && isIncompleteCapture(current); hops++) {
+            current = snapshotRepository
+                    .findTopByOwnerUserIdAndAccountSuffixAndSnapshotAtLessThanOrderBySnapshotAtDesc(
+                            current.getOwnerUserId(), current.getAccountSuffix(), current.getSnapshotAt())
+                    .orElse(null);
+        }
+        return current;
+    }
+
+    private boolean isIncompleteCapture(RobinhoodRhDailySnapshot row) {
+        if (RobinhoodRhDailyCaptureKind.SCHEDULED.equals(row.getCaptureKind())
+                || row.getSnapshotAt() == null
+                || !positionsOnly(row)) {
+            return false;
+        }
+        return isIncompleteCapture(snapshotRepository.findByOwnerUserIdAndSnapshotAtAndCaptureKind(
+                row.getOwnerUserId(), row.getSnapshotAt(), row.getCaptureKind()));
+    }
+
+    /**
+     * A capture taken while Robinhood sent no portfolio totals: every account shows $0 cash and a total equal
+     * to its positions. It would read as a sudden drop and rebound, so the day's timeline leaves it out.
+     */
+    static boolean isIncompleteCapture(List<RobinhoodRhDailySnapshot> capture) {
+        return capture != null
+                && capture.size() > 1
+                && capture.stream().allMatch(RobinhoodRhDailyTrackerService::positionsOnly)
+                && capture.stream().anyMatch(r -> nullToZero(r.getTotalAccountValue()).signum() != 0);
+    }
+
+    private static boolean positionsOnly(RobinhoodRhDailySnapshot row) {
+        return nullToZero(row.getCashBalance()).signum() == 0
+                && nullToZero(row.getTotalAccountValue()).compareTo(nullToZero(row.getEquityMarketValue())) == 0;
+    }
 
     /** Holdings that explain an hour's swing: qty hops or mark moves of at least $1, largest first (cap 12). */
     static List<RobinhoodRhDailySnapshotHoldingDto> tapeHoldingMoves(List<RobinhoodRhDailySnapshotHoldingDto> deltas) {

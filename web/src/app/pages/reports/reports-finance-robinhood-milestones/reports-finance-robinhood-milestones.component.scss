@@ -228,6 +228,45 @@
   line-height: 1.4;
 }
 
+.ms__standing {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.ms__standing--below {
+  color: #b45309;
+}
+
+.ms__history {
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+}
+
+.ms__reaches {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-left: 0.55rem;
+    border-left: 2px solid #16a34a;
+    line-height: 1.4;
+  }
+
+  span {
+    display: block;
+  }
+}
+
 .ms__bar {
   height: 0.55rem;
   margin-top: 0.7rem;

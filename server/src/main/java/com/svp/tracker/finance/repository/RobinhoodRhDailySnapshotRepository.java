@@ -39,6 +39,9 @@ public interface RobinhoodRhDailySnapshotRepository extends JpaRepository<Robinh
 
     Optional<RobinhoodRhDailySnapshot> findByIdAndOwnerUserId(long id, long ownerUserId);
 
+    List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndAccountSuffixAndSnapshotAtAndCaptureKind(
+            long ownerUserId, String accountSuffix, Instant snapshotAt, String captureKind);
+
     List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndSnapshotAtAndCaptureKind(
             long ownerUserId, Instant snapshotAt, String captureKind);
 

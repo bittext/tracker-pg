@@ -35,9 +35,19 @@ class RobinhoodMarginCalibrationTest {
     void portfolioFallsBackToEquityPlusCashWhenTheStoredTotalDisagrees() {
         assertEquals(
                 d("27828.90"),
-                RobinhoodMarginCalibration.consistentPortfolio(d("30150.57"), d("69721.69"), d("-41892.79")));
+                RobinhoodMarginCalibration.consistentPortfolio(d("30150.57"), d("69721.69"), null, d("-41892.79")));
         assertEquals(
                 d("29505.87"),
-                RobinhoodMarginCalibration.consistentPortfolio(d("29505.87"), d("69721.69"), d("-40215.82")));
+                RobinhoodMarginCalibration.consistentPortfolio(d("29505.87"), d("69721.69"), null, d("-40215.82")));
+    }
+
+    @Test
+    void portfolioCountsOptions() {
+        assertEquals(
+                d("19663.39"),
+                RobinhoodMarginCalibration.consistentPortfolio(d("19663.39"), d("0.00"), d("19365.00"), d("298.39")));
+        assertEquals(
+                d("19663.39"),
+                RobinhoodMarginCalibration.consistentPortfolio(d("298.39"), d("0.00"), d("19365.00"), d("298.39")));
     }
 }

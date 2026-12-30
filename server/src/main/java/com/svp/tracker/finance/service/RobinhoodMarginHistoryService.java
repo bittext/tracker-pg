@@ -107,7 +107,7 @@ public class RobinhoodMarginHistoryService {
                                 + RobinhoodMarginBreakdown.DEFAULT_STOCK_RATIO_PERCENT.stripTrailingZeros().toPlainString()
                                 + "%. Options use "
                                 + RobinhoodMarginBreakdown.DEFAULT_OPTION_RATIO_PERCENT.stripTrailingZeros().toPlainString()
-                                + "% of value, which is an assumption.",
+                                + "%: long options are paid in full, so they add no requirement.",
                         "Buffer here is account value minus the requirement. Robinhood's own buffer figure can differ, so enter its readings to compare."),
                 utilization);
     }

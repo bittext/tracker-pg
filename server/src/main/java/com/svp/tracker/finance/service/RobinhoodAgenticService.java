@@ -2,6 +2,7 @@ package com.svp.tracker.finance.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svp.tracker.auth.repository.AppUserRepository;
 import com.svp.tracker.auth.security.CurrentUserService;
 import com.svp.tracker.config.RobinhoodAgenticProperties;
@@ -313,11 +314,46 @@ public class RobinhoodAgenticService {
                         u.getUsername(), RobinhoodAccountTrackerConfigService.suffixesFromAgenticSyncResult(syncResult)));
     }
 
+    /**
+     * Robinhood sometimes answers get_portfolio without totals. Saving that would store $0 cash and an account
+     * value made of positions alone, so the account keeps its last good totals instead.
+     */
+    static JsonNode keepLastGoodPortfolios(ObjectMapper mapper, String previousJson, JsonNode fresh) {
+        if (fresh == null || !fresh.isObject() || previousJson == null || previousJson.isBlank()) {
+            return fresh;
+        }
+        JsonNode previous;
+        try {
+            previous = mapper.readTree(previousJson);
+        } catch (Exception e) {
+            return fresh;
+        }
+        if (previous == null || !previous.isObject()) {
+            return fresh;
+        }
+        ObjectNode merged = fresh.deepCopy();
+        fresh.fieldNames().forEachRemaining(account -> {
+            JsonNode before = previous.get(account);
+            if (!RobinhoodRhAccountsTrackService.hasPortfolioTotals(fresh.get(account))
+                    && RobinhoodRhAccountsTrackService.hasPortfolioTotals(before)) {
+                log.warn("Robinhood returned no portfolio totals for an account; keeping the last good ones.");
+                JsonNode kept = before.deepCopy();
+                JsonNode meta = fresh.get(account).get("_account");
+                if (kept instanceof ObjectNode node && meta != null) {
+                    node.set("_account", meta);
+                }
+                merged.set(account, kept);
+            }
+        });
+        return merged;
+    }
+
     private void persistSyncResult(RobinhoodAgenticConnection conn, JsonNode result, Instant syncedAt) throws Exception {
         String agenticNum = textOrNull(result.get("agentic_account_number"));
         conn.setAgenticAccountNumber(agenticNum);
         conn.setAgenticNickname(textOrNull(result.get("agentic_nickname")));
-        conn.setPortfolioJson(objectMapper.writeValueAsString(result.get("portfolios")));
+        conn.setPortfolioJson(objectMapper.writeValueAsString(
+                keepLastGoodPortfolios(objectMapper, conn.getPortfolioJson(), result.get("portfolios"))));
         conn.setLastSyncAt(syncedAt);
         conn.setLastSyncStatus("ok");
         conn.setLastSyncMessage(buildSyncMessage(result));

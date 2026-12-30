@@ -808,6 +808,12 @@ public class RobinhoodRhAccountsTrackService {
         return RobinhoodRhDailyTrackerAccountPolicy.displayLabel(suffix);
     }
 
+    /** True when a synced portfolio carries Robinhood's account totals rather than an error or empty reply. */
+    static boolean hasPortfolioTotals(JsonNode portfolioNode) {
+        PortfolioTotals totals = parsePortfolio(portfolioNode);
+        return totals.totalValue != null || totals.cash != null || totals.equityValue != null;
+    }
+
     private static PortfolioTotals parsePortfolio(JsonNode portfolioNode) {
         if (portfolioNode == null || portfolioNode.isNull()) {
             return PortfolioTotals.empty();

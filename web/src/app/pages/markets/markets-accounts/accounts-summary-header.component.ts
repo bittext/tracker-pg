@@ -31,7 +31,7 @@ interface SummaryRow {
 }
 
 /** Display order of the account cards; any account not listed follows in report order. */
-const ACCOUNT_ORDER = ['3370', '3550', '8696', '4123', '2835'];
+const ACCOUNT_ORDER = ['3370', '3550', '2835', '8696', '4123'];
 
 /**
  * All-accounts scoreboard. Each account card selects which account's full details the page shows below;
@@ -713,7 +713,7 @@ export class AccountsSummaryHeaderComponent implements OnInit {
     });
   }
 
-  /** One row per account the Daily Tracker follows: Individual, Agentic, Ammu's, Managed, Roth IRA, then the rest. */
+  /** One row per account the Daily Tracker follows: Individual, Agentic, Roth IRA, Ammu's, Managed, then the rest. */
   rows(): SummaryRow[] {
     const figures = this.balances?.yearBalance?.accounts ?? [];
     const columns = [...(this.daily?.accounts ?? [])];
