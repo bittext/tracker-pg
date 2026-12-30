@@ -74,7 +74,8 @@ public class RobinhoodIndividualMarginWatchService {
     private final WebProperties webProperties;
     private final MemberProfileRepository memberProfileRepository;
     private final OutboundEmailSender outboundEmailSender;
-    private final ObjectMapper objectMapper;
+    /** Spring Boot 4 does not expose an ObjectMapper bean; local mapper for snapshot holdings JSON. */
+    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
 
     @Transactional
     public RobinhoodIndividualMarginWatchDto watch(int year, boolean sync) {
