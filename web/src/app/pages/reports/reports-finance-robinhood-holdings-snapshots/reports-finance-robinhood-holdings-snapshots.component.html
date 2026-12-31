@@ -1,0 +1,179 @@
+<section class="rh-hold" aria-labelledby="rh-hold-heading">
+  <header class="rh-hold__head">
+    <div>
+      <p class="rh-hold__eyebrow">Robinhood · All accounts</p>
+      <h2 id="rh-hold-heading" class="rh-hold__title">Holdings at each start</h2>
+      <p class="rh-hold__lead">
+        What every account held at 12 midnight Central when a month or year began. Each picture stays saved here.
+      </p>
+    </div>
+    <div class="rh-hold__toolbar">
+      <mat-form-field appearance="outline" class="rh-hold__year" subscriptSizing="dynamic">
+        <mat-label>Year</mat-label>
+        <mat-select [(ngModel)]="reportYear" name="rhHoldYear" (selectionChange)="load()">
+          @for (y of yearChoices; track y) {
+            <mat-option [value]="y">{{ y }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button mat-stroked-button type="button" (click)="load()" [disabled]="loading">
+        @if (loading) {
+          <mat-spinner diameter="18" />
+        } @else {
+          <mat-icon>refresh</mat-icon>
+        }
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  @if (loading && !data) {
+    <div class="rh-hold__loading">
+      <mat-spinner diameter="28" />
+      <p>Saving and reading the opening holdings…</p>
+    </div>
+  } @else if (data; as d) {
+    <p class="rh-hold__note">{{ d.note }}</p>
+
+    @if (!periods(d).length) {
+      <p class="rh-hold__empty">No month-start or year-start holdings are saved for {{ d.year }} yet.</p>
+    } @else {
+      <div class="rh-hold__starts" role="listbox" aria-label="Month and year starts">
+        @for (period of periods(d); track key(period)) {
+          <button
+            type="button"
+            class="rh-hold__start"
+            role="option"
+            [class.rh-hold__start--year]="period.periodKind === 'YEAR'"
+            [class.rh-hold__start--active]="key(period) === selectedKey"
+            [attr.aria-selected]="key(period) === selectedKey"
+            (click)="select(period)"
+          >
+            <span>{{ period.title }}</span>
+            <strong>{{ period.combinedValue | currency }}</strong>
+            <small>{{ period.holdingCount }} position{{ period.holdingCount === 1 ? '' : 's' }}</small>
+          </button>
+        }
+      </div>
+
+      @if (selected(); as period) {
+        <section class="rh-hold__hero" aria-label="Combined holdings at this start">
+          <article class="rh-hold__kpi rh-hold__kpi--primary">
+            <span>Combined value</span>
+            <strong>{{ period.combinedValue | currency }}</strong>
+            <small>{{ period.sourceNote }}</small>
+          </article>
+          <article class="rh-hold__kpi">
+            <span>Cash</span>
+            <strong>{{ period.combinedCash | currency }}</strong>
+            <small>Across the accounts saved for this start</small>
+          </article>
+          <article class="rh-hold__kpi">
+            <span>Open positions</span>
+            <strong>{{ period.holdingCount }}</strong>
+            <small>{{ period.accounts.length }} account{{ period.accounts.length === 1 ? '' : 's' }}</small>
+          </article>
+        </section>
+
+        @for (account of period.accounts; track account.accountSuffix) {
+          <article class="rh-hold__account">
+            <header class="rh-hold__account-head">
+              <div>
+                <h3>{{ account.label }}</h3>
+                <p>{{ account.sourceNote }} · ••••{{ account.accountSuffix }}</p>
+              </div>
+              <dl>
+                <div>
+                  <dt>Value</dt>
+                  <dd>{{ account.totalAccountValue | currency }}</dd>
+                </div>
+                <div>
+                  <dt>Cash</dt>
+                  <dd>{{ account.cashBalance | currency }}</dd>
+                </div>
+                <div>
+                  <dt>Holdings</dt>
+                  <dd>{{ account.holdingsMarketValue | currency }}</dd>
+                </div>
+              </dl>
+            </header>
+
+            @if (!account.holdings.length) {
+              <p class="rh-hold__cash-only">No open positions. This account was cash only.</p>
+            } @else {
+              <div class="rh-hold__table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Holding</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Avg cost</th>
+                      <th class="num">Price</th>
+                      <th class="num">Market value</th>
+                      <th class="num">Unrealized</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (holding of account.holdings; track holding.symbol + (holding.detail ?? '') + holding.name) {
+                      <tr>
+                        <td>
+                          <strong>{{ holding.name }}</strong>
+                          @if (holding.detail) {
+                            <small>{{ holding.detail }}</small>
+                          }
+                        </td>
+                        <td class="num">{{ holding.quantity | number: '1.0-4' }}</td>
+                        <td class="num">{{ holding.averageBuyPrice != null ? (holding.averageBuyPrice | currency) : '—' }}</td>
+                        <td class="num">{{ holding.currentUnitPrice != null ? (holding.currentUnitPrice | currency) : '—' }}</td>
+                        <td class="num">{{ holding.marketValue != null ? (holding.marketValue | currency) : '—' }}</td>
+                        <td
+                          class="num"
+                          [class.rh-hold__gain]="isGain(holding.unrealizedPnL)"
+                          [class.rh-hold__loss]="isLoss(holding.unrealizedPnL)"
+                        >
+                          {{ holding.unrealizedPnL != null ? (holding.unrealizedPnL | currency) : '—' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="rh-hold__cards">
+                @for (holding of account.holdings; track holding.symbol + (holding.detail ?? '') + holding.name) {
+                  <div class="rh-hold__card">
+                    <div>
+                      <strong>{{ holding.name }}</strong>
+                      @if (holding.detail) {
+                        <small>{{ holding.detail }}</small>
+                      }
+                    </div>
+                    <dl>
+                      <div>
+                        <dt>Qty</dt>
+                        <dd>{{ holding.quantity | number: '1.0-4' }}</dd>
+                      </div>
+                      <div>
+                        <dt>Value</dt>
+                        <dd>{{ holding.marketValue != null ? (holding.marketValue | currency) : '—' }}</dd>
+                      </div>
+                      <div>
+                        <dt>Unrealized</dt>
+                        <dd
+                          [class.rh-hold__gain]="isGain(holding.unrealizedPnL)"
+                          [class.rh-hold__loss]="isLoss(holding.unrealizedPnL)"
+                        >
+                          {{ holding.unrealizedPnL != null ? (holding.unrealizedPnL | currency) : '—' }}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                }
+              </div>
+            }
+          </article>
+        }
+      }
+    }
+  }
+</section>

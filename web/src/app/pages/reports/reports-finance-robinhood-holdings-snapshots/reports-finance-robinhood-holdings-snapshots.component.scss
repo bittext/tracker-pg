@@ -1,0 +1,302 @@
+.rh-hold {
+  --hold-muted: var(--app-text-muted, #6b7280);
+  --hold-border: var(--app-border, rgba(15, 23, 42, 0.1));
+  --hold-surface: var(--app-surface, #fff);
+  --hold-gain: var(--app-color-success, #15803d);
+  --hold-loss: var(--mat-sys-error, #b3261e);
+  padding: 0.15rem 0.05rem 1.4rem;
+  color: var(--app-text, #0f172a);
+}
+
+.rh-hold__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem 1.25rem;
+}
+
+.rh-hold__eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--hold-muted);
+}
+
+.rh-hold__title {
+  margin: 0 0 0.35rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.rh-hold__lead,
+.rh-hold__note,
+.rh-hold__empty {
+  margin: 0;
+  max-width: 42rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--hold-muted);
+}
+
+.rh-hold__note,
+.rh-hold__empty {
+  margin-top: 0.9rem;
+}
+
+.rh-hold__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.rh-hold__year {
+  width: 7.5rem;
+}
+
+.rh-hold__loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 0;
+  color: var(--hold-muted);
+}
+
+.rh-hold__starts {
+  display: flex;
+  gap: 0.55rem;
+  margin: 1rem 0 0.85rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+}
+
+.rh-hold__start {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 9.5rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--hold-border);
+  border-radius: 14px;
+  background: var(--hold-surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rh-hold__start span,
+.rh-hold__start small {
+  color: var(--hold-muted);
+  font-size: 0.74rem;
+}
+
+.rh-hold__start strong {
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rh-hold__start--year {
+  border-color: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 35%, var(--hold-border));
+}
+
+.rh-hold__start--active {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 12%, var(--hold-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 28%, transparent);
+}
+
+.rh-hold__hero {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.rh-hold__kpi,
+.rh-hold__account {
+  border: 1px solid var(--hold-border);
+  border-radius: 18px;
+  background: var(--hold-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.rh-hold__kpi {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.1rem;
+}
+
+.rh-hold__kpi--primary {
+  border-color: transparent;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 14%, var(--hold-surface)),
+    var(--hold-surface) 78%
+  );
+}
+
+.rh-hold__kpi span,
+.rh-hold__kpi small,
+.rh-hold__account-head p,
+.rh-hold__account dt,
+.rh-hold__card dt,
+.rh-hold__card small,
+td small {
+  color: var(--hold-muted);
+}
+
+.rh-hold__kpi span {
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.rh-hold__kpi strong {
+  margin-top: 0.35rem;
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rh-hold__kpi small {
+  margin-top: 0.4rem;
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+.rh-hold__account {
+  padding: 1rem 1.05rem 0.9rem;
+  margin-bottom: 0.75rem;
+}
+
+.rh-hold__account-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.rh-hold__account h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.rh-hold__account-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+}
+
+.rh-hold__account-head dl,
+.rh-hold__card dl {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+}
+
+.rh-hold__account dt,
+.rh-hold__card dt {
+  font-size: 0.7rem;
+}
+
+.rh-hold__account dd,
+.rh-hold__card dd {
+  margin: 0.1rem 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.rh-hold__cash-only {
+  margin: 0;
+  color: var(--hold-muted);
+  font-size: 0.88rem;
+}
+
+.rh-hold__table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+th,
+td {
+  padding: 0.55rem 0.4rem;
+  border-top: 1px solid var(--hold-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--hold-muted);
+}
+
+td strong,
+td small {
+  display: block;
+}
+
+td small {
+  margin-top: 0.1rem;
+  font-size: 0.74rem;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rh-hold__gain {
+  color: var(--hold-gain);
+}
+
+.rh-hold__loss {
+  color: var(--hold-loss);
+}
+
+.rh-hold__cards {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .rh-hold__hero {
+    grid-template-columns: 1fr;
+  }
+
+  .rh-hold__table-wrap {
+    display: none;
+  }
+
+  .rh-hold__cards {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .rh-hold__card {
+    padding: 0.7rem 0.75rem;
+    border: 1px solid var(--hold-border);
+    border-radius: 12px;
+  }
+
+  .rh-hold__card small {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.74rem;
+  }
+
+  .rh-hold__card dl {
+    margin-top: 0.55rem;
+    justify-content: space-between;
+  }
+}

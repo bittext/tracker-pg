@@ -43,6 +43,7 @@ import com.svp.tracker.finance.dto.RobinhoodRhDailyTrackerRefreshHintDto;
 import com.svp.tracker.finance.dto.RobinhoodExecutedTradesDto;
 import com.svp.tracker.finance.dto.RobinhoodQuarterlyStatementsDto;
 import com.svp.tracker.finance.dto.RobinhoodRhPeriodBalancesDto;
+import com.svp.tracker.finance.dto.RobinhoodRhPeriodHoldingsReportDto;
 import com.svp.tracker.finance.dto.RobinhoodYtdCheckDto;
 import com.svp.tracker.finance.dto.RhDailyTrackerAccountAlertSaveRequestDto;
 import com.svp.tracker.finance.dto.RhDailyTrackerAccountAlertsDto;
@@ -65,6 +66,7 @@ import com.svp.tracker.finance.service.RobinhoodAgenticService;
 import com.svp.tracker.finance.service.RobinhoodExecutedTradesService;
 import com.svp.tracker.finance.service.RobinhoodQuarterlyStatementsService;
 import com.svp.tracker.finance.service.RobinhoodRhPeriodBalancesService;
+import com.svp.tracker.finance.service.RobinhoodRhPeriodHoldingsService;
 import com.svp.tracker.finance.service.RobinhoodCsvImportService;
 import com.svp.tracker.finance.service.RobinhoodFinanceService;
 import com.svp.tracker.finance.service.StockNewsService;
@@ -104,6 +106,7 @@ public class FinanceController {
     private final RobinhoodRhAccountsTrackService rhAccountsTrackService;
     private final RobinhoodRhDailyTrackerService rhDailyTrackerService;
     private final RobinhoodRhPeriodBalancesService rhPeriodBalancesService;
+    private final RobinhoodRhPeriodHoldingsService rhPeriodHoldingsService;
     private final RobinhoodQuarterlyStatementsService rhQuarterlyStatementsService;
     private final RobinhoodExecutedTradesService rhExecutedTradesService;
     private final RobinhoodWeeklyProgressService rhWeeklyProgressService;
@@ -211,6 +214,14 @@ public class FinanceController {
         validateYear(year);
         log.info("GET /api/finance/robinhood/daily-tracker/period-balances year={}", year);
         return rhPeriodBalancesService.build(year);
+    }
+
+    /** Holdings of every tracked account at 12 midnight Central on each month start and year start. */
+    @GetMapping("/holdings-snapshots")
+    public RobinhoodRhPeriodHoldingsReportDto holdingsSnapshots(@RequestParam(name = "year") int year) {
+        validateYear(year);
+        log.info("GET /api/finance/robinhood/holdings-snapshots year={}", year);
+        return rhPeriodHoldingsService.load(year);
     }
 
     /** Quarterly income, performance and cash flow statements for the tracked Robinhood accounts. */

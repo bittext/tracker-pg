@@ -30,6 +30,7 @@ public class RobinhoodRhDailySnapshotScheduler {
     private final RobinhoodAgenticService agenticService;
     private final RobinhoodRhDailyTrackerService dailyTrackerService;
     private final RobinhoodCashIoDailyService cashIoDailyService;
+    private final RobinhoodRhPeriodHoldingsService periodHoldingsService;
 
     @EventListener(ApplicationReadyEvent.class)
     public void logSchedulerRegistration() {
@@ -72,6 +73,10 @@ public class RobinhoodRhDailySnapshotScheduler {
                     cashIoDailyService.captureForOwner(conn.getOwnerUserId());
                 } else {
                     dailyTrackerService.captureIntradaySnapshotsForOwner(conn.getOwnerUserId(), snapshotAt);
+                }
+                ZonedDateTime local = ZonedDateTime.ofInstant(snapshotAt, zone);
+                if (local.getHour() == 0 && local.getDayOfMonth() == 1) {
+                    periodHoldingsService.syncOwner(conn.getOwnerUserId());
                 }
                 log.info("RH daily snapshot ok for user {}", conn.getOwnerUserId());
             } catch (Exception e) {

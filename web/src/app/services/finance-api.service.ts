@@ -56,6 +56,7 @@ import {
   RobinhoodMarginReadingSaveRequestDto,
   RobinhoodIndividualMarginWatchDto,
   RobinhoodYtdCheckDto,
+  RobinhoodRhPeriodHoldingsReportDto,
   RobinhoodCsvImportResultDto,
   RobinhoodStocksSummaryDto,
   RobinhoodTransactionsDto,
@@ -388,6 +389,12 @@ export class FinanceApiService {
 
   robinhoodYtdCheck(year: number) {
     return this.http.get<RobinhoodYtdCheckDto>(`${this.root}/ytd-check`, {
+      params: { year: String(year) },
+    });
+  }
+
+  robinhoodHoldingsSnapshots(year: number) {
+    return this.http.get<RobinhoodRhPeriodHoldingsReportDto>(`${this.root}/holdings-snapshots`, {
       params: { year: String(year) },
     });
   }

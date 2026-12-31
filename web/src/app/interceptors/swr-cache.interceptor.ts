@@ -11,6 +11,7 @@ import { SwrHttpCacheService } from '../services/swr-http-cache.service';
  */
 const CACHEABLE_PATHS: RegExp[] = [
   /\/api\/finance\/robinhood\/ytd-check$/,
+  /\/api\/finance\/robinhood\/holdings-snapshots$/,
   /\/api\/finance\/robinhood\/executed-trades$/,
   /\/api\/finance\/robinhood\/daily-tracker$/,
   /\/api\/finance\/robinhood\/daily-tracker\/period-balances$/,

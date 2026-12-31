@@ -44,7 +44,7 @@ public class AdminCronJobBuiltinCatalog {
             jobs.add(cron(
                     "finance.rh-daily-tracker.snapshot",
                     "Robinhood Daily Tracker capture",
-                    "Hourly account snapshots for Daily Tracker (9 PM CT close row).",
+                    "Hourly account snapshots for Daily Tracker (9 PM CT close row). At midnight on the 1st, saves month-start and year-start holdings.",
                     "Finance",
                     "finance.rh-daily-tracker.snapshot",
                     rhDailyTrackerProps.snapshotCron(),

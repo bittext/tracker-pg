@@ -3280,3 +3280,50 @@ export interface SecFilingImpactReviewDto {
   events: SecFilingImpactEventDto[];
   warnings: string[];
 }
+
+/** GET /api/finance/robinhood/holdings-snapshots */
+export interface RobinhoodRhPeriodHoldingsReportDto {
+  year: number;
+  firstSnapshotDate: string | null;
+  note: string;
+  yearStart: RobinhoodRhPeriodHoldingPeriodDto | null;
+  months: RobinhoodRhPeriodHoldingPeriodDto[];
+}
+
+export interface RobinhoodRhPeriodHoldingPeriodDto {
+  periodKind: 'MONTH' | 'YEAR' | string;
+  periodStart: string;
+  title: string;
+  sourceNote: string;
+  combinedValue: number;
+  combinedCash: number;
+  holdingCount: number;
+  accounts: RobinhoodRhPeriodHoldingAccountDto[];
+}
+
+export interface RobinhoodRhPeriodHoldingAccountDto {
+  accountSuffix: string;
+  label: string;
+  accountKind: string;
+  sourceDate: string;
+  openingBasis: string;
+  sourceNote: string;
+  totalAccountValue: number;
+  cashBalance: number;
+  equityMarketValue: number;
+  holdingsMarketValue: number;
+  holdings: RobinhoodRhPeriodHoldingDto[];
+}
+
+export interface RobinhoodRhPeriodHoldingDto {
+  name: string;
+  detail: string | null;
+  symbol: string;
+  positionType: string | null;
+  quantity: number | null;
+  averageBuyPrice: number | null;
+  currentUnitPrice: number | null;
+  marketValue: number | null;
+  costBasis: number | null;
+  unrealizedPnL: number | null;
+}

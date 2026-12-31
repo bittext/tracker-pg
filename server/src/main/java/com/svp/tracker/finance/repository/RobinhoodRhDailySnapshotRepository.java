@@ -5,6 +5,7 @@ import com.svp.tracker.finance.dto.RhMarginSnapshotMoneyRow;
 import com.svp.tracker.finance.dto.RhScheduledTotalRow;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -143,6 +144,12 @@ public interface RobinhoodRhDailySnapshotRepository extends JpaRepository<Robinh
 
     List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndSnapshotDateAndCaptureKind(
             long ownerUserId, LocalDate snapshotDate, String captureKind);
+
+    List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndCaptureKindOrderBySnapshotDateAscSnapshotAtAsc(
+            long ownerUserId, String captureKind);
+
+    List<RobinhoodRhDailySnapshot> findByOwnerUserIdAndSnapshotDateInOrderBySnapshotAtAsc(
+            long ownerUserId, Collection<LocalDate> snapshotDates);
 
     /** Scheduled closes for one suffix without holdings / trades JSON. */
     @Query(

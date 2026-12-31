@@ -98,6 +98,14 @@ import { UiLayoutService } from '../../services/ui-layout.service';
           >
             Margin
           </button>
+          <button
+            type="button"
+            class="insights-rail__view"
+            [class.insights-rail__view--active]="journalNav.analyticsTabIndex() === 11"
+            (click)="journalNav.openHoldingsSnapshots()"
+          >
+            Holdings
+          </button>
         </span>
       </div>
     }

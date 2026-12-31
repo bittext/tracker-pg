@@ -9,6 +9,7 @@ import { ReportsFinanceRobinhoodCryptoTrackerComponent } from '../reports-financ
 import { ReportsFinanceRobinhoodOwnershipHistoryComponent } from '../reports-finance-robinhood-ownership-history/reports-finance-robinhood-ownership-history.component';
 import { ReportsFinanceRobinhoodMarginWatchComponent } from '../reports-finance-robinhood-margin-watch/reports-finance-robinhood-margin-watch.component';
 import { ReportsFinanceRobinhoodYtdCheckComponent } from '../reports-finance-robinhood-ytd-check/reports-finance-robinhood-ytd-check.component';
+import { ReportsFinanceRobinhoodHoldingsSnapshotsComponent } from '../reports-finance-robinhood-holdings-snapshots/reports-finance-robinhood-holdings-snapshots.component';
 import { TradingJournalPanelComponent } from '../trading-journal-panel/trading-journal-panel.component';
 import { MarketsJourneyComponent } from '../../markets/markets-journey/markets-journey.component';
 import { InsightsRedesignRailComponent } from '../../../components/insights-redesign-rail/insights-redesign-rail.component';
@@ -30,6 +31,7 @@ import { UiLayout } from '../../../models/ui-layout.models';
     ReportsFinanceRobinhoodOwnershipHistoryComponent,
     ReportsFinanceRobinhoodMarginWatchComponent,
     ReportsFinanceRobinhoodYtdCheckComponent,
+    ReportsFinanceRobinhoodHoldingsSnapshotsComponent,
     TradingJournalPanelComponent,
     MarketsJourneyComponent,
     InsightsRedesignRailComponent,
