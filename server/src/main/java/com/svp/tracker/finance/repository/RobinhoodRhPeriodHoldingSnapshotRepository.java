@@ -15,4 +15,6 @@ public interface RobinhoodRhPeriodHoldingSnapshotRepository
 
     List<RobinhoodRhPeriodHoldingSnapshot> findByOwnerUserIdAndPeriodStartBetweenOrderByPeriodStartAscAccountSuffixAsc(
             long ownerUserId, LocalDate from, LocalDate to);
+
+    List<RobinhoodRhPeriodHoldingSnapshot> findByOwnerUserIdAndOpeningBasisNot(long ownerUserId, String openingBasis);
 }

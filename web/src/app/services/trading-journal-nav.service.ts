@@ -5,7 +5,7 @@ import { Injectable, signal } from '@angular/core';
 export class TradingJournalNavService {
   /**
    * Robinhood analytics mat-tab index:
-   * 0 Performance, 1 YTD, 2 Daily Tracker, 3 Trades, 4 Balances, 5 Ownership history, 6 Journal, 7 Crypto, 8 Roadmap, 9 Margin, 10 Milestones, 11 Holdings.
+   * 0 Performance, 1 YTD, 2 Daily Tracker, 3 Trades, 4 Balances, 5 Ownership history, 6 Journal, 7 Crypto, 8 Roadmap, 9 Margin, 10 Milestones.
    */
   readonly analyticsTabIndex = signal(0);
   /** Nested Trades tabs: 0 Ledger, 1 Realized P&L, 2 Tax desk. */
@@ -61,8 +61,12 @@ export class TradingJournalNavService {
     this.analyticsTabIndex.set(10);
   }
 
+  openBalances(): void {
+    this.analyticsTabIndex.set(4);
+  }
+
   openHoldingsSnapshots(): void {
-    this.analyticsTabIndex.set(11);
+    this.analyticsTabIndex.set(4);
   }
 
   consumeRequestedDate(): string | null {

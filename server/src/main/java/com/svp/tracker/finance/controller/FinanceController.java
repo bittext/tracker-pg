@@ -216,7 +216,7 @@ public class FinanceController {
         return rhPeriodBalancesService.build(year);
     }
 
-    /** Holdings of every tracked account at 12 midnight Central on each month start and year start. */
+    /** Holdings of every tracked account at 12 midnight Central on each month start and year start. Missing starts are N/A. */
     @GetMapping("/holdings-snapshots")
     public RobinhoodRhPeriodHoldingsReportDto holdingsSnapshots(@RequestParam(name = "year") int year) {
         validateYear(year);

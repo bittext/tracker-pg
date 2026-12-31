@@ -101,10 +101,10 @@ import { UiLayoutService } from '../../services/ui-layout.service';
           <button
             type="button"
             class="insights-rail__view"
-            [class.insights-rail__view--active]="journalNav.analyticsTabIndex() === 11"
-            (click)="journalNav.openHoldingsSnapshots()"
+            [class.insights-rail__view--active]="journalNav.analyticsTabIndex() === 4"
+            (click)="journalNav.openBalances()"
           >
-            Holdings
+            Balances
           </button>
         </span>
       </div>

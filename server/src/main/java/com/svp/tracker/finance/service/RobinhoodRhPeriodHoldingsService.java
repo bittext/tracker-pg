@@ -97,9 +97,24 @@ public class RobinhoodRhPeriodHoldingsService {
                     bySuffix,
                     midnightByStart.getOrDefault(monthStart, Map.of()));
         }
-        if (saved > 0) {
-            log.info("RH period holdings synced for user {}: {} account snapshot(s) written", ownerUserId, saved);
+        int removed = dropEstimatedRows(ownerUserId);
+        if (saved > 0 || removed > 0) {
+            log.info(
+                    "RH period holdings synced for user {}: {} account snapshot(s) written, {} estimated row(s) removed",
+                    ownerUserId,
+                    saved,
+                    removed);
         }
+    }
+
+    private int dropEstimatedRows(long ownerUserId) {
+        List<RobinhoodRhPeriodHoldingSnapshot> estimated = periodSnapshots.findByOwnerUserIdAndOpeningBasisNot(
+                ownerUserId, RobinhoodRhPeriodHoldingSnapshot.BASIS_MIDNIGHT);
+        if (estimated.isEmpty()) {
+            return 0;
+        }
+        periodSnapshots.deleteAll(estimated);
+        return estimated.size();
     }
 
     private Map<LocalDate, Map<String, List<RobinhoodRhDailySnapshot>>> midnightCaptures(
@@ -135,34 +150,39 @@ public class RobinhoodRhPeriodHoldingsService {
                 .findFirst()
                 .orElse(null);
 
-        RobinhoodRhPeriodHoldingPeriodDto yearStart = period(
-                RobinhoodRhPeriodHoldingSnapshot.KIND_YEAR,
-                from,
-                rows.stream()
-                        .filter(r -> RobinhoodRhPeriodHoldingSnapshot.KIND_YEAR.equals(r.getPeriodKind())
-                                && from.equals(r.getPeriodStart()))
-                        .toList());
+        LocalDate today = LocalDate.now(CENTRAL);
+        RobinhoodRhPeriodHoldingPeriodDto yearStart = year > today.getYear()
+                ? null
+                : period(
+                        RobinhoodRhPeriodHoldingSnapshot.KIND_YEAR,
+                        from,
+                        midnightRows(rows, RobinhoodRhPeriodHoldingSnapshot.KIND_YEAR, from));
 
         List<RobinhoodRhPeriodHoldingPeriodDto> months = new ArrayList<>();
-        for (int month = 1; month <= 12; month++) {
+        int lastMonth = year < today.getYear() ? 12 : year > today.getYear() ? 0 : today.getMonthValue();
+        for (int month = 1; month <= lastMonth; month++) {
             LocalDate start = LocalDate.of(year, month, 1);
-            List<RobinhoodRhPeriodHoldingSnapshot> monthRows = rows.stream()
-                    .filter(r -> RobinhoodRhPeriodHoldingSnapshot.KIND_MONTH.equals(r.getPeriodKind())
-                            && start.equals(r.getPeriodStart()))
-                    .toList();
-            RobinhoodRhPeriodHoldingPeriodDto period =
-                    period(RobinhoodRhPeriodHoldingSnapshot.KIND_MONTH, start, monthRows);
-            if (period != null) {
-                months.add(period);
-            }
+            months.add(period(
+                    RobinhoodRhPeriodHoldingSnapshot.KIND_MONTH,
+                    start,
+                    midnightRows(rows, RobinhoodRhPeriodHoldingSnapshot.KIND_MONTH, start)));
         }
 
         String note =
-                "Each start keeps the holdings captured at 12 midnight Central when the month or year began. "
+                "Each start shows holdings captured at 12 midnight Central. "
                         + "Saved captures begin "
                         + (firstSnapshot == null ? "when tracking starts" : DAY.format(firstSnapshot))
-                        + ". A start with no midnight capture uses the nearest earlier close, or the first close saved in the period.";
+                        + ". A start with no midnight capture is marked N/A.";
         return new RobinhoodRhPeriodHoldingsReportDto(year, firstSnapshot, note, yearStart, months);
+    }
+
+    private static List<RobinhoodRhPeriodHoldingSnapshot> midnightRows(
+            List<RobinhoodRhPeriodHoldingSnapshot> rows, String kind, LocalDate start) {
+        return rows.stream()
+                .filter(r -> kind.equals(r.getPeriodKind())
+                        && start.equals(r.getPeriodStart())
+                        && RobinhoodRhPeriodHoldingSnapshot.BASIS_MIDNIGHT.equals(r.getOpeningBasis()))
+                .toList();
     }
 
     private int savePeriod(
@@ -182,7 +202,11 @@ public class RobinhoodRhPeriodHoldingsService {
                     midnightBySuffix.get(suffix),
                     periodStart,
                     periodEndExclusive);
-            if (pick == null) {
+            if (pick == null || !RobinhoodRhPeriodHoldingSnapshot.BASIS_MIDNIGHT.equals(pick.basis())) {
+                periodSnapshots
+                        .findByOwnerUserIdAndPeriodKindAndPeriodStartAndAccountSuffix(
+                                ownerUserId, kind, periodStart, suffix)
+                        .ifPresent(periodSnapshots::delete);
                 continue;
             }
             RobinhoodRhDailySnapshot source = pick.snapshot();
@@ -290,7 +314,16 @@ public class RobinhoodRhPeriodHoldingsService {
     private RobinhoodRhPeriodHoldingPeriodDto period(
             String kind, LocalDate start, List<RobinhoodRhPeriodHoldingSnapshot> rows) {
         if (rows == null || rows.isEmpty()) {
-            return null;
+            return new RobinhoodRhPeriodHoldingPeriodDto(
+                    kind,
+                    start,
+                    title(kind, start),
+                    "N/A. No midnight holdings were saved for " + DAY.format(start) + ".",
+                    money(null),
+                    money(null),
+                    0,
+                    false,
+                    List.of());
         }
         List<RobinhoodRhPeriodHoldingAccountDto> accounts = rows.stream()
                 .sorted(Comparator.comparingInt((RobinhoodRhPeriodHoldingSnapshot r) -> accountRank(r.getAccountSuffix()))
@@ -312,6 +345,7 @@ public class RobinhoodRhPeriodHoldingsService {
                 money(combinedValue),
                 money(combinedCash),
                 holdingCount,
+                true,
                 accounts);
     }
 
@@ -514,46 +548,12 @@ public class RobinhoodRhPeriodHoldingsService {
     }
 
     private static String periodNote(String kind, LocalDate start, List<RobinhoodRhPeriodHoldingAccountDto> accounts) {
-        boolean anyFirst = accounts.stream()
-                .anyMatch(a -> RobinhoodRhPeriodHoldingSnapshot.BASIS_FIRST_AVAILABLE.equals(a.openingBasis()));
-        boolean allPrior = accounts.stream()
-                .allMatch(a -> RobinhoodRhPeriodHoldingSnapshot.BASIS_PRIOR_CLOSE.equals(a.openingBasis()));
-        boolean allFirst = accounts.stream()
-                .allMatch(a -> RobinhoodRhPeriodHoldingSnapshot.BASIS_FIRST_AVAILABLE.equals(a.openingBasis()));
-        boolean allMidnight = accounts.stream()
-                .allMatch(a -> RobinhoodRhPeriodHoldingSnapshot.BASIS_MIDNIGHT.equals(a.openingBasis()));
-        boolean anyMidnight = accounts.stream()
+        boolean midnight = accounts.stream()
                 .anyMatch(a -> RobinhoodRhPeriodHoldingSnapshot.BASIS_MIDNIGHT.equals(a.openingBasis()));
-        if (allMidnight) {
+        if (midnight) {
             return "Holdings from the capture nearest 12 midnight Central on " + DAY.format(start) + ".";
         }
-        if (anyMidnight) {
-            return "Accounts with a midnight capture show that picture. The others use the nearest earlier close, or the first close saved after "
-                    + DAY.format(start)
-                    + ".";
-        }
-        if (allPrior) {
-            LocalDate source = accounts.stream()
-                    .map(RobinhoodRhPeriodHoldingAccountDto::sourceDate)
-                    .max(LocalDate::compareTo)
-                    .orElse(start.minusDays(1));
-            return "No midnight capture was saved. Holdings are from the "
-                    + DAY.format(source)
-                    + " close, carried into "
-                    + DAY.format(start)
-                    + ".";
-        }
-        if (allFirst) {
-            return "No midnight capture or earlier close was saved for "
-                    + DAY.format(start)
-                    + ". Each account shows its first close saved after that date.";
-        }
-        if (anyFirst) {
-            return "Accounts already tracked use the close before "
-                    + DAY.format(start)
-                    + ". An account that started later shows its first saved close.";
-        }
-        return "Opening holdings for " + DAY.format(start) + ".";
+        return "N/A. No midnight holdings were saved for " + DAY.format(start) + ".";
     }
 
     private static String accountNote(RobinhoodRhPeriodHoldingSnapshot row) {

@@ -12,4 +12,5 @@ public record RobinhoodRhPeriodHoldingPeriodDto(
         BigDecimal combinedValue,
         BigDecimal combinedCash,
         int holdingCount,
+        boolean available,
         List<RobinhoodRhPeriodHoldingAccountDto> accounts) {}

@@ -2,10 +2,18 @@
   --hold-muted: var(--app-text-muted, #6b7280);
   --hold-border: var(--app-border, rgba(15, 23, 42, 0.1));
   --hold-surface: var(--app-surface, #fff);
-  --hold-gain: var(--app-color-success, #15803d);
-  --hold-loss: var(--mat-sys-error, #b3261e);
+  --hold-gain: #157a3a;
+  --hold-loss: #c0352b;
+  --hold-gain-bg: color-mix(in srgb, var(--hold-gain) 12%, var(--hold-surface));
+  --hold-loss-bg: color-mix(in srgb, var(--hold-loss) 12%, var(--hold-surface));
   padding: 0.15rem 0.05rem 1.4rem;
   color: var(--app-text, #0f172a);
+}
+
+.rh-hold--embedded {
+  margin-top: 1.6rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--hold-border);
 }
 
 .rh-hold__head {
@@ -27,7 +35,7 @@
 
 .rh-hold__title {
   margin: 0 0 0.35rem;
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -36,7 +44,7 @@
 .rh-hold__note,
 .rh-hold__empty {
   margin: 0;
-  max-width: 42rem;
+  max-width: 44rem;
   font-size: 0.92rem;
   line-height: 1.5;
   color: var(--hold-muted);
@@ -44,10 +52,11 @@
 
 .rh-hold__note,
 .rh-hold__empty {
-  margin-top: 0.9rem;
+  margin-top: 0.85rem;
 }
 
-.rh-hold__toolbar {
+.rh-hold__toolbar,
+.rh-hold__account-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -79,8 +88,8 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.15rem;
-  min-width: 9.5rem;
+  gap: 0.12rem;
+  min-width: 9.6rem;
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--hold-border);
   border-radius: 14px;
@@ -97,12 +106,16 @@
 }
 
 .rh-hold__start strong {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-variant-numeric: tabular-nums;
 }
 
 .rh-hold__start--year {
   border-color: color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 35%, var(--hold-border));
+}
+
+.rh-hold__start--na strong {
+  color: var(--hold-muted);
 }
 
 .rh-hold__start--active {
@@ -111,11 +124,28 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mat-sys-primary, #1a5f4a) 28%, transparent);
 }
 
+.rh-hold__missing {
+  padding: 1.1rem 1.15rem;
+  border: 1px dashed var(--hold-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--hold-muted) 6%, var(--hold-surface));
+}
+
+.rh-hold__missing strong {
+  font-size: 1.4rem;
+  color: var(--hold-muted);
+}
+
+.rh-hold__missing p {
+  margin: 0.35rem 0 0;
+  color: var(--hold-muted);
+}
+
 .rh-hold__hero {
   display: grid;
   grid-template-columns: 1.4fr repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.75rem;
 }
 
 .rh-hold__kpi,
@@ -143,8 +173,8 @@
 
 .rh-hold__kpi span,
 .rh-hold__kpi small,
-.rh-hold__account-head p,
-.rh-hold__account dt,
+.rh-hold__account-name small,
+.rh-hold__account-figures small,
 .rh-hold__card dt,
 .rh-hold__card small,
 td small {
@@ -169,52 +199,71 @@ td small {
   line-height: 1.4;
 }
 
-.rh-hold__account {
-  padding: 1rem 1.05rem 0.9rem;
-  margin-bottom: 0.75rem;
-}
-
-.rh-hold__account-head {
-  display: flex;
-  flex-wrap: wrap;
+.rh-hold__account-tools {
   justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  margin-bottom: 0.75rem;
+  margin: 0 0 0.65rem;
 }
 
-.rh-hold__account h3 {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
-.rh-hold__account-head p {
-  margin: 0.2rem 0 0;
-  font-size: 0.78rem;
-}
-
-.rh-hold__account-head dl,
-.rh-hold__card dl {
-  display: flex;
-  gap: 1rem;
-  margin: 0;
-}
-
-.rh-hold__account dt,
-.rh-hold__card dt {
-  font-size: 0.7rem;
-}
-
-.rh-hold__account dd,
-.rh-hold__card dd {
-  margin: 0.1rem 0 0;
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-
-.rh-hold__cash-only {
+.rh-hold__account-tools p {
   margin: 0;
   color: var(--hold-muted);
-  font-size: 0.88rem;
+  font-size: 0.82rem;
+}
+
+.rh-hold__account {
+  margin-bottom: 0.65rem;
+  overflow: hidden;
+}
+
+.rh-hold__account-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rh-hold__account-name,
+.rh-hold__account-figures span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.rh-hold__account-name strong {
+  font-size: 1.02rem;
+}
+
+.rh-hold__account-name small,
+.rh-hold__account-figures small {
+  font-size: 0.72rem;
+}
+
+.rh-hold__account-figures {
+  display: flex;
+  gap: 1rem;
+}
+
+.rh-hold__account-figures strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+
+.rh-hold__account-body {
+  padding: 0 1rem 0.95rem;
+}
+
+.rh-hold__cash-line,
+.rh-hold__cash-only {
+  margin: 0 0 0.55rem;
+  color: var(--hold-muted);
+  font-size: 0.84rem;
 }
 
 .rh-hold__table-wrap {
@@ -257,21 +306,42 @@ td small {
   white-space: nowrap;
 }
 
-.rh-hold__gain {
+.rh-hold .rh-hold__gain,
+.rh-hold small.rh-hold__gain,
+.rh-hold strong.rh-hold__gain,
+.rh-hold td.rh-hold__gain,
+.rh-hold dd.rh-hold__gain {
   color: var(--hold-gain);
+  font-weight: 650;
 }
 
-.rh-hold__loss {
+.rh-hold .rh-hold__loss,
+.rh-hold small.rh-hold__loss,
+.rh-hold strong.rh-hold__loss,
+.rh-hold td.rh-hold__loss,
+.rh-hold dd.rh-hold__loss {
   color: var(--hold-loss);
+  font-weight: 650;
+}
+
+.rh-hold__start small.rh-hold__gain,
+.rh-hold__kpi small.rh-hold__gain,
+td.rh-hold__gain {
+  background: transparent;
 }
 
 .rh-hold__cards {
   display: none;
 }
 
-@media (max-width: 720px) {
-  .rh-hold__hero {
+@media (max-width: 760px) {
+  .rh-hold__hero,
+  .rh-hold__account-toggle {
     grid-template-columns: 1fr;
+  }
+
+  .rh-hold__account-figures {
+    justify-content: space-between;
   }
 
   .rh-hold__table-wrap {
@@ -296,7 +366,15 @@ td small {
   }
 
   .rh-hold__card dl {
-    margin-top: 0.55rem;
+    display: flex;
+    margin: 0.55rem 0 0;
     justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  .rh-hold__card dd {
+    margin: 0.1rem 0 0;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
   }
 }

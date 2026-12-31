@@ -14,6 +14,7 @@ import {
 } from '../../../models/finance.models';
 import { FinanceApiService } from '../../../services/finance-api.service';
 import { formatHttpErrorDetail } from '../../../util/http-error';
+import { ReportsFinanceRobinhoodHoldingsSnapshotsComponent } from '../reports-finance-robinhood-holdings-snapshots/reports-finance-robinhood-holdings-snapshots.component';
 
 @Component({
   selector: 'app-reports-finance-robinhood-period-balances',
@@ -29,6 +30,7 @@ import { formatHttpErrorDetail } from '../../../util/http-error';
     MatSnackBarModule,
     CurrencyPipe,
     DecimalPipe,
+    ReportsFinanceRobinhoodHoldingsSnapshotsComponent,
   ],
   templateUrl: './reports-finance-robinhood-period-balances.component.html',
   styleUrl: './reports-finance-robinhood-period-balances.component.scss',

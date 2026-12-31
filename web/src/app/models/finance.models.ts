@@ -3298,6 +3298,7 @@ export interface RobinhoodRhPeriodHoldingPeriodDto {
   combinedValue: number;
   combinedCash: number;
   holdingCount: number;
+  available: boolean;
   accounts: RobinhoodRhPeriodHoldingAccountDto[];
 }
 
