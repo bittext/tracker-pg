@@ -1,0 +1,226 @@
+<app-page-header
+  eyebrow="Markets"
+  title="Personal accounts"
+  subtitle="Receivables and payables, kept apart. Update each account from a screenshot, then read the month as one picture."
+/>
+
+<section class="pa">
+  <div class="pa__toolbar">
+    <button mat-stroked-button type="button" (click)="shiftMonth(-1)">Previous</button>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pa__month">
+      <mat-label>Month</mat-label>
+      <mat-select [ngModel]="month()" (ngModelChange)="month.set($event); onPeriodChange()" name="paMonth">
+        @for (label of months; track label; let i = $index) {
+          <mat-option [value]="i + 1">{{ label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pa__year">
+      <mat-label>Year</mat-label>
+      <mat-select [ngModel]="year()" (ngModelChange)="year.set($event); onPeriodChange()" name="paYear">
+        @for (y of yearChoices(); track y) {
+          <mat-option [value]="y">{{ y }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button mat-stroked-button type="button" (click)="shiftMonth(1)">Next</button>
+    <span class="pa__spacer"></span>
+    <button mat-button type="button" [class.pa__on]="view() === 'picture'" (click)="view.set('picture')">Picture</button>
+    <button mat-button type="button" [class.pa__on]="view() === 'report'" (click)="view.set('report')">Report</button>
+  </div>
+
+  @if (loading() && !page()) {
+    <div class="pa__loading"><mat-spinner diameter="32" /></div>
+  } @else if (page(); as page) {
+    <div class="pa__hero">
+      <article>
+        <span>Receivables</span>
+        <strong>{{ page.receivablesTotal | currency }}</strong>
+        <small>{{ page.receivablesUpdated }} of {{ page.receivablesCount }} updated</small>
+      </article>
+      <article class="pa__hero-pay">
+        <span>Payables</span>
+        <strong>{{ page.payablesTotal | currency }}</strong>
+        <small>{{ page.payablesUpdated }} of {{ page.payablesCount }} updated</small>
+      </article>
+      <article class="pa__hero-net">
+        <span>Net picture</span>
+        <strong>{{ page.netPicture | currency }}</strong>
+        <small>
+          @if (page.netChange == null) {
+            First month on file
+          } @else {
+            {{ page.netChange < 0 ? '−' : '+' }}{{ (page.netChange < 0 ? -page.netChange : page.netChange) | currency }} from last month
+          }
+        </small>
+      </article>
+    </div>
+
+    @if (view() === 'report') {
+      <section class="pa__report">
+        <div class="pa__report-head">
+          <div>
+            <h2>{{ monthLabel() }} report</h2>
+            <p>Receivables minus payables. Accounts without a balance stay listed as not updated.</p>
+          </div>
+          <div class="pa__report-actions">
+            <button mat-stroked-button type="button" (click)="downloadReport()">Download</button>
+            <button mat-flat-button color="primary" type="button" (click)="printReport()">Print report</button>
+          </div>
+        </div>
+        <pre>{{ page.report }}</pre>
+      </section>
+    } @else {
+      <div class="pa__cols">
+        <section class="pa__col pa__col--in">
+          <header>
+            <div>
+              <p>Receivables</p>
+              <h2>What you hold</h2>
+            </div>
+            <button mat-stroked-button type="button" (click)="startAdd('RECEIVABLE')">Add receivable</button>
+          </header>
+          @if (adding === 'RECEIVABLE') {
+            <form class="pa__add" (ngSubmit)="saveNew()">
+              <ng-container *ngTemplateOutlet="accountForm" />
+            </form>
+          }
+          @for (card of page.receivables; track card.id) {
+            <article class="pa__card" [class.pa__card--open]="editor()?.id === card.id">
+              <button type="button" class="pa__card-main" (click)="openEditor(card)">
+                <span class="pa__kind">{{ kindLabel(card.kind) }}</span>
+                <strong>{{ card.name }}</strong>
+                <small>{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</small>
+                <em>{{ card.balance == null ? 'Not updated' : (card.balance | currency) }}</em>
+                <span class="pa__meta">
+                  @if (card.change != null) {
+                    <b [class.pa__up]="card.change >= 0" [class.pa__down]="card.change < 0">
+                      {{ card.change < 0 ? '−' : '+' }}{{ (card.change < 0 ? -card.change : card.change) | currency }}
+                    </b>
+                  }
+                  @if (card.hasScreenshot) {
+                    <b>Screenshot</b>
+                  }
+                </span>
+              </button>
+            </article>
+          } @empty {
+            <p class="pa__empty">Add banking, brokerage, retirement, or cash accounts.</p>
+          }
+        </section>
+
+        <section class="pa__col pa__col--out">
+          <header>
+            <div>
+              <p>Payables</p>
+              <h2>What you owe</h2>
+            </div>
+            <button mat-stroked-button type="button" (click)="startAdd('PAYABLE')">Add payable</button>
+          </header>
+          @if (adding === 'PAYABLE') {
+            <form class="pa__add" (ngSubmit)="saveNew()">
+              <ng-container *ngTemplateOutlet="accountForm" />
+            </form>
+          }
+          @for (card of page.payables; track card.id) {
+            <article class="pa__card" [class.pa__card--open]="editor()?.id === card.id">
+              <button type="button" class="pa__card-main" (click)="openEditor(card)">
+                <span class="pa__kind">{{ kindLabel(card.kind) }}</span>
+                <strong>{{ card.name }}</strong>
+                <small>{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</small>
+                <em>{{ card.balance == null ? 'Not updated' : (card.balance | currency) }}</em>
+                <span class="pa__meta">
+                  @if (card.change != null) {
+                    <b [class.pa__up]="card.change <= 0" [class.pa__down]="card.change > 0">
+                      {{ card.change < 0 ? '−' : '+' }}{{ (card.change < 0 ? -card.change : card.change) | currency }}
+                    </b>
+                  }
+                  @if (card.hasScreenshot) {
+                    <b>Screenshot</b>
+                  }
+                </span>
+              </button>
+            </article>
+          } @empty {
+            <p class="pa__empty">Add credit cards and other amounts owed.</p>
+          }
+        </section>
+      </div>
+    }
+  }
+</section>
+
+@if (editor(); as card) {
+  <aside class="pa__sheet" aria-label="Update account month">
+    <header>
+      <div>
+        <p>{{ card.side === 'PAYABLE' ? 'Payable' : 'Receivable' }} · {{ kindLabel(card.kind) }}</p>
+        <h2>{{ card.name }}</h2>
+      </div>
+      <button mat-icon-button type="button" (click)="closeEditor()" aria-label="Close">
+        <mat-icon>close</mat-icon>
+      </button>
+    </header>
+    <p class="pa__sheet-month">{{ monthLabel() }}</p>
+    <div class="pa__fields">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>{{ card.side === 'PAYABLE' ? 'Balance owed' : 'Balance' }}</mat-label>
+        <input matInput type="number" step="0.01" [(ngModel)]="balanceDraft" name="paBalance" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>As of</mat-label>
+        <input matInput type="date" [(ngModel)]="asOfDraft" name="paAsOf" />
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pa__contents">
+      <mat-label>What the screenshot shows</mat-label>
+      <textarea matInput rows="4" [(ngModel)]="contentsDraft" name="paContents" placeholder="Balance, due date, and anything else visible on the capture"></textarea>
+    </mat-form-field>
+    <div class="pa__shot">
+      <label>
+        Screenshot
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" (change)="onShot($event)" />
+      </label>
+      <button mat-stroked-button type="button" (click)="uploadShot()" [disabled]="saving()">Save capture</button>
+    </div>
+    @if (previewUrl(); as src) {
+      <figure class="pa__preview">
+        <img [src]="src" [alt]="card.name + ' screenshot'" />
+        @if (contentsDraft) {
+          <figcaption>{{ contentsDraft }}</figcaption>
+        }
+      </figure>
+    }
+    <div class="pa__sheet-actions">
+      <button mat-button type="button" (click)="archive(card)" [disabled]="saving()">Remove account</button>
+      <button mat-flat-button color="primary" type="button" (click)="saveMonth()" [disabled]="saving()">Save month</button>
+    </div>
+  </aside>
+}
+
+<ng-template #accountForm>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Name</mat-label>
+    <input matInput [(ngModel)]="draft.name" name="paName" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Kind</mat-label>
+    <mat-select [(ngModel)]="draft.kind" name="paKind">
+      @for (kind of kindsFor(draft.side); track kind.id) {
+        <mat-option [value]="kind.id">{{ kind.label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Institution</mat-label>
+    <input matInput [(ngModel)]="draft.institution" name="paInst" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Last 4</mat-label>
+    <input matInput [(ngModel)]="draft.last4" name="paLast4" maxlength="4" />
+  </mat-form-field>
+  <div class="pa__add-actions">
+    <button mat-button type="button" (click)="cancelAdd()">Cancel</button>
+    <button mat-flat-button color="primary" type="submit" [disabled]="saving()">Save account</button>
+  </div>
+</ng-template>

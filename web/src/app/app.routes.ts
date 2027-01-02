@@ -110,6 +110,11 @@ export const routes: Routes = [
       },
       { path: 'tracker', component: TrackerNotesComponent },
       { path: 'accounts', component: MarketsAccountsComponent },
+      {
+        path: 'personal',
+        loadComponent: () =>
+          import('./pages/markets/markets-personal/markets-personal.component').then((m) => m.MarketsPersonalComponent),
+      },
       { path: 'statements', component: MarketsStatementsComponent },
       {
         path: 'trade-review',

@@ -3328,3 +3328,54 @@ export interface RobinhoodRhPeriodHoldingDto {
   costBasis: number | null;
   unrealizedPnL: number | null;
 }
+
+export type PersonalAccountSide = 'RECEIVABLE' | 'PAYABLE';
+
+export interface MarketsPersonalAccountWriteDto {
+  side: PersonalAccountSide;
+  kind: string;
+  name: string;
+  institution: string;
+  last4: string;
+  notes: string;
+}
+
+export interface MarketsPersonalMonthWriteDto {
+  balance: number | null;
+  asOf: string | null;
+  contents: string;
+}
+
+export interface MarketsPersonalAccountCardDto {
+  id: number;
+  side: PersonalAccountSide;
+  kind: string;
+  name: string;
+  institution: string;
+  last4: string;
+  notes: string;
+  balance: number | null;
+  priorBalance: number | null;
+  change: number | null;
+  asOf: string | null;
+  contents: string;
+  hasScreenshot: boolean;
+  screenshotFilename: string | null;
+}
+
+export interface MarketsPersonalMonthPageDto {
+  year: number;
+  month: number;
+  receivablesTotal: number;
+  payablesTotal: number;
+  netPicture: number;
+  priorNetPicture: number | null;
+  netChange: number | null;
+  receivablesUpdated: number;
+  receivablesCount: number;
+  payablesUpdated: number;
+  payablesCount: number;
+  receivables: MarketsPersonalAccountCardDto[];
+  payables: MarketsPersonalAccountCardDto[];
+  report: string;
+}

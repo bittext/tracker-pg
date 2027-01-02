@@ -139,6 +139,15 @@ export const MARKETS_PRIMARY_NAV: NavEntry[] = [
     ariaLabel: 'Accounts — Individual, Roth IRA, Agentic, and Ammu per-account tracking',
   },
   {
+    id: 'personal',
+    label: 'Personal',
+    path: '/markets/personal',
+    icon: 'account_balance_wallet',
+    shell: 'markets-primary',
+    exact: true,
+    ariaLabel: 'Personal — receivables, payables, screenshot captures, and the monthly picture',
+  },
+  {
     id: 'analytics',
     label: 'Analytics',
     path: '/markets/analytics',

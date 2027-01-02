@@ -19,10 +19,10 @@ describe('app-nav.config', () => {
     expect(labels.length).toBe(9);
   });
 
-  it('Markets primary nav has 14 unique labels', () => {
+  it('Markets primary nav has 15 unique labels', () => {
     const labels = MARKETS_PRIMARY_NAV.map((e) => e.label);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.length).toBe(14);
+    expect(labels.length).toBe(15);
   });
 
   it('Predict is in the Markets primary nav, not a quiet link', () => {

@@ -123,6 +123,9 @@ import {
   AiTokenFactoryDashboardDto,
   AiTokenFactoryWatchRequestDto,
   AiTokenFactoryWatchResultDto,
+  MarketsPersonalAccountWriteDto,
+  MarketsPersonalMonthPageDto,
+  MarketsPersonalMonthWriteDto,
 } from '../models/finance.models';
 
 export type FinancePeriod = 'all' | 'year' | 'month';
@@ -136,6 +139,7 @@ export class FinanceApiService {
   private readonly adminNotificationsRoot = `${environment.apiBaseUrl}/api/admin/finance/notifications`;
   private readonly bankingRoot = `${environment.apiBaseUrl}/api/finance/banking`;
   private readonly bankingPlaidRoot = `${environment.apiBaseUrl}/api/finance/banking/plaid`;
+  private readonly personalAccountsRoot = `${environment.apiBaseUrl}/api/markets/personal-accounts`;
 
   /**
    * Rows from configured Robinhood table with optional period filter (year / year+month query params).
@@ -1150,6 +1154,55 @@ export class FinanceApiService {
     return this.http.get(`${this.tradingJournalRoot}/attachments/${attachmentId}/file`, {
       responseType: 'blob',
       params,
+    });
+  }
+
+  personalAccounts(year: number, month: number) {
+    return this.http.get<MarketsPersonalMonthPageDto>(this.personalAccountsRoot, {
+      params: { year: String(year), month: String(month) },
+    });
+  }
+
+  createPersonalAccount(year: number, month: number, body: MarketsPersonalAccountWriteDto) {
+    return this.http.post<MarketsPersonalMonthPageDto>(this.personalAccountsRoot, body, {
+      params: { year: String(year), month: String(month) },
+    });
+  }
+
+  updatePersonalAccount(id: number, year: number, month: number, body: MarketsPersonalAccountWriteDto) {
+    return this.http.put<MarketsPersonalMonthPageDto>(`${this.personalAccountsRoot}/${id}`, body, {
+      params: { year: String(year), month: String(month) },
+    });
+  }
+
+  archivePersonalAccount(id: number, year: number, month: number) {
+    return this.http.delete<MarketsPersonalMonthPageDto>(`${this.personalAccountsRoot}/${id}`, {
+      params: { year: String(year), month: String(month) },
+    });
+  }
+
+  savePersonalMonth(id: number, year: number, month: number, body: MarketsPersonalMonthWriteDto) {
+    return this.http.put<MarketsPersonalMonthPageDto>(
+      `${this.personalAccountsRoot}/${id}/months/${year}/${month}`,
+      body,
+    );
+  }
+
+  savePersonalScreenshot(id: number, year: number, month: number, file: File, contents: string) {
+    const form = new FormData();
+    form.append('file', file);
+    if (contents.trim()) {
+      form.append('contents', contents.trim());
+    }
+    return this.http.post<MarketsPersonalMonthPageDto>(
+      `${this.personalAccountsRoot}/${id}/months/${year}/${month}/screenshot`,
+      form,
+    );
+  }
+
+  personalScreenshotBlob(id: number, year: number, month: number) {
+    return this.http.get(`${this.personalAccountsRoot}/${id}/months/${year}/${month}/screenshot`, {
+      responseType: 'blob',
     });
   }
 }
