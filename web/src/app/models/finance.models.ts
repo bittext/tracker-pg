@@ -3346,6 +3346,14 @@ export interface MarketsPersonalMonthWriteDto {
   contents: string;
 }
 
+export interface MarketsPersonalCaptureDto {
+  asOf: string;
+  balance: number | null;
+  contents: string;
+  hasScreenshot: boolean;
+  screenshotFilename: string | null;
+}
+
 export interface MarketsPersonalAccountCardDto {
   id: number;
   side: PersonalAccountSide;
@@ -3361,6 +3369,7 @@ export interface MarketsPersonalAccountCardDto {
   contents: string;
   hasScreenshot: boolean;
   screenshotFilename: string | null;
+  history: MarketsPersonalCaptureDto[];
 }
 
 export interface MarketsPersonalMonthPageDto {

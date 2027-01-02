@@ -1188,18 +1188,22 @@ export class FinanceApiService {
     );
   }
 
-  readPersonalScreenshot(id: number, year: number, month: number) {
+  readPersonalScreenshot(id: number, year: number, month: number, asOf: string | null) {
     return this.http.post<MarketsPersonalMonthPageDto>(
       `${this.personalAccountsRoot}/${id}/months/${year}/${month}/read`,
       {},
+      { params: asOf ? { asOf } : {} },
     );
   }
 
-  savePersonalScreenshot(id: number, year: number, month: number, file: File, contents: string) {
+  savePersonalScreenshot(id: number, year: number, month: number, file: File, contents: string, asOf: string | null) {
     const form = new FormData();
     form.append('file', file);
     if (contents.trim()) {
       form.append('contents', contents.trim());
+    }
+    if (asOf) {
+      form.append('asOf', asOf);
     }
     return this.http.post<MarketsPersonalMonthPageDto>(
       `${this.personalAccountsRoot}/${id}/months/${year}/${month}/screenshot`,
@@ -1207,8 +1211,9 @@ export class FinanceApiService {
     );
   }
 
-  personalScreenshotBlob(id: number, year: number, month: number) {
+  personalScreenshotBlob(id: number, year: number, month: number, asOf: string | null) {
     return this.http.get(`${this.personalAccountsRoot}/${id}/months/${year}/${month}/screenshot`, {
+      params: asOf ? { asOf } : {},
       responseType: 'blob',
     });
   }

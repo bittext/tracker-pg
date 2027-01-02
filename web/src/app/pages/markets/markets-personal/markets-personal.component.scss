@@ -263,6 +263,45 @@
   white-space: pre-wrap;
 }
 
+.pa__another { margin: 0.15rem 0 0.35rem; }
+
+.pa__hint {
+  margin: 0 0 0.8rem;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.pa__history {
+  margin: 0 0 0.9rem;
+}
+
+.pa__history h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+}
+
+.pa__history-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0 0 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(28, 36, 48, 0.08);
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pa__history-row--on {
+  border-color: rgba(31, 77, 58, 0.35);
+  background: #f4faf6;
+}
+
+.pa__history-row small { color: #64748b; }
+
 .pa__sheet-actions {
   display: flex;
   justify-content: space-between;

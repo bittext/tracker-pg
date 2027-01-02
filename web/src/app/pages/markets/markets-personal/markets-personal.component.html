@@ -1,7 +1,7 @@
 <app-page-header
   eyebrow="Markets"
   title="Personal accounts"
-  subtitle="Receivables and payables, kept apart. Save a screenshot and the balance is read from it, then the month is one picture."
+  subtitle="Receivables and payables, kept apart. A later day becomes the latest balance, and earlier days stay in history."
 />
 
 <section class="pa">
@@ -93,6 +93,9 @@
                 <small>{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</small>
                 <em>{{ card.balance == null ? 'Not updated' : (card.balance | currency) }}</em>
                 <span class="pa__meta">
+                  @if (card.asOf) {
+                    <b>As of {{ card.asOf }}</b>
+                  }
                   @if (card.change != null) {
                     <b [class.pa__up]="card.change >= 0" [class.pa__down]="card.change < 0">
                       {{ card.change < 0 ? '−' : '+' }}{{ (card.change < 0 ? -card.change : card.change) | currency }}
@@ -130,6 +133,9 @@
                 <small>{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</small>
                 <em>{{ card.balance == null ? 'Not updated' : (card.balance | currency) }}</em>
                 <span class="pa__meta">
+                  @if (card.asOf) {
+                    <b>As of {{ card.asOf }}</b>
+                  }
                   @if (card.change != null) {
                     <b [class.pa__up]="card.change <= 0" [class.pa__down]="card.change > 0">
                       {{ card.change < 0 ? '−' : '+' }}{{ (card.change < 0 ? -card.change : card.change) | currency }}
@@ -169,9 +175,11 @@
       </mat-form-field>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>As of</mat-label>
-        <input matInput type="date" [(ngModel)]="asOfDraft" name="paAsOf" />
+        <input matInput type="date" [(ngModel)]="asOfDraft" (ngModelChange)="onAsOfChange()" name="paAsOf" />
       </mat-form-field>
     </div>
+    <button mat-stroked-button type="button" class="pa__another" (click)="startAnotherDay()">Update for another day</button>
+    <p class="pa__hint">Saving a new day keeps the earlier capture and makes this day the latest.</p>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pa__contents">
       <mat-label>What the screenshot shows</mat-label>
       <textarea matInput rows="4" [(ngModel)]="contentsDraft" name="paContents" placeholder="Balance, due date, and anything else visible on the capture"></textarea>
@@ -191,9 +199,21 @@
         }
       </figure>
     }
+    @if (card.history?.length) {
+      <section class="pa__history">
+        <h3>History</h3>
+        @for (day of card.history; track day.asOf) {
+          <button type="button" class="pa__history-row" [class.pa__history-row--on]="day.asOf === card.asOf" (click)="showHistory(card, day)">
+            <span>{{ day.asOf }}</span>
+            <strong>{{ day.balance == null ? 'Not updated' : (day.balance | currency) }}</strong>
+            <small>{{ day.asOf === card.asOf ? 'Latest' : (day.hasScreenshot ? 'Screenshot' : 'Saved') }}</small>
+          </button>
+        }
+      </section>
+    }
     <div class="pa__sheet-actions">
       <button mat-button type="button" (click)="archive(card)" [disabled]="saving()">Remove account</button>
-      <button mat-flat-button color="primary" type="button" (click)="saveMonth()" [disabled]="saving()">Save month</button>
+      <button mat-flat-button color="primary" type="button" (click)="saveMonth()" [disabled]="saving()">Save day</button>
     </div>
   </aside>
 }

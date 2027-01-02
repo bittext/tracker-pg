@@ -2,12 +2,13 @@ package com.svp.tracker.finance.service;
 
 import com.svp.tracker.auth.security.CurrentUserService;
 import com.svp.tracker.finance.domain.MarketsPersonalAccount;
-import com.svp.tracker.finance.domain.MarketsPersonalAccountMonth;
+import com.svp.tracker.finance.domain.MarketsPersonalAccountCapture;
 import com.svp.tracker.finance.dto.MarketsPersonalAccountCardDto;
 import com.svp.tracker.finance.dto.MarketsPersonalAccountWriteDto;
+import com.svp.tracker.finance.dto.MarketsPersonalCaptureDto;
 import com.svp.tracker.finance.dto.MarketsPersonalMonthPageDto;
 import com.svp.tracker.finance.dto.MarketsPersonalMonthWriteDto;
-import com.svp.tracker.finance.repository.MarketsPersonalAccountMonthRepository;
+import com.svp.tracker.finance.repository.MarketsPersonalAccountCaptureRepository;
 import com.svp.tracker.finance.repository.MarketsPersonalAccountRepository;
 import com.svp.tracker.fitness.exception.NotFoundException;
 import com.svp.tracker.journal.service.JournalBlobStore;
@@ -46,7 +47,7 @@ public class MarketsPersonalAccountService {
     private static final long MAX_SCREENSHOT_BYTES = 8L * 1024 * 1024;
 
     private final MarketsPersonalAccountRepository accounts;
-    private final MarketsPersonalAccountMonthRepository months;
+    private final MarketsPersonalAccountCaptureRepository captures;
     private final CurrentUserService currentUser;
     private final JournalBlobStore blobStore;
     private final MarketsPersonalScreenshotReader screenshotReader;
@@ -101,24 +102,24 @@ public class MarketsPersonalAccountService {
         validatePeriod(year, month);
         long owner = currentUser.requireUserId();
         requireAccount(id, owner);
-        MarketsPersonalAccountMonth row = monthRow(owner, id, year, month);
+        LocalDate asOf = requireAsOf(year, month, body.asOf());
+        MarketsPersonalAccountCapture row = captureRow(owner, id, asOf);
         if (body.balance() != null && body.balance().signum() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Balance cannot be negative");
         }
         row.setBalance(body.balance() == null ? null : body.balance().setScale(2, RoundingMode.HALF_UP));
-        row.setAsOf(body.asOf());
         row.setContents(body.contents() == null ? "" : body.contents().trim());
         if (row.getBalance() == null) {
             applyScreenshotReading(owner, id, row);
         }
         row.setUpdatedAt(Instant.now());
-        months.save(row);
+        captures.save(row);
         return build(owner, year, month);
     }
 
     @Transactional
     public MarketsPersonalMonthPageDto saveScreenshot(
-            long id, int year, int month, MultipartFile file, String contents) {
+            long id, int year, int month, MultipartFile file, String contents, LocalDate asOf) {
         validatePeriod(year, month);
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Screenshot image required");
@@ -132,7 +133,7 @@ public class MarketsPersonalAccountService {
         }
         long owner = currentUser.requireUserId();
         requireAccount(id, owner);
-        MarketsPersonalAccountMonth row = monthRow(owner, id, year, month);
+        MarketsPersonalAccountCapture row = captureRow(owner, id, requireAsOf(year, month, asOf));
         byte[] bytes;
         try {
             bytes = file.getBytes();
@@ -154,7 +155,7 @@ public class MarketsPersonalAccountService {
         }
         applyScreenshotReading(owner, id, row);
         row.setUpdatedAt(Instant.now());
-        months.save(row);
+        captures.save(row);
         if (oldKey != null && !oldKey.equals(newKey)) {
             try {
                 blobStore.delete(oldKey);
@@ -166,30 +167,28 @@ public class MarketsPersonalAccountService {
     }
 
     @Transactional
-    public MarketsPersonalMonthPageDto readScreenshot(long id, int year, int month) {
+    public MarketsPersonalMonthPageDto readScreenshot(long id, int year, int month, LocalDate asOf) {
         validatePeriod(year, month);
         long owner = currentUser.requireUserId();
         requireAccount(id, owner);
-        MarketsPersonalAccountMonth row = months.findByAccountIdAndYearAndMonth(id, year, month)
-                .orElseThrow(() -> new NotFoundException("No screenshot for this month"));
+        MarketsPersonalAccountCapture row = requireCapture(id, year, month, asOf);
         if (row.getScreenshotKey() == null || row.getScreenshotKey().isBlank()) {
-            throw new NotFoundException("No screenshot for this month");
+            throw new NotFoundException("No screenshot for this day");
         }
         applyScreenshotReading(owner, id, row);
         row.setUpdatedAt(Instant.now());
-        months.save(row);
+        captures.save(row);
         return build(owner, year, month);
     }
 
     @Transactional(readOnly = true)
-    public ScreenshotFile screenshot(long id, int year, int month) {
+    public ScreenshotFile screenshot(long id, int year, int month, LocalDate asOf) {
         validatePeriod(year, month);
         long owner = currentUser.requireUserId();
         requireAccount(id, owner);
-        MarketsPersonalAccountMonth row = months.findByAccountIdAndYearAndMonth(id, year, month)
-                .orElseThrow(() -> new NotFoundException("No screenshot for this month"));
+        MarketsPersonalAccountCapture row = requireCapture(id, year, month, asOf);
         if (row.getScreenshotKey() == null || row.getScreenshotKey().isBlank()) {
-            throw new NotFoundException("No screenshot for this month");
+            throw new NotFoundException("No screenshot for this day");
         }
         try {
             return new ScreenshotFile(
@@ -204,15 +203,21 @@ public class MarketsPersonalAccountService {
     private MarketsPersonalMonthPageDto build(long owner, int year, int month) {
         List<MarketsPersonalAccount> rows =
                 accounts.findByOwnerUserIdAndArchivedFalseOrderBySideAscSortOrderAscIdAsc(owner);
-        Map<Long, MarketsPersonalAccountMonth> current = index(months.findByOwnerUserIdAndYearAndMonth(owner, year, month));
-        LocalDate prior = LocalDate.of(year, month, 1).minusMonths(1);
-        Map<Long, MarketsPersonalAccountMonth> previous =
-                index(months.findByOwnerUserIdAndYearAndMonth(owner, prior.getYear(), prior.getMonthValue()));
+        LocalDate start = LocalDate.of(year, month, 1);
+        LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+        List<MarketsPersonalAccountCapture> all = captures.findByOwnerUserIdOrderByAsOfDescIdDesc(owner);
+        Map<Long, MarketsPersonalAccountCapture> current = latestInRange(all, start, end);
+        Map<Long, MarketsPersonalAccountCapture> previous = latestBefore(all, start);
+        Map<Long, List<MarketsPersonalAccountCapture>> history = historyByAccount(all);
 
         List<MarketsPersonalAccountCardDto> receivables = new ArrayList<>();
         List<MarketsPersonalAccountCardDto> payables = new ArrayList<>();
         for (MarketsPersonalAccount account : rows) {
-            MarketsPersonalAccountCardDto card = card(account, current.get(account.getId()), previous.get(account.getId()));
+            MarketsPersonalAccountCardDto card = card(
+                    account,
+                    current.get(account.getId()),
+                    previous.get(account.getId()),
+                    history.getOrDefault(account.getId(), List.of()));
             if (PAYABLE.equals(account.getSide())) {
                 payables.add(card);
             } else {
@@ -244,12 +249,12 @@ public class MarketsPersonalAccountService {
     }
 
     private static BigDecimal priorNet(
-            List<MarketsPersonalAccount> rows, Map<Long, MarketsPersonalAccountMonth> previous) {
+            List<MarketsPersonalAccount> rows, Map<Long, MarketsPersonalAccountCapture> previous) {
         boolean any = false;
         BigDecimal receivables = BigDecimal.ZERO;
         BigDecimal payables = BigDecimal.ZERO;
         for (MarketsPersonalAccount account : rows) {
-            MarketsPersonalAccountMonth month = previous.get(account.getId());
+            MarketsPersonalAccountCapture month = previous.get(account.getId());
             if (month == null || month.getBalance() == null) {
                 continue;
             }
@@ -267,13 +272,26 @@ public class MarketsPersonalAccountService {
     }
 
     private static MarketsPersonalAccountCardDto card(
-            MarketsPersonalAccount account, MarketsPersonalAccountMonth current, MarketsPersonalAccountMonth prior) {
+            MarketsPersonalAccount account,
+            MarketsPersonalAccountCapture current,
+            MarketsPersonalAccountCapture prior,
+            List<MarketsPersonalAccountCapture> history) {
         BigDecimal balance = current == null ? null : current.getBalance();
         BigDecimal priorBalance = prior == null ? null : prior.getBalance();
         BigDecimal change = balance == null || priorBalance == null
                 ? null
                 : balance.subtract(priorBalance).setScale(2, RoundingMode.HALF_UP);
         boolean shot = current != null && current.getScreenshotKey() != null && !current.getScreenshotKey().isBlank();
+        List<MarketsPersonalCaptureDto> days = new ArrayList<>();
+        for (MarketsPersonalAccountCapture day : history) {
+            boolean dayShot = day.getScreenshotKey() != null && !day.getScreenshotKey().isBlank();
+            days.add(new MarketsPersonalCaptureDto(
+                    day.getAsOf(),
+                    day.getBalance(),
+                    day.getContents() == null ? "" : day.getContents(),
+                    dayShot,
+                    dayShot ? day.getScreenshotFilename() : null));
+        }
         return new MarketsPersonalAccountCardDto(
                 account.getId(),
                 account.getSide(),
@@ -288,10 +306,11 @@ public class MarketsPersonalAccountService {
                 current == null ? null : current.getAsOf(),
                 current == null || current.getContents() == null ? "" : current.getContents(),
                 shot,
-                shot ? current.getScreenshotFilename() : null);
+                shot ? current.getScreenshotFilename() : null,
+                days);
     }
 
-    private void applyScreenshotReading(long owner, long accountId, MarketsPersonalAccountMonth row) {
+    private void applyScreenshotReading(long owner, long accountId, MarketsPersonalAccountCapture row) {
         if (row.getScreenshotKey() == null || row.getScreenshotKey().isBlank()) {
             return;
         }
@@ -317,19 +336,81 @@ public class MarketsPersonalAccountService {
         }
     }
 
-    private MarketsPersonalAccountMonth monthRow(long owner, long accountId, int year, int month) {
-        return months.findByAccountIdAndYearAndMonth(accountId, year, month).orElseGet(() -> {
+    private MarketsPersonalAccountCapture captureRow(long owner, long accountId, LocalDate asOf) {
+        return captures.findByAccountIdAndAsOf(accountId, asOf).orElseGet(() -> {
             Instant now = Instant.now();
-            MarketsPersonalAccountMonth row = new MarketsPersonalAccountMonth();
+            MarketsPersonalAccountCapture row = new MarketsPersonalAccountCapture();
             row.setOwnerUserId(owner);
             row.setAccountId(accountId);
-            row.setYear(year);
-            row.setMonth(month);
+            row.setAsOf(asOf);
             row.setContents("");
             row.setCreatedAt(now);
             row.setUpdatedAt(now);
-            return months.save(row);
+            return captures.save(row);
         });
+    }
+
+    private MarketsPersonalAccountCapture requireCapture(long accountId, int year, int month, LocalDate asOf) {
+        if (asOf != null) {
+            return captures.findByAccountIdAndAsOf(accountId, requireAsOf(year, month, asOf))
+                    .orElseThrow(() -> new NotFoundException("No capture for this day"));
+        }
+        LocalDate start = LocalDate.of(year, month, 1);
+        LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+        return captures.findByAccountIdOrderByAsOfDescIdDesc(accountId).stream()
+                .filter(row -> !row.getAsOf().isBefore(start) && !row.getAsOf().isAfter(end))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("No capture for this month"));
+    }
+
+    private static LocalDate requireAsOf(int year, int month, LocalDate asOf) {
+        LocalDate start = LocalDate.of(year, month, 1);
+        LocalDate value = asOf == null ? defaultAsOf(start) : asOf;
+        if (value.getYear() != year || value.getMonthValue() != month) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "As of must be a day in the selected month");
+        }
+        return value;
+    }
+
+    private static LocalDate defaultAsOf(LocalDate start) {
+        LocalDate today = LocalDate.now();
+        if (today.getYear() == start.getYear() && today.getMonthValue() == start.getMonthValue()) {
+            return today;
+        }
+        return start.withDayOfMonth(start.lengthOfMonth());
+    }
+
+    private static Map<Long, MarketsPersonalAccountCapture> latestInRange(
+            List<MarketsPersonalAccountCapture> rows, LocalDate start, LocalDate end) {
+        Map<Long, MarketsPersonalAccountCapture> map = new HashMap<>();
+        for (MarketsPersonalAccountCapture row : rows) {
+            if (row.getAsOf().isBefore(start) || row.getAsOf().isAfter(end) || map.containsKey(row.getAccountId())) {
+                continue;
+            }
+            map.put(row.getAccountId(), row);
+        }
+        return map;
+    }
+
+    private static Map<Long, MarketsPersonalAccountCapture> latestBefore(
+            List<MarketsPersonalAccountCapture> rows, LocalDate start) {
+        Map<Long, MarketsPersonalAccountCapture> map = new HashMap<>();
+        for (MarketsPersonalAccountCapture row : rows) {
+            if (!row.getAsOf().isBefore(start) || map.containsKey(row.getAccountId())) {
+                continue;
+            }
+            map.put(row.getAccountId(), row);
+        }
+        return map;
+    }
+
+    private static Map<Long, List<MarketsPersonalAccountCapture>> historyByAccount(
+            List<MarketsPersonalAccountCapture> rows) {
+        Map<Long, List<MarketsPersonalAccountCapture>> map = new HashMap<>();
+        for (MarketsPersonalAccountCapture row : rows) {
+            map.computeIfAbsent(row.getAccountId(), key -> new ArrayList<>()).add(row);
+        }
+        return map;
     }
 
     private void applyAccount(MarketsPersonalAccount row, MarketsPersonalAccountWriteDto body) {
@@ -365,14 +446,6 @@ public class MarketsPersonalAccountService {
             throw new NotFoundException("Personal account not found");
         }
         return row;
-    }
-
-    private static Map<Long, MarketsPersonalAccountMonth> index(List<MarketsPersonalAccountMonth> rows) {
-        Map<Long, MarketsPersonalAccountMonth> map = new HashMap<>();
-        for (MarketsPersonalAccountMonth row : rows) {
-            map.put(row.getAccountId(), row);
-        }
-        return map;
     }
 
     private static BigDecimal sum(List<MarketsPersonalAccountCardDto> cards) {

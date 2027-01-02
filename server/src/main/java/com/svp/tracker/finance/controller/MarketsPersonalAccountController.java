@@ -6,6 +6,8 @@ import com.svp.tracker.finance.dto.MarketsPersonalMonthWriteDto;
 import com.svp.tracker.finance.service.MarketsPersonalAccountService;
 import com.svp.tracker.finance.service.MarketsPersonalAccountService.ScreenshotFile;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -66,8 +68,11 @@ public class MarketsPersonalAccountController {
 
     @PostMapping("/{id}/months/{year}/{month}/read")
     public MarketsPersonalMonthPageDto readScreenshot(
-            @PathVariable long id, @PathVariable int year, @PathVariable int month) {
-        return service.readScreenshot(id, year, month);
+            @PathVariable long id,
+            @PathVariable int year,
+            @PathVariable int month,
+            @RequestParam(name = "asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return service.readScreenshot(id, year, month, asOf);
     }
 
     @PostMapping("/{id}/months/{year}/{month}/screenshot")
@@ -76,14 +81,18 @@ public class MarketsPersonalAccountController {
             @PathVariable int year,
             @PathVariable int month,
             @RequestParam("file") MultipartFile file,
-            @RequestParam(name = "contents", required = false) String contents) {
-        return service.saveScreenshot(id, year, month, file, contents);
+            @RequestParam(name = "contents", required = false) String contents,
+            @RequestParam(name = "asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return service.saveScreenshot(id, year, month, file, contents, asOf);
     }
 
     @GetMapping("/{id}/months/{year}/{month}/screenshot")
     public ResponseEntity<byte[]> screenshot(
-            @PathVariable long id, @PathVariable int year, @PathVariable int month) {
-        ScreenshotFile file = service.screenshot(id, year, month);
+            @PathVariable long id,
+            @PathVariable int year,
+            @PathVariable int month,
+            @RequestParam(name = "asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        ScreenshotFile file = service.screenshot(id, year, month, asOf);
         return ResponseEntity.ok()
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,

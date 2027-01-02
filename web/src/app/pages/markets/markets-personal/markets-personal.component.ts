@@ -13,6 +13,7 @@ import { PageHeaderComponent } from '../../../components/page-header/page-header
 import {
   MarketsPersonalAccountCardDto,
   MarketsPersonalAccountWriteDto,
+  MarketsPersonalCaptureDto,
   MarketsPersonalMonthPageDto,
   PersonalAccountSide,
 } from '../../../models/finance.models';
@@ -159,7 +160,29 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
   openEditor(card: MarketsPersonalAccountCardDto): void {
     this.editor.set(card);
     this.fillEditor(card);
-    this.loadPreview(card);
+    this.loadPreview(card, card.asOf);
+  }
+
+  startAnotherDay(): void {
+    const card = this.editor();
+    if (!card) {
+      return;
+    }
+    this.asOfDraft = this.defaultAsOf();
+    this.showDay(card, this.asOfDraft);
+  }
+
+  onAsOfChange(): void {
+    const card = this.editor();
+    if (!card || !this.asOfDraft) {
+      return;
+    }
+    this.showDay(card, this.asOfDraft);
+  }
+
+  showHistory(card: MarketsPersonalAccountCardDto, day: MarketsPersonalCaptureDto): void {
+    this.asOfDraft = day.asOf;
+    this.showDay(card, day.asOf);
   }
 
   closeEditor(): void {
@@ -184,7 +207,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
         next: (page) => {
           this.applyPage(page, card.id);
           this.saving.set(false);
-          this.snack.open('Month updated', 'Dismiss', { duration: 2500 });
+          this.snack.open('Day saved. Earlier days stay in history.', 'Dismiss', { duration: 3000 });
         },
         error: (err) => this.fail(err, 'Could not save the month'),
       });
@@ -208,7 +231,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
         asOf: this.asOfDraft || null,
         contents: this.contentsDraft,
       })
-      .pipe(switchMap(() => this.api.savePersonalScreenshot(card.id, this.year(), this.month(), this.shotFile!, this.contentsDraft)))
+      .pipe(switchMap(() => this.api.savePersonalScreenshot(card.id, this.year(), this.month(), this.shotFile!, this.contentsDraft, this.asOfDraft || null)))
       .subscribe({
         next: (page) => {
           this.shotFile = null;
@@ -216,7 +239,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
           this.saving.set(false);
           const fresh = this.editor();
           if (fresh) {
-            this.loadPreview(fresh);
+            this.loadPreview(fresh, this.asOfDraft || fresh.asOf);
           }
           this.snack.open(
             fresh?.balance == null ? 'Screenshot saved. Enter the balance if it was not read.' : 'Screenshot saved and balance filled',
@@ -346,7 +369,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
       return;
     }
     this.readTried.add(key);
-    this.api.readPersonalScreenshot(card.id, this.year(), this.month()).subscribe({
+    this.api.readPersonalScreenshot(card.id, this.year(), this.month(), card.asOf).subscribe({
       next: (page) => {
         this.page.set(page);
         const open = this.editor();
@@ -363,12 +386,41 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
     });
   }
 
-  private loadPreview(card: MarketsPersonalAccountCardDto): void {
-    this.clearPreview();
-    if (!card.hasScreenshot) {
+  private showDay(card: MarketsPersonalAccountCardDto, asOf: string): void {
+    const day = (card.history ?? []).find((row) => row.asOf === asOf);
+    if (day) {
+      this.balanceDraft = day.balance;
+      this.contentsDraft = day.contents ?? '';
+      this.loadPreview(card, asOf);
       return;
     }
-    this.api.personalScreenshotBlob(card.id, this.year(), this.month()).subscribe({
+    this.balanceDraft = null;
+    this.contentsDraft = '';
+    this.shotFile = null;
+    this.clearPreview();
+  }
+
+  private defaultAsOf(): string {
+    const today = new Date();
+    if (today.getFullYear() === this.year() && today.getMonth() + 1 === this.month()) {
+      return this.isoDate(today);
+    }
+    return this.isoDate(new Date(this.year(), this.month(), 0));
+  }
+
+  private isoDate(date: Date): string {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  private loadPreview(card: MarketsPersonalAccountCardDto, asOf: string | null): void {
+    this.clearPreview();
+    const day = (card.history ?? []).find((row) => row.asOf === asOf);
+    if (!(day?.hasScreenshot || (!asOf && card.hasScreenshot))) {
+      return;
+    }
+    this.api.personalScreenshotBlob(card.id, this.year(), this.month(), asOf).subscribe({
       next: (blob) => this.previewUrl.set(URL.createObjectURL(blob)),
       error: () => this.previewUrl.set(null),
     });

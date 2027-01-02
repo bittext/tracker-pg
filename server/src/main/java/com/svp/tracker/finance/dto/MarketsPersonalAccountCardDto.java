@@ -2,6 +2,7 @@ package com.svp.tracker.finance.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public record MarketsPersonalAccountCardDto(
         long id,
@@ -17,4 +18,5 @@ public record MarketsPersonalAccountCardDto(
         LocalDate asOf,
         String contents,
         boolean hasScreenshot,
-        String screenshotFilename) {}
+        String screenshotFilename,
+        List<MarketsPersonalCaptureDto> history) {}
