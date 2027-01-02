@@ -130,14 +130,16 @@
               <button type="button" class="pa__card-main" (click)="openEditor(card)">
                 <span class="pa__kind">{{ kindLabel(card.kind) }}</span>
                 <strong>{{ card.name }}</strong>
-                <small>{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</small>
+                <small>
+                  {{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}
+                  @if (card.payBy) {
+                    <span class="pa__vsep" aria-hidden="true"></span>Pay by {{ card.payBy }}
+                  }
+                </small>
                 <em>{{ card.balance == null ? 'Not updated' : (card.balance | currency) }}</em>
                 <span class="pa__meta">
                   @if (card.asOf) {
                     <b>As of {{ card.asOf }}</b>
-                  }
-                  @if (card.payBy) {
-                    <b>Pay by {{ card.payBy }}</b>
                   }
                   @if (card.change != null) {
                     <b [class.pa__up]="card.change <= 0" [class.pa__down]="card.change > 0">
@@ -190,10 +192,6 @@
     <p class="pa__hint">{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</p>
     <button mat-stroked-button type="button" class="pa__another" (click)="startAnotherDay()">Update for another day</button>
     <p class="pa__hint">Saving a new day keeps the earlier capture and makes this day the latest.</p>
-    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pa__contents">
-      <mat-label>What the screenshot shows</mat-label>
-      <textarea matInput rows="4" [(ngModel)]="contentsDraft" name="paContents" placeholder="Balance, due date, and anything else visible on the capture"></textarea>
-    </mat-form-field>
     <div class="pa__shot">
       <label>
         Screenshot
@@ -204,9 +202,6 @@
     @if (previewUrl(); as src) {
       <figure class="pa__preview">
         <img [src]="src" [alt]="card.name + ' screenshot'" />
-        @if (contentsDraft) {
-          <figcaption>{{ contentsDraft }}</figcaption>
-        }
       </figure>
     }
     @if (card.history?.length) {

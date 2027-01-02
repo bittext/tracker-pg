@@ -128,6 +128,15 @@
 
 .pa__card strong { margin-top: 0.15rem; font-size: 1.02rem; }
 .pa__card small { color: #64748b; }
+
+.pa__vsep {
+  display: inline-block;
+  width: 1px;
+  height: 0.85em;
+  margin: 0 0.45rem;
+  background: #94a3b8;
+  vertical-align: -0.08em;
+}
 .pa__card em {
   margin-top: 0.45rem;
   font-style: normal;
@@ -224,8 +233,6 @@
   gap: 0.5rem;
 }
 
-.pa__contents { width: 100%; }
-
 .pa__shot {
   display: flex;
   justify-content: space-between;
@@ -255,12 +262,6 @@
   max-height: 320px;
   object-fit: contain;
   background: #f8fafc;
-}
-
-.pa__preview figcaption {
-  padding: 0.7rem 0.8rem;
-  color: #334155;
-  white-space: pre-wrap;
 }
 
 .pa__another { margin: 0.15rem 0 0.35rem; }
