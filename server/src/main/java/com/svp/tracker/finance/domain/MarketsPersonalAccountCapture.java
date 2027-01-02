@@ -36,6 +36,9 @@ public class MarketsPersonalAccountCapture {
     @Column(precision = 19, scale = 2)
     private BigDecimal balance;
 
+    @Column(name = "pay_by")
+    private LocalDate payBy;
+
     @Column(nullable = false, columnDefinition = "TEXT")
     private String contents = "";
 

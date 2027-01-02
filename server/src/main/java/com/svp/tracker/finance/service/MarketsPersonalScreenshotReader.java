@@ -8,12 +8,16 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -62,7 +66,7 @@ public class MarketsPersonalScreenshotReader {
         }
         String text = ocr(image, extension(contentType));
         Reading reading = parse(text, side);
-        if (reading.balance() != null) {
+        if (reading.balance() != null && (!"PAYABLE".equals(side) || reading.payBy() != null)) {
             return reading;
         }
         byte[] larger = upscale(image);
@@ -70,7 +74,12 @@ public class MarketsPersonalScreenshotReader {
             return reading;
         }
         Reading retry = parse(ocr(larger, "png"), side);
-        return retry.balance() != null ? retry : reading;
+        if (retry.balance() != null && (!"PAYABLE".equals(side) || retry.payBy() != null || reading.payBy() == null)) {
+            return retry.payBy() == null && reading.payBy() != null
+                    ? new Reading(retry.balance(), retry.contents(), reading.payBy(), first(retry.institution(), reading.institution()), first(retry.last4(), reading.last4()))
+                    : retry;
+        }
+        return reading;
     }
 
     static Reading parse(String text, String side) {
@@ -78,16 +87,19 @@ public class MarketsPersonalScreenshotReader {
             return Reading.empty();
         }
         String contents = transcript(text);
+        LocalDate payBy = "PAYABLE".equals(side) ? payBy(text) : null;
+        String institution = institution(text);
+        String last4 = last4(text);
         List<Candidate> candidates = candidates(text, side);
         if (candidates.isEmpty()) {
-            return new Reading(null, contents);
+            return new Reading(null, contents, payBy, institution, last4);
         }
         candidates.sort(Comparator.comparingInt(Candidate::score).reversed().thenComparing(Candidate::amount, Comparator.reverseOrder()));
         Candidate best = candidates.get(0);
         if (best.score() < 2 && candidates.stream().filter(c -> c.amount().signum() > 0).count() != 1) {
-            return new Reading(null, contents);
+            return new Reading(null, contents, payBy, institution, last4);
         }
-        return new Reading(best.amount(), contents);
+        return new Reading(best.amount(), contents, payBy, institution, last4);
     }
 
     private String ocr(byte[] image, String extension) {
@@ -136,10 +148,21 @@ public class MarketsPersonalScreenshotReader {
         List<Candidate> found = new ArrayList<>();
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
-            String window = ((i > 0 ? lines[i - 1] : "") + " " + line + " " + (i + 1 < lines.length ? lines[i + 1] : ""))
-                    .toLowerCase(Locale.ROOT);
+            String next = i + 1 < lines.length ? lines[i + 1].toLowerCase(Locale.ROOT) : "";
+            String window = ((i > 0 ? lines[i - 1] : "") + " " + line + " " + next).toLowerCase(Locale.ROOT);
             Matcher matcher = MONEY.matcher(line);
+            int amountIndex = 0;
+            int amountCount = 0;
+            Matcher counter = MONEY.matcher(line);
+            while (counter.find()) {
+                amountCount++;
+            }
             while (matcher.find()) {
+                boolean lastOnLine = amountIndex == amountCount - 1;
+                amountIndex++;
+                if (lastOnLine && amountCount > 1 && next.contains("available credit")) {
+                    continue;
+                }
                 BigDecimal amount = money(matcher.group(3), matcher.group(4));
                 if (amount == null) {
                     continue;
@@ -267,9 +290,132 @@ public class MarketsPersonalScreenshotReader {
         return "png";
     }
 
-    public record Reading(BigDecimal balance, String contents) {
+    private static LocalDate payBy(String text) {
+        String[] lines = text.split("\\R");
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].toLowerCase(Locale.ROOT);
+            if (!(line.contains("payment due") || line.contains("due date") || line.contains("pay by") || line.contains("due on"))) {
+                continue;
+            }
+            LocalDate found = firstDate(lines[i]);
+            if (found == null && i > 0) {
+                found = firstDate(lines[i - 1]);
+            }
+            if (found == null && i + 1 < lines.length) {
+                found = firstDate(lines[i + 1]);
+            }
+            if (found != null) {
+                return found;
+            }
+        }
+        Matcher scheduled = Pattern.compile("(?i)(?:automatic payment|payment) for ([A-Za-z]{3,9} \\d{1,2}, \\d{4})").matcher(text);
+        if (scheduled.find()) {
+            return parseDate(scheduled.group(1));
+        }
+        return null;
+    }
+
+    private static LocalDate firstDate(String text) {
+        Matcher named = Pattern.compile("(?i)\\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+(\\d{1,2}),?\\s+(\\d{4})\\b")
+                .matcher(text);
+        if (named.find()) {
+            return parseDate(named.group(1) + " " + named.group(2) + ", " + named.group(3));
+        }
+        Matcher numeric = Pattern.compile("\\b(\\d{1,2})/(\\d{1,2})/(\\d{2,4})\\b").matcher(text);
+        if (numeric.find()) {
+            int year = Integer.parseInt(numeric.group(3));
+            if (year < 100) {
+                year += 2000;
+            }
+            try {
+                return LocalDate.of(year, Integer.parseInt(numeric.group(1)), Integer.parseInt(numeric.group(2)));
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static LocalDate parseDate(String text) {
+        String normalized = text.trim().replaceAll("\\s+", " ");
+        for (DateTimeFormatter formatter : List.of(
+                DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US),
+                DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US),
+                DateTimeFormatter.ofPattern("MMM d yyyy", Locale.US))) {
+            try {
+                return LocalDate.parse(normalized, formatter);
+            } catch (DateTimeParseException ignored) {
+                // Try the next written form.
+            }
+        }
+        String[] parts = normalized.replace(",", "").split(" ");
+        if (parts.length == 3) {
+            Month month = month(parts[0]);
+            if (month != null) {
+                try {
+                    return LocalDate.of(Integer.parseInt(parts[2]), month, Integer.parseInt(parts[1]));
+                } catch (RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Month month(String value) {
+        String key = value.toLowerCase(Locale.ROOT);
+        for (Month month : Month.values()) {
+            String name = month.name().toLowerCase(Locale.ROOT);
+            if (name.startsWith(key) || key.startsWith(name.substring(0, 3))) {
+                return month;
+            }
+        }
+        return null;
+    }
+
+    private static String institution(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (lower.contains("chase")) {
+            return "Chase";
+        }
+        if (lower.contains("american express") || lower.contains("amex")) {
+            return "American Express";
+        }
+        if (lower.contains("capital one")) {
+            return "Capital One";
+        }
+        if (lower.contains("bank of america")) {
+            return "Bank of America";
+        }
+        if (lower.contains("wells fargo")) {
+            return "Wells Fargo";
+        }
+        if (lower.contains("discover")) {
+            return "Discover";
+        }
+        if (lower.contains("citi")) {
+            return "Citi";
+        }
+        return "";
+    }
+
+    private static String last4(String text) {
+        Matcher matcher = Pattern.compile("(?:\\.{2,}|•{2,}|\\*{2,}|ending(?:\\s+in)?|x{2,})\\s*\\(?\\s*(\\d{4})", Pattern.CASE_INSENSITIVE)
+                .matcher(text);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        Matcher paren = Pattern.compile("\\(\\s*\\.{2,}\\s*(\\d{4})\\s*\\)").matcher(text);
+        return paren.find() ? paren.group(1) : "";
+    }
+
+    private static String first(String primary, String fallback) {
+        return primary == null || primary.isBlank() ? (fallback == null ? "" : fallback) : primary;
+    }
+
+    public record Reading(BigDecimal balance, String contents, LocalDate payBy, String institution, String last4) {
         static Reading empty() {
-            return new Reading(null, "");
+            return new Reading(null, "", null, "", "");
         }
     }
 

@@ -8,4 +8,5 @@ public record MarketsPersonalCaptureDto(
         BigDecimal balance,
         String contents,
         boolean hasScreenshot,
-        String screenshotFilename) {}
+        String screenshotFilename,
+        LocalDate payBy) {}

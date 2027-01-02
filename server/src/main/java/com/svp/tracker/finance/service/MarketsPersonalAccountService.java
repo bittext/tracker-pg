@@ -107,9 +107,13 @@ public class MarketsPersonalAccountService {
         if (body.balance() != null && body.balance().signum() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Balance cannot be negative");
         }
+        MarketsPersonalAccount account = requireAccount(id, owner);
         row.setBalance(body.balance() == null ? null : body.balance().setScale(2, RoundingMode.HALF_UP));
         row.setContents(body.contents() == null ? "" : body.contents().trim());
-        if (row.getBalance() == null) {
+        if (PAYABLE.equals(account.getSide())) {
+            row.setPayBy(body.payBy());
+        }
+        if (row.getBalance() == null || (PAYABLE.equals(account.getSide()) && row.getPayBy() == null)) {
             applyScreenshotReading(owner, id, row);
         }
         row.setUpdatedAt(Instant.now());
@@ -290,7 +294,8 @@ public class MarketsPersonalAccountService {
                     day.getBalance(),
                     day.getContents() == null ? "" : day.getContents(),
                     dayShot,
-                    dayShot ? day.getScreenshotFilename() : null));
+                    dayShot ? day.getScreenshotFilename() : null,
+                    day.getPayBy()));
         }
         return new MarketsPersonalAccountCardDto(
                 account.getId(),
@@ -307,6 +312,7 @@ public class MarketsPersonalAccountService {
                 current == null || current.getContents() == null ? "" : current.getContents(),
                 shot,
                 shot ? current.getScreenshotFilename() : null,
+                current == null ? null : current.getPayBy(),
                 days);
     }
 
@@ -316,10 +322,14 @@ public class MarketsPersonalAccountService {
         }
         boolean needsBalance = row.getBalance() == null;
         boolean needsContents = row.getContents() == null || row.getContents().isBlank();
-        if (!needsBalance && !needsContents) {
+        MarketsPersonalAccount account = requireAccount(accountId, owner);
+        boolean payable = PAYABLE.equals(account.getSide());
+        boolean needsPayBy = payable && row.getPayBy() == null;
+        boolean needsInstitution = account.getInstitution() == null || account.getInstitution().isBlank();
+        boolean needsLast4 = account.getLast4() == null || account.getLast4().isBlank();
+        if (!needsBalance && !needsContents && !needsPayBy && !needsInstitution && !needsLast4) {
             return;
         }
-        MarketsPersonalAccount account = requireAccount(accountId, owner);
         byte[] bytes;
         try {
             bytes = blobStore.readAllBytes(row.getScreenshotKey());
@@ -333,6 +343,22 @@ public class MarketsPersonalAccountService {
         }
         if (needsContents && reading.contents() != null && !reading.contents().isBlank()) {
             row.setContents(reading.contents());
+        }
+        if (needsPayBy && reading.payBy() != null) {
+            row.setPayBy(reading.payBy());
+        }
+        boolean accountChanged = false;
+        if (needsInstitution && reading.institution() != null && !reading.institution().isBlank()) {
+            account.setInstitution(reading.institution().trim());
+            accountChanged = true;
+        }
+        if (needsLast4 && reading.last4() != null && !reading.last4().isBlank()) {
+            account.setLast4(reading.last4().trim());
+            accountChanged = true;
+        }
+        if (accountChanged) {
+            account.setUpdatedAt(Instant.now());
+            accounts.save(account);
         }
     }
 
@@ -503,8 +529,9 @@ public class MarketsPersonalAccountService {
             name = name + " ••••" + card.last4();
         }
         String amount = card.balance() == null ? "not updated" : money(card.balance());
+        String due = card.payBy() == null ? "" : "; pay by " + card.payBy();
         String shot = card.hasScreenshot() ? "; screenshot saved" : "";
-        return name + "  " + amount + shot;
+        return name + "  " + amount + due + shot;
     }
 
     private static String money(BigDecimal value) {

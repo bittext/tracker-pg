@@ -19,4 +19,5 @@ public record MarketsPersonalAccountCardDto(
         String contents,
         boolean hasScreenshot,
         String screenshotFilename,
+        LocalDate payBy,
         List<MarketsPersonalCaptureDto> history) {}

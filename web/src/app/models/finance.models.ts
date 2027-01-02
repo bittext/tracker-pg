@@ -3344,6 +3344,7 @@ export interface MarketsPersonalMonthWriteDto {
   balance: number | null;
   asOf: string | null;
   contents: string;
+  payBy: string | null;
 }
 
 export interface MarketsPersonalCaptureDto {
@@ -3352,6 +3353,7 @@ export interface MarketsPersonalCaptureDto {
   contents: string;
   hasScreenshot: boolean;
   screenshotFilename: string | null;
+  payBy: string | null;
 }
 
 export interface MarketsPersonalAccountCardDto {
@@ -3369,6 +3371,7 @@ export interface MarketsPersonalAccountCardDto {
   contents: string;
   hasScreenshot: boolean;
   screenshotFilename: string | null;
+  payBy: string | null;
   history: MarketsPersonalCaptureDto[];
 }
 

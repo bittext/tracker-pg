@@ -71,6 +71,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
   draft: MarketsPersonalAccountWriteDto = this.emptyDraft('RECEIVABLE');
   balanceDraft: number | null = null;
   asOfDraft = '';
+  payByDraft = '';
   contentsDraft = '';
   shotFile: File | null = null;
   private readonly readTried = new Set<string>();
@@ -202,6 +203,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
         balance: this.balanceValue(),
         asOf: this.asOfDraft || null,
         contents: this.contentsDraft,
+        payBy: card.side === 'PAYABLE' ? this.payByDraft || null : null,
       })
       .subscribe({
         next: (page) => {
@@ -230,6 +232,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
         balance: this.balanceValue(),
         asOf: this.asOfDraft || null,
         contents: this.contentsDraft,
+        payBy: card.side === 'PAYABLE' ? this.payByDraft || null : null,
       })
       .pipe(switchMap(() => this.api.savePersonalScreenshot(card.id, this.year(), this.month(), this.shotFile!, this.contentsDraft, this.asOfDraft || null)))
       .subscribe({
@@ -341,6 +344,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
   private fillEditor(card: MarketsPersonalAccountCardDto): void {
     this.balanceDraft = card.balance;
     this.asOfDraft = card.asOf ?? '';
+    this.payByDraft = card.payBy ?? '';
     this.contentsDraft = card.contents ?? '';
   }
 
@@ -354,7 +358,12 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
   }
 
   private fillMissingFromScreenshots(page: MarketsPersonalMonthPageDto): void {
-    const missing = [...page.receivables, ...page.payables].filter((card) => card.hasScreenshot && card.balance == null);
+    const missing = [...page.receivables, ...page.payables].filter(
+      (card) =>
+        card.hasScreenshot &&
+        (card.balance == null ||
+          (card.side === 'PAYABLE' && (card.payBy == null || !card.institution || !card.last4))),
+    );
     this.readNext(missing, 0);
   }
 
@@ -377,8 +386,8 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
           this.applyPage(page, card.id);
         }
         const fresh = [...page.receivables, ...page.payables].find((row) => row.id === card.id);
-        if (fresh?.balance != null) {
-          this.snack.open(`${card.name} balance read from the screenshot`, 'Dismiss', { duration: 3500 });
+        if (fresh?.balance != null || fresh?.payBy) {
+          this.snack.open(`${card.name} details read from the screenshot`, 'Dismiss', { duration: 3500 });
         }
         this.readNext(cards, index + 1);
       },
@@ -390,11 +399,13 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
     const day = (card.history ?? []).find((row) => row.asOf === asOf);
     if (day) {
       this.balanceDraft = day.balance;
+      this.payByDraft = day.payBy ?? '';
       this.contentsDraft = day.contents ?? '';
       this.loadPreview(card, asOf);
       return;
     }
     this.balanceDraft = null;
+    this.payByDraft = '';
     this.contentsDraft = '';
     this.shotFile = null;
     this.clearPreview();
@@ -457,7 +468,8 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
           const tail = card.last4 ? ` ••••${card.last4}` : '';
           const amount = card.balance == null ? 'Not updated' : this.money(card.balance);
           const change = card.change == null ? '—' : this.signed(card.change);
-          return `<tr><td>${this.escape(card.name)}${tail}<div>${this.escape(card.institution || this.kindLabel(card.kind))}</div></td><td>${amount}</td><td>${change}</td><td>${card.hasScreenshot ? 'Saved' : '—'}</td></tr>`;
+          const due = card.payBy ? `<div>Pay by ${this.escape(card.payBy)}</div>` : '';
+          return `<tr><td>${this.escape(card.name)}${tail}<div>${this.escape(card.institution || this.kindLabel(card.kind))}</div>${due}</td><td>${amount}</td><td>${change}</td><td>${card.hasScreenshot ? 'Saved' : '—'}</td></tr>`;
         })
         .join('');
     return `<!DOCTYPE html><html><head><title>Personal accounts ${this.monthLabel()}</title>

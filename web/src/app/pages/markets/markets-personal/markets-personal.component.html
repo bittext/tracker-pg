@@ -136,6 +136,9 @@
                   @if (card.asOf) {
                     <b>As of {{ card.asOf }}</b>
                   }
+                  @if (card.payBy) {
+                    <b>Pay by {{ card.payBy }}</b>
+                  }
                   @if (card.change != null) {
                     <b [class.pa__up]="card.change <= 0" [class.pa__down]="card.change > 0">
                       {{ card.change < 0 ? '−' : '+' }}{{ (card.change < 0 ? -card.change : card.change) | currency }}
@@ -177,7 +180,14 @@
         <mat-label>As of</mat-label>
         <input matInput type="date" [(ngModel)]="asOfDraft" (ngModelChange)="onAsOfChange()" name="paAsOf" />
       </mat-form-field>
+      @if (card.side === 'PAYABLE') {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Pay by</mat-label>
+          <input matInput type="date" [(ngModel)]="payByDraft" name="paPayBy" />
+        </mat-form-field>
+      }
     </div>
+    <p class="pa__hint">{{ card.institution || 'Institution not set' }}{{ card.last4 ? ' · ••••' + card.last4 : '' }}</p>
     <button mat-stroked-button type="button" class="pa__another" (click)="startAnotherDay()">Update for another day</button>
     <p class="pa__hint">Saving a new day keeps the earlier capture and makes this day the latest.</p>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pa__contents">
@@ -206,7 +216,7 @@
           <button type="button" class="pa__history-row" [class.pa__history-row--on]="day.asOf === card.asOf" (click)="showHistory(card, day)">
             <span>{{ day.asOf }}</span>
             <strong>{{ day.balance == null ? 'Not updated' : (day.balance | currency) }}</strong>
-            <small>{{ day.asOf === card.asOf ? 'Latest' : (day.hasScreenshot ? 'Screenshot' : 'Saved') }}</small>
+            <small>{{ day.payBy ? 'Pay by ' + day.payBy : (day.asOf === card.asOf ? 'Latest' : (day.hasScreenshot ? 'Screenshot' : 'Saved')) }}</small>
           </button>
         }
       </section>
@@ -236,7 +246,7 @@
     <input matInput [(ngModel)]="draft.institution" name="paInst" />
   </mat-form-field>
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Last 4</mat-label>
+    <mat-label>{{ draft.side === 'PAYABLE' ? 'Card last 4' : 'Last 4' }}</mat-label>
     <input matInput [(ngModel)]="draft.last4" name="paLast4" maxlength="4" />
   </mat-form-field>
   <div class="pa__add-actions">
