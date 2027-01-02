@@ -64,6 +64,12 @@ public class MarketsPersonalAccountController {
         return service.saveMonth(id, year, month, body);
     }
 
+    @PostMapping("/{id}/months/{year}/{month}/read")
+    public MarketsPersonalMonthPageDto readScreenshot(
+            @PathVariable long id, @PathVariable int year, @PathVariable int month) {
+        return service.readScreenshot(id, year, month);
+    }
+
     @PostMapping("/{id}/months/{year}/{month}/screenshot")
     public MarketsPersonalMonthPageDto saveScreenshot(
             @PathVariable long id,

@@ -49,6 +49,7 @@ public class MarketsPersonalAccountService {
     private final MarketsPersonalAccountMonthRepository months;
     private final CurrentUserService currentUser;
     private final JournalBlobStore blobStore;
+    private final MarketsPersonalScreenshotReader screenshotReader;
 
     @Transactional(readOnly = true)
     public MarketsPersonalMonthPageDto load(int year, int month) {
@@ -107,6 +108,9 @@ public class MarketsPersonalAccountService {
         row.setBalance(body.balance() == null ? null : body.balance().setScale(2, RoundingMode.HALF_UP));
         row.setAsOf(body.asOf());
         row.setContents(body.contents() == null ? "" : body.contents().trim());
+        if (row.getBalance() == null) {
+            applyScreenshotReading(owner, id, row);
+        }
         row.setUpdatedAt(Instant.now());
         months.save(row);
         return build(owner, year, month);
@@ -148,6 +152,7 @@ public class MarketsPersonalAccountService {
         if (contents != null && !contents.isBlank()) {
             row.setContents(contents.trim());
         }
+        applyScreenshotReading(owner, id, row);
         row.setUpdatedAt(Instant.now());
         months.save(row);
         if (oldKey != null && !oldKey.equals(newKey)) {
@@ -157,6 +162,22 @@ public class MarketsPersonalAccountService {
                 // The new capture is already saved.
             }
         }
+        return build(owner, year, month);
+    }
+
+    @Transactional
+    public MarketsPersonalMonthPageDto readScreenshot(long id, int year, int month) {
+        validatePeriod(year, month);
+        long owner = currentUser.requireUserId();
+        requireAccount(id, owner);
+        MarketsPersonalAccountMonth row = months.findByAccountIdAndYearAndMonth(id, year, month)
+                .orElseThrow(() -> new NotFoundException("No screenshot for this month"));
+        if (row.getScreenshotKey() == null || row.getScreenshotKey().isBlank()) {
+            throw new NotFoundException("No screenshot for this month");
+        }
+        applyScreenshotReading(owner, id, row);
+        row.setUpdatedAt(Instant.now());
+        months.save(row);
         return build(owner, year, month);
     }
 
@@ -268,6 +289,32 @@ public class MarketsPersonalAccountService {
                 current == null || current.getContents() == null ? "" : current.getContents(),
                 shot,
                 shot ? current.getScreenshotFilename() : null);
+    }
+
+    private void applyScreenshotReading(long owner, long accountId, MarketsPersonalAccountMonth row) {
+        if (row.getScreenshotKey() == null || row.getScreenshotKey().isBlank()) {
+            return;
+        }
+        boolean needsBalance = row.getBalance() == null;
+        boolean needsContents = row.getContents() == null || row.getContents().isBlank();
+        if (!needsBalance && !needsContents) {
+            return;
+        }
+        MarketsPersonalAccount account = requireAccount(accountId, owner);
+        byte[] bytes;
+        try {
+            bytes = blobStore.readAllBytes(row.getScreenshotKey());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        MarketsPersonalScreenshotReader.Reading reading =
+                screenshotReader.read(bytes, row.getScreenshotContentType(), account.getSide());
+        if (needsBalance && reading.balance() != null) {
+            row.setBalance(reading.balance());
+        }
+        if (needsContents && reading.contents() != null && !reading.contents().isBlank()) {
+            row.setContents(reading.contents());
+        }
     }
 
     private MarketsPersonalAccountMonth monthRow(long owner, long accountId, int year, int month) {

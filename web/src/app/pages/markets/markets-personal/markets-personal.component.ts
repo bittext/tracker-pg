@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { switchMap } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -71,6 +72,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
   asOfDraft = '';
   contentsDraft = '';
   shotFile: File | null = null;
+  private readonly readTried = new Set<string>();
 
   ngOnInit(): void {
     this.load();
@@ -103,6 +105,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
             this.fillEditor(fresh);
           }
         }
+        this.fillMissingFromScreenshots(page);
       },
       error: (err) => {
         this.loading.set(false);
@@ -117,11 +120,13 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
     const date = new Date(this.year(), this.month() - 1 + delta, 1);
     this.year.set(date.getFullYear());
     this.month.set(date.getMonth() + 1);
+    this.readTried.clear();
     this.closeEditor();
     this.load();
   }
 
   onPeriodChange(): void {
+    this.readTried.clear();
     this.closeEditor();
     this.load();
   }
@@ -171,7 +176,7 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
     this.saving.set(true);
     this.api
       .savePersonalMonth(card.id, this.year(), this.month(), {
-        balance: this.balanceDraft,
+        balance: this.balanceValue(),
         asOf: this.asOfDraft || null,
         contents: this.contentsDraft,
       })
@@ -197,19 +202,30 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
       return;
     }
     this.saving.set(true);
-    this.api.savePersonalScreenshot(card.id, this.year(), this.month(), this.shotFile, this.contentsDraft).subscribe({
-      next: (page) => {
-        this.shotFile = null;
-        this.applyPage(page, card.id);
-        this.saving.set(false);
-        const fresh = this.editor();
-        if (fresh) {
-          this.loadPreview(fresh);
-        }
-        this.snack.open('Screenshot saved', 'Dismiss', { duration: 2500 });
-      },
-      error: (err) => this.fail(err, 'Could not save the screenshot'),
-    });
+    this.api
+      .savePersonalMonth(card.id, this.year(), this.month(), {
+        balance: this.balanceValue(),
+        asOf: this.asOfDraft || null,
+        contents: this.contentsDraft,
+      })
+      .pipe(switchMap(() => this.api.savePersonalScreenshot(card.id, this.year(), this.month(), this.shotFile!, this.contentsDraft)))
+      .subscribe({
+        next: (page) => {
+          this.shotFile = null;
+          this.applyPage(page, card.id);
+          this.saving.set(false);
+          const fresh = this.editor();
+          if (fresh) {
+            this.loadPreview(fresh);
+          }
+          this.snack.open(
+            fresh?.balance == null ? 'Screenshot saved. Enter the balance if it was not read.' : 'Screenshot saved and balance filled',
+            'Dismiss',
+            { duration: 3500 },
+          );
+        },
+        error: (err) => this.fail(err, 'Could not save the screenshot'),
+      });
   }
 
   archive(card: MarketsPersonalAccountCardDto): void {
@@ -303,6 +319,48 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
     this.balanceDraft = card.balance;
     this.asOfDraft = card.asOf ?? '';
     this.contentsDraft = card.contents ?? '';
+  }
+
+  private balanceValue(): number | null {
+    const raw = this.balanceDraft as unknown;
+    if (raw === null || raw === undefined || raw === '') {
+      return null;
+    }
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  }
+
+  private fillMissingFromScreenshots(page: MarketsPersonalMonthPageDto): void {
+    const missing = [...page.receivables, ...page.payables].filter((card) => card.hasScreenshot && card.balance == null);
+    this.readNext(missing, 0);
+  }
+
+  private readNext(cards: MarketsPersonalAccountCardDto[], index: number): void {
+    if (index >= cards.length) {
+      return;
+    }
+    const card = cards[index];
+    const key = `${card.id}:${this.year()}:${this.month()}`;
+    if (this.readTried.has(key)) {
+      this.readNext(cards, index + 1);
+      return;
+    }
+    this.readTried.add(key);
+    this.api.readPersonalScreenshot(card.id, this.year(), this.month()).subscribe({
+      next: (page) => {
+        this.page.set(page);
+        const open = this.editor();
+        if (open?.id === card.id) {
+          this.applyPage(page, card.id);
+        }
+        const fresh = [...page.receivables, ...page.payables].find((row) => row.id === card.id);
+        if (fresh?.balance != null) {
+          this.snack.open(`${card.name} balance read from the screenshot`, 'Dismiss', { duration: 3500 });
+        }
+        this.readNext(cards, index + 1);
+      },
+      error: () => this.readNext(cards, index + 1),
+    });
   }
 
   private loadPreview(card: MarketsPersonalAccountCardDto): void {

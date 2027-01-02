@@ -1188,6 +1188,13 @@ export class FinanceApiService {
     );
   }
 
+  readPersonalScreenshot(id: number, year: number, month: number) {
+    return this.http.post<MarketsPersonalMonthPageDto>(
+      `${this.personalAccountsRoot}/${id}/months/${year}/${month}/read`,
+      {},
+    );
+  }
+
   savePersonalScreenshot(id: number, year: number, month: number, file: File, contents: string) {
     const form = new FormData();
     form.append('file', file);
