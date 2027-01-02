@@ -86,7 +86,7 @@
             </form>
           }
           @for (card of page.receivables; track card.id) {
-            <article class="pa__card" [class.pa__card--open]="editor()?.id === card.id">
+            <article class="pa__card" [class.pa__card--open]="editor()?.id === card.id" [attr.data-tone]="cardTone(card)">
               <button type="button" class="pa__card-main" (click)="openEditor(card)">
                 <span class="pa__kind">{{ kindLabel(card.kind) }}</span>
                 <strong>{{ card.name }}</strong>
@@ -126,7 +126,7 @@
             </form>
           }
           @for (card of page.payables; track card.id) {
-            <article class="pa__card" [class.pa__card--open]="editor()?.id === card.id">
+            <article class="pa__card" [class.pa__card--open]="editor()?.id === card.id" [attr.data-tone]="cardTone(card)">
               <button type="button" class="pa__card-main" (click)="openEditor(card)">
                 <span class="pa__kind">{{ kindLabel(card.kind) }}</span>
                 <strong>{{ card.name }}</strong>

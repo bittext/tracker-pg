@@ -266,6 +266,15 @@ export class MarketsPersonalComponent implements OnInit, OnDestroy {
     });
   }
 
+  cardTone(card: MarketsPersonalAccountCardDto): number {
+    const key = card.last4 || card.name || String(card.id);
+    let hash = 0;
+    for (const ch of key) {
+      hash = (hash + ch.charCodeAt(0)) % 4;
+    }
+    return hash;
+  }
+
   kindLabel(kind: string): string {
     switch (kind) {
       case 'BANK':

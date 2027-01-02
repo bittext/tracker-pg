@@ -97,25 +97,37 @@
   letter-spacing: -0.03em;
 }
 
-.pa__card { margin-bottom: 0.65rem; }
+.pa__card { margin-bottom: 0.9rem; }
+
+.pa__card[data-tone='0'] { --pa-accent: #1f4d3a; --pa-wash: #f3faf6; }
+.pa__card[data-tone='1'] { --pa-accent: #1d4e89; --pa-wash: #f3f7fc; }
+.pa__card[data-tone='2'] { --pa-accent: #8a4b12; --pa-wash: #fbf6f0; }
+.pa__card[data-tone='3'] { --pa-accent: #6b3a6a; --pa-wash: #faf4fa; }
 
 .pa__card-main {
   width: 100%;
   text-align: left;
-  border: 1px solid rgba(28, 36, 48, 0.08);
-  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid color-mix(in srgb, var(--pa-accent, #1f4d3a) 28%, rgba(28, 36, 48, 0.12));
+  border-left: 5px solid var(--pa-accent, #1f4d3a);
+  background: var(--pa-wash, #fff);
   border-radius: 16px;
-  padding: 0.85rem 0.95rem;
+  padding: 0.85rem 0.95rem 0.85rem 0.9rem;
   cursor: pointer;
+  box-shadow: 0 10px 22px rgba(28, 36, 48, 0.08);
+}
+
+.pa__card-main:hover {
+  border-color: color-mix(in srgb, var(--pa-accent, #1f4d3a) 55%, rgba(28, 36, 48, 0.16));
+  box-shadow: 0 12px 26px rgba(28, 36, 48, 0.12);
 }
 
 .pa__card--open .pa__card-main {
-  border-color: #1f4d3a;
-  box-shadow: 0 0 0 3px rgba(31, 77, 58, 0.08);
+  border-color: var(--pa-accent, #1f4d3a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pa-accent, #1f4d3a) 16%, transparent);
 }
 
 .pa__kind {
-  color: #6b7280;
+  color: var(--pa-accent, #6b7280);
   font-size: 0.72rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
